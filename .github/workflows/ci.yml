@@ -35,6 +35,12 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html style.css icon.svg manifest.webmanifest src vendor _site/
+          # Gắn mã phiên bản vào mọi đường dẫn module và CSS, để trình duyệt tải bản mới
+          # thay vì dùng file cũ trong bộ nhớ đệm (GitHub Pages cho phép giữ 10 phút).
+          V=${GITHUB_SHA::8}
+          find _site/src -name '*.js' -exec sed -i -E "s#(from '\.[^']*\.js)'#\1?v=$V'#g" {} +
+          sed -i -E "s#src/main\.js#src/main.js?v=$V#; s#href=\"style\.css\"#href=\"style.css?v=$V\"#" _site/index.html
+          grep -q "main.js?v=$V" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
