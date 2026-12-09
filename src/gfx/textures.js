@@ -1,4 +1,4 @@
-// Hoạ tiết sinh bằng code (không cần file ảnh): vỏ máy bay có đường ghép tấm và sơn ngụy trang,
+// Hoạ tiết sinh bằng code (không cần file ảnh): chi tiết tấm vỏ máy bay (sơn tính trong gfx/livery.js),
 // bản đồ pháp tuyến cho mặt biển, hạt khói/mây mềm.
 
 import * as THREE from '../../vendor/three/three.module.js';
@@ -94,84 +94,53 @@ export function panelNormal() {
   return normalCache;
 }
 
-/** Bảng sơn ngụy trang theo từng máy bay (màu theo không gian sRGB). */
-export const SCHEMES = {
-  metal: { base: ['#b8bec4', '#b3b9bf', '#bcc1c6', '#b0b6bc'], blobs: null, metal: 0.55, rough: 0.36 },
-  gray2: { base: ['#98a2ab'], blobs: ['#8a949d', '#a8b1b9'], metal: 0.25, rough: 0.5 },
-  ghost: { base: ['#a7b1ba'], blobs: ['#8c97a1', '#9aa5ae'], metal: 0.25, rough: 0.55 },
-  dark: { base: ['#60676d'], blobs: ['#585f65', '#686f75'], metal: 0.2, rough: 0.62 },
-  splinter: { base: ['#8aa6be'], blobs: ['#6e8eab', '#b3c6d4', '#5c7c99'], metal: 0.25, rough: 0.48 },
-  pixel: { base: ['#7f93a5'], pixels: ['#5d7183', '#9fb0bf', '#4c5f70', '#b8c5d0'], metal: 0.25, rough: 0.5 },
-  rafale: { base: ['#8f99a1'], blobs: ['#848e96'], metal: 0.3, rough: 0.45 },
-  enemy: { base: ['#3d4249'], blobs: ['#30353b', '#464b52'], metal: 0.3, rough: 0.5 },
-  drone: { base: ['#c4c8cc'], blobs: ['#b5b9bd'], metal: 0.2, rough: 0.55 },
-};
-
-const mapCache = new Map();
-/** Hoạ tiết màu: sơn nền + vết ngụy trang (lặp liền mạch) + tông tấm khác nhau + rãnh tối. */
-export function schemeMap(name) {
-  if (mapCache.has(name)) return mapCache.get(name);
-  const sc = SCHEMES[name] ?? SCHEMES.gray2;
+let detailCache = null;
+/**
+ * Chi tiết tấm vỏ dùng chung cho sơn (dữ liệu tuyến tính, không phải màu):
+ * kênh đỏ = hệ số tối ở rãnh ghép, đinh tán, nắp kiểm tra; kênh xanh lá = tông riêng của từng tấm (0,5 là trung bình).
+ */
+export function panelDetail() {
+  if (detailCache) return detailCache;
   const c = canvas(SIZE);
   const x = c.getContext('2d');
-  const r = rng(name.length * 97 + 5);
-  x.fillStyle = sc.base[0];
+  const r = rng(29);
+  x.fillStyle = 'rgb(255,128,0)';
   x.fillRect(0, 0, SIZE, SIZE);
-  // Kim loại trần: mỗi tấm một tông hơi khác.
-  if (sc.base.length > 1) {
-    for (const p of panels()) {
-      x.fillStyle = sc.base[Math.floor(p.tone * sc.base.length)];
-      x.fillRect(p.x, p.y, p.w, p.h);
-    }
+  for (const p of panels()) {
+    x.fillStyle = `rgb(255,${Math.round(100 + p.tone * 56)},0)`;
+    x.fillRect(p.x, p.y, p.w, p.h);
   }
-  const wrapDraw = (fn) => {
-    for (const ox of [-SIZE, 0, SIZE]) for (const oy of [-SIZE, 0, SIZE]) fn(ox, oy);
-  };
-  if (sc.blobs) {
-    for (let i = 0; i < 26; i++) {
-      const cx = r() * SIZE;
-      const cy = r() * SIZE;
-      const col = sc.blobs[i % sc.blobs.length];
-      const pts = Array.from({ length: 7 }, (_, k) => {
-        const a = (k / 7) * Math.PI * 2;
-        const rr = 40 + r() * 70;
-        return [Math.cos(a) * rr * 1.6, Math.sin(a) * rr * 0.8];
-      });
-      x.fillStyle = col;
-      wrapDraw((ox, oy) => {
-        x.beginPath();
-        pts.forEach(([px, py], k) => (k ? x.lineTo(cx + px + ox, cy + py + oy) : x.moveTo(cx + px + ox, cy + py + oy)));
-        x.closePath();
-        x.fill();
-      });
-    }
+  // tấm nhỏ và nắp kiểm tra hình chữ nhật bo góc
+  for (let i = 0; i < 30; i++) {
+    const w = 10 + r() * 26;
+    const h = 8 + r() * 18;
+    const px = r() * SIZE;
+    const py = r() * SIZE;
+    x.fillStyle = `rgb(255,${Math.round(90 + r() * 80)},0)`;
+    x.fillRect(px, py, w, h);
+    x.strokeStyle = 'rgba(215,128,0,0.9)';
+    x.lineWidth = 1;
+    x.strokeRect(px + 0.5, py + 0.5, w, h);
   }
-  if (sc.pixels) {
-    // Ngụy trang ô vuông (kiểu Su-57): cụm ô nhỏ.
-    const cell = 32;
-    for (let i = 0; i < 46; i++) {
-      const col = sc.pixels[i % sc.pixels.length];
-      const cx = Math.floor(r() * (SIZE / cell));
-      const cy = Math.floor(r() * (SIZE / cell));
-      x.fillStyle = col;
-      for (let k = 0; k < 9; k++) {
-        const px = ((cx + Math.floor(r() * 5) - 2 + SIZE / cell) % (SIZE / cell)) * cell;
-        const py = ((cy + Math.floor(r() * 3) - 1 + SIZE / cell) % (SIZE / cell)) * cell;
-        x.fillRect(px, py, cell, cell);
-      }
-    }
+  // vệt bẩn nhỏ
+  for (let i = 0; i < 1800; i++) {
+    const v = Math.round(200 + r() * 55);
+    x.fillStyle = `rgba(${v},${Math.round(110 + r() * 36)},0,0.35)`;
+    x.fillRect(r() * SIZE, r() * SIZE, 1 + r() * 4, 1 + r() * 2);
   }
-  // Bụi bẩn nhẹ và rãnh ghép tấm tối màu.
-  for (let i = 0; i < 2500; i++) {
-    x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${0.03 + r() * 0.04})`;
-    x.fillRect(r() * SIZE, r() * SIZE, 1 + r() * 3, 1 + r() * 3);
-  }
-  x.strokeStyle = 'rgba(20,24,28,0.22)';
+  // rãnh ghép tấm và hàng đinh tán
+  x.strokeStyle = 'rgb(190,128,0)';
   x.lineWidth = 1;
   for (const p of panels()) x.strokeRect(p.x + 0.5, p.y + 0.5, p.w, p.h);
-  const t = tex(c, true);
-  mapCache.set(name, t);
-  return t;
+  x.fillStyle = 'rgb(225,128,0)';
+  for (const p of panels()) {
+    for (let k = 6; k < p.w - 4; k += 9) {
+      x.fillRect(p.x + k, p.y + 3, 1.5, 1.5);
+      x.fillRect(p.x + k, p.y + p.h - 4, 1.5, 1.5);
+    }
+  }
+  detailCache = tex(c, false);
+  return detailCache;
 }
 
 /**

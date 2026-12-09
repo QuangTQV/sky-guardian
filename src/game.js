@@ -954,6 +954,7 @@ function spawnAce(g) {
     name: `${spec.name} "${callsign}"`,
     callsign,
     ace: true,
+    boss: true,
     hp: Math.round(st.hp * 0.6 * ACE.hpK),
     stats: { ...st, turn: st.turn * 1.02 },
     stealth: !!spec.stealth,

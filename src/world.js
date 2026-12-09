@@ -615,6 +615,8 @@ export function createWorld(canvas) {
 
   /** Màn hình chính: máy bay đang chọn bay chậm trên tầng mây giữa trưa (thấy rõ màu sơn), camera quay vòng quanh. */
   let hangarLast = null;
+  /** Kiểm thử: cố định góc camera ở màn chọn máy bay (?debug → __sg.world.hangarView.angle = rad). */
+  const hangarView = { angle: null, dist: 1.6 };
   function renderHangar(type, t) {
     if (current) {
       for (const o of objects.values()) scene.remove(o);
@@ -632,8 +634,8 @@ export function createWorld(canvas) {
     playerModel.visible = true;
     setFlames(flames, 0.55 + 0.45 * Math.max(0, Math.sin(t * 0.4)), playerFlame);
     const L = AIRCRAFT[type].length;
-    const a = t * 0.25;
-    camera.position.set(pos.x + Math.sin(a) * L * 1.6, pos.y + L * 0.35, pos.z + Math.cos(a) * L * 1.6);
+    const a = hangarView.angle ?? t * 0.25;
+    camera.position.set(pos.x + Math.sin(a) * L * hangarView.dist, pos.y + L * 0.35, pos.z + Math.cos(a) * L * hangarView.dist);
     camera.up.set(0, 1, 0);
     // Nhìn lệch sang phải để máy bay nằm ở nửa trái màn hình (bảng thông tin ở nửa phải).
     const right = new THREE.Vector3().subVectors(new THREE.Vector3(pos.x, pos.y, pos.z), camera.position).cross(Y).normalize();
@@ -675,5 +677,5 @@ export function createWorld(canvas) {
   // Máy cảm ứng bắt đầu ở tier 1 để khỏi tốn khử răng cưa nhiều mẫu.
   setQuality(matchMedia('(pointer: coarse)').matches ? 1 : 2);
 
-  return { render, renderHangar, fx, project, resize, setQuality, setScale, stats, setPreset, get tier() { return tier; }, islands };
+  return { render, renderHangar, hangarView, fx, project, resize, setQuality, setScale, stats, setPreset, get tier() { return tier; }, islands };
 }

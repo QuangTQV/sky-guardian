@@ -1,0 +1,164 @@
+// Sơn vỏ máy bay theo kiểu sơn thật của từng loại (màu xấp xỉ chuẩn FS 595 công khai), tính trong shader
+// theo toạ độ của chính máy bay nên không cần UV:
+//   - vết ngụy trang mảng lớn, mép sắc (trộn giá trị nhiễu của 3 hình chiếu chứ không trộn màu)
+//   - bụng sơn sáng hơn lưng, đường phân cách chạy dọc sườn thân
+//   - sơn mờ có lớp phủ bóng nhẹ (clearcoat), không phải kim loại, trừ MiG-21 vỏ nhôm trần
+//   - chi tiết tấm vỏ, rãnh ghép, đinh tán từ hoạ tiết dùng chung; vệt bẩn dọc thân, muội khói gần miệng phụt
+// Không vẽ phù hiệu, cờ hay số hiệu thật.
+
+import * as THREE from '../../vendor/three/three.module.js';
+import { panelDetail, panelNormal } from './textures.js';
+
+/** pattern: 0 một màu, 1 hai tông, 2 ba tông, 3 ô vuông số. spine: nửa bề rộng (m) dải sống lưng sẫm. */
+export const LIVERY = {
+  // F-16: xám trung bình (FS 36270), sống lưng và gốc cánh xám sẫm (FS 36118), bụng xám nhạt (FS 36375)
+  f16: { pattern: 0, c: ['#7f868b', '#5a6166'], under: '#a6acb0', spine: 1.1, rough: 0.55 },
+  // F-5E: hai tông xám kiểu ngụy trang trên không
+  f5e: { pattern: 1, c: ['#8b9298', '#6c747a'], under: '#b4b9bc', scale: 2.2, rough: 0.55 },
+  // MiG-21bis: nhôm trần, mỗi tấm một tông
+  mig21: { pattern: 0, c: ['#b7bdc2'], under: '#b7bdc2', metal: 0.85, rough: 0.3, panelTone: 1.6 },
+  // Su-30MK2: ba tông xanh xám
+  su30: { pattern: 2, c: ['#8ea2b2', '#687f92', '#b4c1cb'], under: '#c3ccd2', scale: 2.8, rough: 0.5 },
+  // Su-35S: hai tông xanh xám, bụng xanh nhạt
+  su35: { pattern: 1, c: ['#91a3b1', '#617587'], under: '#b6c3cc', scale: 3, rough: 0.5 },
+  // Rafale: xám xanh sẫm một màu
+  rafale: { pattern: 0, c: ['#6d757c'], under: '#7a8288', rough: 0.5 },
+  // F-22: hai tông xám mờ kiểu "ghost", sơn có ánh kim nhẹ
+  f22: { pattern: 1, c: ['#7d8489', '#686f74'], under: '#7d8489', scale: 3.2, metal: 0.2, rough: 0.48, soft: 1 },
+  // F-35: xám sẫm một màu (FS 36170), lớp phủ hấp thụ radar
+  f35: { pattern: 0, c: ['#5f6569'], under: '#64696d', rough: 0.62, coat: 0.15 },
+  f35b: { pattern: 0, c: ['#5f6569'], under: '#64696d', rough: 0.62, coat: 0.15 },
+  // Su-57: ngụy trang ô vuông số xanh xám
+  su57: { pattern: 3, c: ['#8695a1', '#5d6c78', '#aeb9c2', '#47545f'], under: '#a9b4bd', scale: 3, rough: 0.5 },
+  // Phe địch hư cấu: xám than hai tông, mép đuôi đỏ
+  enemy: { pattern: 1, c: ['#4a4f55', '#373c41'], under: '#61666b', scale: 2.6, rough: 0.5, accent: '#8f2621' },
+  drone: { pattern: 0, c: ['#bfc3c7'], under: '#c9cdd0', rough: 0.55 },
+};
+
+const GLSL = /* glsl */ `
+uniform vec3 uC0;
+uniform vec3 uC1;
+uniform vec3 uC2;
+uniform vec3 uC3;
+uniform vec3 uUnder;
+uniform vec3 uAccent;
+uniform float uPattern;
+uniform float uScale;
+uniform float uSoft;
+uniform float uSpine;
+uniform float uRear;
+uniform float uTipY;
+uniform float uPanelTone;
+float lvHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float lvNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(lvHash(i), lvHash(i + vec2(1.0, 0.0)), f.x), mix(lvHash(i + vec2(0.0, 1.0)), lvHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float lvFbm(vec2 p) {
+  float a = 0.5;
+  float s = 0.0;
+  for (int k = 0; k < 4; k++) { s += a * lvNoise(p); p = p * 2.03 + 17.1; a *= 0.5; }
+  return s;
+}
+// vết ngụy trang: nhiễu bị bẻ cong (domain warp) cho mép mềm mại tự nhiên
+float lvCamo(vec2 q, float off) {
+  vec2 w = q + 0.9 * vec2(lvFbm(q * 0.55 + off), lvFbm(q * 0.55 - off + 5.2));
+  return lvFbm(w + off);
+}
+float lvTri(vec3 q, vec3 w, float off) {
+  return lvCamo(q.zy, off) * w.x + lvCamo(q.xz, off) * w.y + lvCamo(q.xy, off) * w.z;
+}
+vec3 liveryColor(vec3 p, vec3 n, vec3 w) {
+  vec3 q = p / uScale;
+  float e = mix(0.012, 0.05, uSoft);
+  vec3 col = uC0;
+  if (uPattern > 0.5 && uPattern < 1.5) {
+    col = mix(uC0, uC1, smoothstep(0.5 - e, 0.5 + e, lvTri(q, w, 0.0)));
+  } else if (uPattern > 1.5 && uPattern < 2.5) {
+    col = mix(uC0, uC1, smoothstep(0.47 - e, 0.47 + e, lvTri(q, w, 0.0)));
+    col = mix(col, uC2, smoothstep(0.56 - e, 0.56 + e, lvTri(q, w, 9.0)));
+  } else if (uPattern > 2.5) {
+    vec3 c = (floor(q * 7.0) + 0.5) / 7.0;
+    float a = lvTri(c, w, 0.0);
+    float b = lvTri(c, w, 4.0);
+    col = a < 0.43 ? uC1 : (a > 0.6 ? uC2 : uC0);
+    if (b > 0.62) col = uC3;
+  }
+  if (uSpine > 0.0) col = mix(col, uC1, smoothstep(uSpine, uSpine * 0.5, abs(p.x)) * smoothstep(0.25, 0.7, n.y));
+  // bụng sáng màu, đường phân cách dọc sườn; đuôi đứng phía trên không đổi
+  float under = smoothstep(0.0, -0.22, n.y) * (1.0 - smoothstep(0.3, 0.8, p.y));
+  col = mix(col, uUnder, under);
+  if (uTipY > 0.0 && p.y > uTipY && abs(n.x) > 0.25) col = uAccent;
+  // vệt bẩn dọc thân theo luồng gió, muội khói phía đuôi
+  col *= 0.95 + 0.08 * lvNoise(vec2(p.x * 3.0, p.z * 0.25) + 11.0);
+  float soot = smoothstep(uRear - 3.0, uRear + 0.2, p.z);
+  col *= 1.0 - soot * (0.3 + 0.3 * lvNoise(vec2(p.x * 6.0 + p.y * 6.0, p.z * 0.5)));
+  return col;
+}`;
+
+const TILE = 5;
+const cache = new Map();
+
+/**
+ * Vật liệu sơn cho một máy bay. key riêng cho từng loại (và phe) vì muội khói, mép đuôi đỏ phụ thuộc kích thước.
+ * opts: rear (z bắt đầu miệng phụt), tipY (độ cao bắt đầu sơn mép đuôi, 0 = không).
+ */
+export function liveryMaterial(key, liv, { rear = 99, tipY = 0 } = {}) {
+  if (cache.has(key)) return cache.get(key);
+  const col = (h) => new THREE.Color(h ?? liv.c[0]);
+  const m = new THREE.MeshPhysicalMaterial({
+    color: '#ffffff', map: panelDetail(), normalMap: panelNormal(), normalScale: new THREE.Vector2(0.3, 0.3),
+    metalness: liv.metal ?? 0.04, roughness: liv.rough ?? 0.55,
+    clearcoat: liv.coat ?? (liv.metal ? 0 : 0.22), clearcoatRoughness: 0.38, envMapIntensity: 0.75, vertexColors: true,
+  });
+  const U = {
+    uC0: { value: col(liv.c[0]) }, uC1: { value: col(liv.c[1]) }, uC2: { value: col(liv.c[2]) }, uC3: { value: col(liv.c[3]) },
+    uUnder: { value: col(liv.under) }, uAccent: { value: col(liv.accent ?? '#000') },
+    uPattern: { value: liv.pattern ?? 0 }, uScale: { value: liv.scale ?? 3 }, uSoft: { value: liv.soft ?? 0 },
+    uSpine: { value: liv.spine ?? 0 }, uRear: { value: rear }, uTipY: { value: liv.accent ? tipY : 0 },
+    uPanelTone: { value: liv.panelTone ?? 1 }, uTile: { value: 1 / TILE },
+  };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriN;\nvarying vec3 vAx;\nvarying vec3 vAy;\nvarying vec3 vAz;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  vTriPos = position;
+  vTriN = normal;
+  vAx = normalize(normalMatrix * vec3(1.0, 0.0, 0.0));
+  vAy = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
+  vAz = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform float uTile;\nvarying vec3 vTriPos;\nvarying vec3 vTriN;\nvarying vec3 vAx;\nvarying vec3 vAy;\nvarying vec3 vAz;\n${GLSL}`)
+      .replace('#include <map_fragment>', `
+  vec3 triN = normalize(vTriN);
+  vec3 triW = pow(abs(triN), vec3(4.0));
+  triW /= dot(triW, vec3(1.0));
+  vec2 uvX = vTriPos.zy * uTile;
+  vec2 uvY = vTriPos.xz * uTile;
+  vec2 uvZ = vTriPos.xy * uTile;
+  vec4 lvDet = texture2D(map, uvX) * triW.x + texture2D(map, uvY) * triW.y + texture2D(map, uvZ) * triW.z;
+  // độ lệch tông giữa các tấm vỏ (kênh xanh lá), rãnh ghép và đinh tán (kênh đỏ)
+  float lvTone = 1.0 + (lvDet.g - 0.5) * 0.12 * uPanelTone;
+  diffuseColor.rgb *= liveryColor(vTriPos, triN, triW) * lvDet.r * lvTone;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = clamp(roughnessFactor + (1.0 - lvDet.r) * 0.5 + (lvDet.g - 0.5) * 0.1, 0.05, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `
+  {
+    vec3 tX = texture2D(normalMap, uvX).xyz * 2.0 - 1.0;
+    vec3 tY = texture2D(normalMap, uvY).xyz * 2.0 - 1.0;
+    vec3 tZ = texture2D(normalMap, uvZ).xyz * 2.0 - 1.0;
+    tX.xy *= normalScale; tY.xy *= normalScale; tZ.xy *= normalScale;
+    tX = vec3(tX.xy + triN.zy, triN.x);
+    tY = vec3(tY.xy + triN.xz, triN.y);
+    tZ = vec3(tZ.xy + triN.xy, triN.z);
+    vec3 nObj = normalize(tX.zyx * triW.x + tY.xzy * triW.y + tZ.xyz * triW.z);
+    normal = normalize(mat3(vAx, vAy, vAz) * nObj) * faceDirection;
+  }`);
+  };
+  m.customProgramCacheKey = () => 'livery';
+  cache.set(key, m);
+  return m;
+}

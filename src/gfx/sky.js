@@ -14,17 +14,17 @@ const dirFrom = (elevDeg, azDeg) => {
 export const PRESETS = {
   dawn: {
     sun: dirFrom(9, 35), top: '#2a4f8c', horizon: '#e9b993', ground: '#9a8c88',
-    sunColor: '#ffc690', sunI: 2.6, hemiSky: '#b9c6e0', hemiGround: '#3a4250', hemiI: 0.35,
+    sunColor: '#ffc690', sunI: 2.6, hemiSky: '#b9c6e0', hemiGround: '#50535a', hemiI: 0.35,
     fog: 0.00011, exposure: 0.95, cirrus: 0.9, light: [1.0, 0.86, 0.76], water: '#0f3550', shallow: '#3aa7a6', envI: 0.9,
   },
   noon: {
     sun: dirFrom(55, 150), top: '#1552a8', horizon: '#a9c9e6', ground: '#86a5bd',
-    sunColor: '#fff3df', sunI: 3.2, hemiSky: '#d6e8ff', hemiGround: '#2d4a5a', hemiI: 0.4,
+    sunColor: '#fff3df', sunI: 3.2, hemiSky: '#d6e8ff', hemiGround: '#4d5862', hemiI: 0.4,
     fog: 0.0001, exposure: 0.95, cirrus: 0.6, light: [1, 1, 1], water: '#0b3b5e', shallow: '#2fc0c0', envI: 1.0,
   },
   sunset: {
     sun: dirFrom(6, -30), top: '#1d3266', horizon: '#f08a4e', ground: '#8a5a52',
-    sunColor: '#ffb066', sunI: 2.4, hemiSky: '#c7a9b8', hemiGround: '#372f3a', hemiI: 0.35,
+    sunColor: '#ffb066', sunI: 2.4, hemiSky: '#c7a9b8', hemiGround: '#4c4448', hemiI: 0.35,
     fog: 0.00011, exposure: 0.9, cirrus: 1.0, light: [1.0, 0.74, 0.6], water: '#13304a', shallow: '#3f9a9a', envI: 0.85,
   },
 };
@@ -143,7 +143,8 @@ export function createSky(renderer) {
     U.uGround.value.copy(U.uFogColor.value);
     U.uFogDensity.value = p.fog;
     cirrus.value = p.cirrus ?? 0.7;
-    envGround.value.set(p.water).multiplyScalar(1.6);
+    // nhìn xuống từ trên cao là biển qua lớp sương: trộn màu nước với màu sương để mặt khuất không ngả xanh đậm
+    envGround.value.set(p.water).multiplyScalar(1.6).lerp(U.uFogColor.value, 0.55);
     if (envRT) envRT.dispose();
     envRT = pmrem.fromScene(envScene, 0, 0.1, 200);
     scene.environment = envRT.texture;

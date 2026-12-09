@@ -5,7 +5,8 @@
 // buồng lái, tên lửa. Hàm `jet` dựng thành hình học, gom theo vật liệu để chỉ tốn vài lượt vẽ.
 
 import * as THREE from '../vendor/three/three.module.js';
-import { SCHEMES, glowTexture, panelNormal, schemeMap } from './gfx/textures.js';
+import { glowTexture } from './gfx/textures.js';
+import { LIVERY, liveryMaterial } from './gfx/livery.js';
 import { fin, flatNozzle, loft, mergeGeos, missileGeo, mirrorX, roundNozzle, wing } from './gfx/shapes.js';
 
 const matCache = new Map();
@@ -18,63 +19,8 @@ const MISSILE = () => mat('#e6e8ea', { roughness: 0.4, metalness: 0.15 });
 
 // ---------- vật liệu ----------
 
-const TILE = 5; // mỗi ô hoạ tiết sơn ứng với 5 m
 // Máy bay tàng hình (F-22, F-35, Su-57) không tách màu mũi radar: lớp phủ hấp thụ sóng phủ liền.
-
-/**
- * Sơn vỏ chiếu theo 3 phương (triplanar) trong toạ độ của máy bay: vết ngụy trang và rãnh tấm phủ đều
- * mọi mặt cong mà không cần trải UV, không bị đứt nét.
- */
-function triplanar(material) {
-  material.onBeforeCompile = (sh) => {
-    sh.uniforms.uTile = { value: 1 / TILE };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriN;\nvarying vec3 vAx;\nvarying vec3 vAy;\nvarying vec3 vAz;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-  vTriPos = position;
-  vTriN = normal;
-  vAx = normalize(normalMatrix * vec3(1.0, 0.0, 0.0));
-  vAy = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
-  vAz = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uTile;\nvarying vec3 vTriPos;\nvarying vec3 vTriN;\nvarying vec3 vAx;\nvarying vec3 vAy;\nvarying vec3 vAz;')
-      .replace('#include <map_fragment>', `
-  vec3 triN = normalize(vTriN);
-  vec3 triW = pow(abs(triN), vec3(4.0));
-  triW /= dot(triW, vec3(1.0));
-  vec2 uvX = vTriPos.zy * uTile;
-  vec2 uvY = vTriPos.xz * uTile;
-  vec2 uvZ = vTriPos.xy * uTile;
-  diffuseColor *= texture2D(map, uvX) * triW.x + texture2D(map, uvY) * triW.y + texture2D(map, uvZ) * triW.z;`)
-      .replace('#include <normal_fragment_maps>', `
-  {
-    vec3 tX = texture2D(normalMap, uvX).xyz * 2.0 - 1.0;
-    vec3 tY = texture2D(normalMap, uvY).xyz * 2.0 - 1.0;
-    vec3 tZ = texture2D(normalMap, uvZ).xyz * 2.0 - 1.0;
-    tX.xy *= normalScale; tY.xy *= normalScale; tZ.xy *= normalScale;
-    // trộn kiểu UDN: cộng độ nghiêng của hoạ tiết vào pháp tuyến bề mặt theo từng mặt chiếu
-    tX = vec3(tX.xy + triN.zy, triN.x);
-    tY = vec3(tY.xy + triN.xz, triN.y);
-    tZ = vec3(tZ.xy + triN.xy, triN.z);
-    vec3 nObj = normalize(tX.zyx * triW.x + tY.xzy * triW.y + tZ.xyz * triW.z);
-    normal = normalize(mat3(vAx, vAy, vAz) * nObj) * faceDirection;
-  }`);
-  };
-  material.customProgramCacheKey = () => 'triplanar';
-  return material;
-}
-
-const skinCache = new Map();
-function skin(scheme) {
-  if (!skinCache.has(scheme)) {
-    const sc = SCHEMES[scheme];
-    skinCache.set(scheme, triplanar(new THREE.MeshStandardMaterial({
-      map: schemeMap(scheme), normalMap: panelNormal(), normalScale: new THREE.Vector2(0.6, 0.6),
-      metalness: sc.metal, roughness: sc.rough,
-    })));
-  }
-  return skinCache.get(scheme);
-}
+// Sơn vỏ: xem gfx/livery.js.
 
 const MATS = {
   radome: () => mat('#5f666d', { roughness: 0.5, metalness: 0.1 }),
@@ -449,15 +395,22 @@ const awacs = () => jet({
 const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, drone, bomber, awacs };
 
 // Sơn theo từng loại (không có phù hiệu quốc gia). Kính phủ vàng cho các loại có lớp phủ thật.
-const PAINT = { bomber: 'enemy', mig21: 'metal', f5e: 'gray2', f16: 'gray2', su30: 'splinter', su35: 'splinter', f22: 'ghost', f35: 'dark', f35b: 'dark', su57: 'pixel', rafale: 'rafale', drone: 'drone' };
 const GOLD_GLASS = new Set(['f16', 'f22', 'f35', 'f35b']);
 
 /** Dựng máy bay hoàn chỉnh: gom hình theo vật liệu (vài lượt vẽ), thêm đèn hàng hải và đèn đuôi địch. */
 export function aircraftModel(type, color, enemy = false) {
   const { parts, nozzles } = (BUILDERS[type] ?? f16)();
   const g = new THREE.Group();
+  // Sơn: muội khói bắt đầu từ miệng phụt (hoặc đuôi thân), mép đuôi đỏ của địch ở 30% trên cùng của đuôi đứng.
+  const rear = nozzles.length ? Math.min(...nozzles.map((n) => n.z)) - 0.3 : 99;
+  let topY = 0;
+  for (const geo of parts.paint) {
+    geo.computeBoundingBox();
+    topY = Math.max(topY, geo.boundingBox.max.y);
+  }
+  const livKey = enemy || !LIVERY[type] ? (type === 'drone' && !enemy ? 'drone' : 'enemy') : type;
   const matFor = {
-    paint: skin(enemy ? 'enemy' : PAINT[type] ?? 'gray2'),
+    paint: liveryMaterial(`${livKey}:${type}`, LIVERY[livKey], { rear, tipY: topY * 0.7 }),
     glass: glass(GOLD_GLASS.has(type) && !enemy),
   };
   // Máy bay địch thường ở xa: gộp bớt vật liệu nhỏ để đỡ lượt vẽ.
@@ -512,9 +465,171 @@ export function aircraftModel(type, color, enemy = false) {
   }
   g.userData.nozzles = nozzles;
   if (type === 'f35b') stovlRig(g, matFor.paint);
+  bakeAO(g, `${type}:${enemy}`);
   g.userData.tips = [right.clone(), right.clone().setX(-right.x)];
   g.userData.lights = lights;
   return g;
+}
+
+// ---------- bóng khuất (ambient occlusion) tính sẵn theo đỉnh ----------
+//
+// Chân cánh, cửa hút gió, quanh buồng lái, khe giữa hai động cơ ít nhận ánh sáng trời: tính một lần cho mỗi
+// loại máy bay bằng cách rải bề mặt vào lưới khối, rồi từ mỗi đỉnh bắn tia theo nửa cầu phía pháp tuyến
+// xem bao nhiêu tia bị chính máy bay chặn. Kết quả nhân vào màu theo đỉnh.
+
+const AO_DIRS = (() => {
+  const out = [];
+  const N = 32;
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (2 * (i + 0.5)) / N;
+    const r = Math.sqrt(1 - y * y);
+    const a = i * 2.399963;
+    out.push([Math.cos(a) * r, y, Math.sin(a) * r]);
+  }
+  return out;
+})();
+const aoCache = new Map();
+const aoMatCache = new Map();
+
+function bakeAO(g, key) {
+  g.updateMatrixWorld(true);
+  const meshes = [];
+  g.traverse((o) => {
+    if (o.isMesh && !o.material.transparent && !o.material.isMeshBasicMaterial) meshes.push(o);
+  });
+  let ao = aoCache.get(key);
+  if (!ao || ao.length !== meshes.length) {
+    ao = computeAO(meshes);
+    aoCache.set(key, ao);
+  }
+  meshes.forEach((m, i) => {
+    const geo = m.geometry;
+    const a = ao[i];
+    const n = geo.attributes.position.count;
+    if (a.length !== n) return;
+    const old = geo.attributes.color;
+    const c = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) {
+      for (let j = 0; j < 3; j++) c[k * 3 + j] = (old ? old.getComponent(k, j) : 1) * a[k];
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    if (!m.material.vertexColors) {
+      const src = m.material;
+      if (!aoMatCache.has(src)) {
+        const v = src.clone();
+        v.vertexColors = true;
+        aoMatCache.set(src, v);
+      }
+      m.material = aoMatCache.get(src);
+    }
+  });
+}
+
+function computeAO(meshes) {
+  const P = [];
+  const Nn = [];
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  const nm = new THREE.Matrix3();
+  for (const m of meshes) {
+    const pa = m.geometry.attributes.position;
+    const na = m.geometry.attributes.normal;
+    nm.getNormalMatrix(m.matrixWorld);
+    const pos = new Float32Array(pa.count * 3);
+    const nor = new Float32Array(pa.count * 3);
+    for (let i = 0; i < pa.count; i++) {
+      v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld);
+      pos.set([v.x, v.y, v.z], i * 3);
+      box.expandByPoint(v);
+      if (na) {
+        v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize();
+        nor.set([v.x, v.y, v.z], i * 3);
+      }
+    }
+    P.push(pos);
+    Nn.push(nor);
+  }
+  const size = box.getSize(new THREE.Vector3());
+  const res = Math.min(0.3, Math.max(0.08, Math.max(size.x, size.y, size.z) / 150));
+  const pad = 3;
+  const o = box.min.clone().subScalar(pad);
+  const nx = Math.ceil((size.x + pad * 2) / res);
+  const ny = Math.ceil((size.y + pad * 2) / res);
+  const nz = Math.ceil((size.z + pad * 2) / res);
+  const grid = new Uint8Array(nx * ny * nz);
+  const mark = (x, y, z) => {
+    const i = Math.floor((x - o.x) / res);
+    const j = Math.floor((y - o.y) / res);
+    const k = Math.floor((z - o.z) / res);
+    grid[(k * ny + j) * nx + i] = 1;
+  };
+  // rải điểm trên từng tam giác với bước nhỏ hơn cỡ ô
+  meshes.forEach((m, mi) => {
+    const pos = P[mi];
+    const idx = m.geometry.index;
+    const tri = idx ? idx.count / 3 : pos.length / 9;
+    for (let t = 0; t < tri; t++) {
+      const a = (idx ? idx.getX(t * 3) : t * 3) * 3;
+      const b = (idx ? idx.getX(t * 3 + 1) : t * 3 + 1) * 3;
+      const c = (idx ? idx.getX(t * 3 + 2) : t * 3 + 2) * 3;
+      const e = Math.max(
+        Math.hypot(pos[a] - pos[b], pos[a + 1] - pos[b + 1], pos[a + 2] - pos[b + 2]),
+        Math.hypot(pos[a] - pos[c], pos[a + 1] - pos[c + 1], pos[a + 2] - pos[c + 2]),
+      );
+      const n = Math.min(60, Math.ceil(e / (res * 0.7)));
+      for (let u = 0; u <= n; u++) {
+        for (let w = 0; w <= n - u; w++) {
+          const s = u / Math.max(1, n);
+          const q = w / Math.max(1, n);
+          const r = 1 - s - q;
+          mark(pos[a] * r + pos[b] * s + pos[c] * q, pos[a + 1] * r + pos[b + 1] * s + pos[c + 1] * q, pos[a + 2] * r + pos[b + 2] * s + pos[c + 2] * q);
+        }
+      }
+    }
+  });
+  const reach = 2.6;
+  const step = res * 1.1;
+  const steps = Math.ceil(reach / step);
+  return meshes.map((m, mi) => {
+    const pos = P[mi];
+    const nor = Nn[mi];
+    const n = pos.length / 3;
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const px = pos[i * 3];
+      const py = pos[i * 3 + 1];
+      const pz = pos[i * 3 + 2];
+      const qx = nor[i * 3];
+      const qy = nor[i * 3 + 1];
+      const qz = nor[i * 3 + 2];
+      let occ = 0;
+      let sum = 0;
+      for (const d of AO_DIRS) {
+        const cos = d[0] * qx + d[1] * qy + d[2] * qz;
+        if (cos < 0.08) continue;
+        sum += cos;
+        let x = px + qx * res * 2;
+        let y = py + qy * res * 2;
+        let z = pz + qz * res * 2;
+        for (let k = 1; k <= steps; k++) {
+          x += d[0] * step;
+          y += d[1] * step;
+          z += d[2] * step;
+          const gi = Math.floor((x - o.x) / res);
+          const gj = Math.floor((y - o.y) / res);
+          const gk = Math.floor((z - o.z) / res);
+          if (gi < 0 || gj < 0 || gk < 0 || gi >= nx || gj >= ny || gk >= nz) break;
+          if (grid[(gk * ny + gj) * nx + gi]) {
+            occ += cos * (1 - (k / steps) * 0.5);
+            break;
+          }
+        }
+      }
+      const a = sum > 0 ? 1 - occ / sum : 1;
+      out[i] = 0.28 + 0.72 * Math.pow(a, 1.3);
+    }
+    return out;
+  });
 }
 
 /** Tô một màu cho vật liệu dùng màu theo đỉnh (vật liệu miệng phụt). */

@@ -63,6 +63,7 @@ Có thể đổi độ nhạy, đảo chiều lên/xuống và bật/tắt âm t
 
 ## Đồ hoạ
 
+- Sơn máy bay theo kiểu sơn thật của từng loại (màu xấp xỉ chuẩn công khai): F-16 xám có sống lưng sẫm, Su-30/Su-35 rằn ri xanh xám mảng lớn, Su-57 rằn ri ô vuông số, F-35 xám sẫm một màu, MiG-21 nhôm trần. Bụng sơn sáng hơn lưng, có đường ghép tấm, đinh tán, vệt bẩn theo luồng gió, muội khói quanh miệng phụt; lớp sơn mờ có phủ bóng nhẹ. Chân cánh, cửa hút gió, quanh buồng lái tối đi nhờ bóng khuất tính sẵn.
 - Bầu trời và mặt biển viết bằng shader riêng. Biển có sóng chuyển động, phản chiếu trời theo góc nhìn, mặt trời lấp lánh, nước nông màu ngọc quanh đảo.
 - Mỗi ván ngẫu nhiên một thời điểm: bình minh, giữa trưa hoặc hoàng hôn, có mây ti trên cao. Vỏ máy bay phản chiếu màu trời tương ứng. Nhìn về phía mặt trời có loá ống kính (tắt khi mặt trời bị mây, đảo che).
 - Đảo là địa hình sinh từ nhiễu: đồi núi, bãi cát, vách đá ở sườn dốc, khoảng 6.000 cây. Đảo căn cứ có đường băng kẻ vạch, đường lăn, sân đỗ, nhà chứa, tháp chỉ huy.
