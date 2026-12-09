@@ -18,7 +18,7 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 | `src/game.js` | Logic và trạng thái | Không dùng `window`, `document`, Three.js. Ngẫu nhiên đi qua `g.rng` (có seed). Hiệu ứng một lần đẩy vào `g.events`. |
 | `src/math.js` | Vector 3D thuần | Hệ trục như Three.js: y lên, máy bay hướng -z; yaw tăng = rẽ phải, pitch dương = ngóc lên. |
 | `src/aircraft.js` | Dữ liệu máy bay | `stats` là chỉ số game (m/s, độ/giây), không phải số liệu thật. |
-| `src/models.js` | Mô hình 3D | Mũi máy bay về -z, đơn vị mét. `userData.nozzles` cho vị trí lửa đốt sau. Vỏ dựng bằng màu tạm `BODY`, sau đó được thay bằng vật liệu sơn (`PAINT`) rồi gộp khối (`gfx/merge.js`). Mesh cần chuyển động riêng thì đặt `userData.keep = true`. |
+| `src/models.js` | Mô hình 3D | Mũi máy bay về -z, đơn vị mét. Mỗi máy bay là một bảng thông số cho `jet()`: `body` (trạm mặt cắt `[z, nửa rộng, cao trên, sâu dưới, y, n]`), `pods` (cửa hút gió, khoang động cơ), `canopy`, `wings` (`[x, z mép trước, z mép sau, y, tỉ lệ dày]`), `fins` (h âm = chân cắm vào thân), `nozzles`, `missiles`. Hình được gom theo vật liệu; sơn chiếu triplanar nên không cần UV. Máy bay tàng hình không mang tên lửa ngoài. |
 | `src/world.js` | Dựng cảnh | Chỉ đọc trạng thái. Đối tượng gắn theo chính object entity (Map). `project()` cho HUD. |
 | `src/gfx/*.js` | Đồ hoạ | `sky.js`: trời và 3 thời điểm (`PRESETS`), bản đồ môi trường. `ocean.js`, `clouds.js`, `particles.js` (billboard instanced, một lượt vẽ mỗi hệ), `post.js` (bloom + ACES), `textures.js` (hoạ tiết sinh bằng code). Shader tự viết phải kết thúc bằng `#include <tonemapping_fragment>` và `#include <colorspace_fragment>`; giá trị màu > 1 sẽ được bloom. |
 | `src/hud.js` | HUD 2D | Vẽ theo px CSS, tỉ lệ chữ `k = min(w, h) / 400`. |
@@ -28,8 +28,8 @@ Góc quay mô hình từ trạng thái: `rotation.set(pitch, -yaw, -bank, 'YXZ')
 
 Thêm một máy bay:
 1. Thêm vào `AIRCRAFT` và `AIRCRAFT_ORDER` trong `aircraft.js` (số liệu thật + chỉ số game; `stealth: true` nếu là máy bay tàng hình).
-2. Viết hàm dựng trong `models.js` và thêm vào `BUILDERS`.
-3. Chạy `npm test` (test kiểm tra dữ liệu đủ trường) và xem trong nhà chứa máy bay.
+2. Viết bảng thông số `jet({...})` trong `models.js` (lấy kích thước dài, sải cánh công khai), thêm vào `BUILDERS` và `PAINT`.
+3. Chạy `npm test` (test kiểm tra dữ liệu đủ trường), rồi xem máy bay từ nhiều góc (ngang, trên, trước, sau) chứ không chỉ một góc: lỗi đuôi ngược hay hở khe chỉ lộ ra ở góc khác.
 
 ## Lệnh
 

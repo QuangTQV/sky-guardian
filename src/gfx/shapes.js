@@ -1,0 +1,254 @@
+// Thư viện dựng hình cho máy bay: thân theo mặt cắt (loft), cánh có biên dạng thật (airfoil),
+// miệng phụt có cánh điều chỉnh. Toàn bộ dựng bằng code, đơn vị mét, mũi về -z.
+
+import * as THREE from '../../vendor/three/three.module.js';
+
+/** Nội suy Catmull-Rom một giá trị qua 4 điểm. */
+function cr(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
+
+/** Lật chiều tam giác nếu khối kín đang có pháp tuyến hướng vào trong (thể tích có dấu âm). */
+function orientOutward(positions, index) {
+  let vol = 0;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let i = 0; i < index.length; i += 3) {
+    a.fromArray(positions, index[i] * 3);
+    b.fromArray(positions, index[i + 1] * 3);
+    c.fromArray(positions, index[i + 2] * 3);
+    vol += a.dot(b.clone().cross(c));
+  }
+  if (vol < 0) {
+    for (let i = 0; i < index.length; i += 3) {
+      const t = index[i + 1];
+      index[i + 1] = index[i + 2];
+      index[i + 2] = t;
+    }
+  }
+}
+
+function build(positions, index, { orient = true } = {}) {
+  if (orient) orientOutward(positions, index);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Thân theo mặt cắt. Mỗi trạm: [z, nửa rộng, cao phía trên, sâu phía dưới, y tâm, số mũ n].
+ * Mặt cắt là siêu elip: n = 2 tròn/elip, n < 2 thoi (gờ sắc), n > 2 vuông vức.
+ * Giữa các trạm được nội suy mượt. capStart/capEnd: bịt đầu/đuôi (để hở cho cửa hút gió, miệng phụt).
+ * petals: số cánh điều chỉnh của miệng phụt (gợn bán kính theo góc).
+ */
+export function loft(stations, { seg = 32, sub = 4, capStart = true, capEnd = true, petals = 0, petalAmp = 0.04 } = {}) {
+  const S = stations.map(([z, w, ht = w, hb = ht, y = 0, n = 2]) => [z, w, ht, hb, y, n]);
+  const rings = [];
+  for (let i = 0; i < S.length - 1; i++) {
+    const p0 = S[Math.max(0, i - 1)];
+    const p1 = S[i];
+    const p2 = S[i + 1];
+    const p3 = S[Math.min(S.length - 1, i + 2)];
+    for (let k = 0; k < sub; k++) {
+      const t = k / sub;
+      rings.push(p1.map((_, j) => (j === 5 ? p1[5] + (p2[5] - p1[5]) * t : cr(p0[j], p1[j], p2[j], p3[j], t))));
+    }
+  }
+  rings.push(S[S.length - 1]);
+  const pos = [];
+  const idx = [];
+  for (const [z, w, ht, hb, y, n] of rings) {
+    const e = 2 / Math.max(0.5, n);
+    for (let j = 0; j < seg; j++) {
+      const th = (j / seg) * Math.PI * 2;
+      const c = Math.cos(th);
+      const s = Math.sin(th);
+      const k = petals ? 1 + petalAmp * (0.5 - 0.5 * Math.cos(th * petals)) : 1;
+      const px = Math.sign(c) * Math.pow(Math.abs(c), e) * Math.max(w, 0.004) * k;
+      const py = Math.sign(s) * Math.pow(Math.abs(s), e) * Math.max(s >= 0 ? ht : hb, 0.004) * k;
+      pos.push(px, y + py, z);
+    }
+  }
+  const R = rings.length;
+  for (let i = 0; i < R - 1; i++) {
+    for (let j = 0; j < seg; j++) {
+      const a = i * seg + j;
+      const b = i * seg + ((j + 1) % seg);
+      const c = (i + 1) * seg + j;
+      const d = (i + 1) * seg + ((j + 1) % seg);
+      idx.push(a, b, c, b, d, c);
+    }
+  }
+  const cap = (ring, flip) => {
+    const [z, , , , y] = rings[ring];
+    const center = pos.length / 3;
+    pos.push(0, y, z);
+    for (let j = 0; j < seg; j++) {
+      const a = ring * seg + j;
+      const b = ring * seg + ((j + 1) % seg);
+      if (flip) idx.push(center, a, b);
+      else idx.push(center, b, a);
+    }
+  };
+  if (capStart) cap(0, false);
+  if (capEnd) cap(R - 1, true);
+  // Thân hở một đầu thì không tính được thể tích kín: thứ tự vòng đã đúng chiều hướng ra ngoài.
+  return build(pos, idx, { orient: false });
+}
+
+/** Độ dày nửa biên dạng NACA 00xx đối xứng tại vị trí u (0 = mép trước, 1 = mép sau). */
+const naca = (u, t) => 5 * t * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4);
+
+/**
+ * Cánh (hoặc đuôi) có biên dạng thật. sections: [[x sải, z mép trước, z mép sau, y, tỉ lệ dày]], từ gốc ra ngọn.
+ * Trả về hình nửa phải; mirror = true thì gộp thêm nửa trái đối xứng.
+ */
+export function wing(sections, { mirror = true, chord = 12 } = {}) {
+  const N = chord;
+  const ring = [];
+  for (let k = 0; k <= N; k++) ring.push([(1 - Math.cos((Math.PI * k) / N)) / 2, 1]);
+  for (let k = N - 1; k >= 1; k--) ring.push([(1 - Math.cos((Math.PI * k) / N)) / 2, -1]);
+  const M = ring.length;
+  const make = (sx) => {
+    const pos = [];
+    const idx = [];
+    for (const [x, le, te, y, t] of sections) {
+      const c = te - le;
+      for (const [u, side] of ring) pos.push(sx * x, y + side * naca(u, t) * c, le + u * c);
+    }
+    for (let i = 0; i < sections.length - 1; i++) {
+      for (let j = 0; j < M; j++) {
+        const a = i * M + j;
+        const b = i * M + ((j + 1) % M);
+        const c2 = (i + 1) * M + j;
+        const d = (i + 1) * M + ((j + 1) % M);
+        idx.push(a, b, c2, b, d, c2);
+      }
+    }
+    for (const s of [0, sections.length - 1]) {
+      const center = pos.length / 3;
+      const [x, le, te, y] = sections[s];
+      pos.push(sx * x, y, (le + te) / 2);
+      for (let j = 0; j < M; j++) idx.push(center, s * M + j, s * M + ((j + 1) % M));
+    }
+    return build(pos, idx);
+  };
+  const right = make(1);
+  return mirror ? mergeGeos([right, make(-1)]) : right;
+}
+
+/**
+ * Đuôi đứng: sections [[h chiều cao, z mép trước, z mép sau, tỉ lệ dày]]. h âm = phần chân cắm vào thân.
+ * Đặt tại (x, y), nghiêng ra ngoài `cant` rad. mirror: thêm chiếc đối xứng ở -x.
+ */
+export function fin(sections, { x = 0, y = 0, cant = 0, mirror = false } = {}) {
+  const g = wing(sections.map(([h, le, te, t]) => [h, le, te, 0, t]), { mirror: false });
+  g.rotateZ(Math.PI / 2); // trục sải (x) → trục đứng (y)
+  g.rotateZ(-cant);
+  g.translate(x, y, 0);
+  if (!mirror) return g;
+  const m = g.clone();
+  m.scale(-1, 1, 1);
+  flipWinding(m);
+  return mergeGeos([g, m]);
+}
+
+export function flipWinding(g) {
+  const ix = g.index.array;
+  for (let i = 0; i < ix.length; i += 3) {
+    const t = ix[i + 1];
+    ix[i + 1] = ix[i + 2];
+    ix[i + 2] = t;
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Gộp nhiều hình có chỉ số thành một (giữ pháp tuyến). */
+export function mergeGeos(list) {
+  const withColor = list.every((g) => g.attributes.color);
+  const pos = [];
+  const nor = [];
+  const col = [];
+  const idx = [];
+  let off = 0;
+  for (const g of list) {
+    for (const v of g.attributes.position.array) pos.push(v);
+    for (const v of g.attributes.normal.array) nor.push(v);
+    if (withColor) for (const v of g.attributes.color.array) col.push(v);
+    for (const i of g.index.array) idx.push(i + off);
+    off += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  if (withColor) out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.setIndex(idx);
+  return out;
+}
+
+/** Bản sao đối xứng qua mặt phẳng x = 0. */
+export function mirrorX(g) {
+  const m = g.clone();
+  m.scale(-1, 1, 1);
+  return flipWinding(m);
+}
+
+/**
+ * Miệng phụt tròn: ống loe có cánh điều chỉnh, màu nhiệt (đồng → xanh tím ở mép). Trả về {shell, inner}.
+ * shell dùng vật liệu kim loại có màu theo đỉnh; inner là lòng tối và đĩa phát sáng.
+ */
+export function roundNozzle(x, y, z, r, len, petals = 16) {
+  const shell = loft([[z, r * 1.02], [z + len * 0.5, r * 0.97], [z + len, r * 0.88]], { capStart: false, capEnd: false, sub: 2, petals, petalAmp: 0.05, seg: 40 });
+  shell.translate(x, y, 0);
+  heatTint(shell, z, z + len);
+  const inner = loft([[z + len * 0.2, r * 0.9], [z + len * 0.9, r * 0.8]], { capStart: true, capEnd: false, sub: 1, seg: 24 });
+  inner.translate(x, y, 0);
+  return { shell, inner };
+}
+
+/** Miệng phụt dẹt (kiểu F-22): khối gần chữ nhật, mép trên dưới vát. */
+export function flatNozzle(x, y, z, w, h, len) {
+  const shell = loft([[z, w, h, h, 0, 5], [z + len * 0.6, w * 0.98, h * 0.85, h * 0.85, 0, 6], [z + len, w * 0.95, h * 0.55, h * 0.55, 0, 8]], { capStart: false, capEnd: false, sub: 2, seg: 40 });
+  shell.translate(x, y, 0);
+  heatTint(shell, z, z + len);
+  const inner = loft([[z + len * 0.2, w * 0.88, h * 0.75, h * 0.75, 0, 5], [z + len * 0.9, w * 0.85, h * 0.45, h * 0.45, 0, 8]], { capStart: true, capEnd: false, sub: 1, seg: 24 });
+  inner.translate(x, y, 0);
+  return { shell, inner };
+}
+
+/** Tô màu theo đỉnh cho kim loại nóng: titan xám → nâu đồng → xanh tím ở miệng. */
+function heatTint(g, z0, z1) {
+  const p = g.attributes.position;
+  const col = [];
+  const a = new THREE.Color('#6f6c68');
+  const b = new THREE.Color('#7a5a3c');
+  const c = new THREE.Color('#3e4660');
+  const t = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const k = (p.getZ(i) - z0) / (z1 - z0);
+    if (k < 0.5) t.copy(a).lerp(b, k * 2);
+    else t.copy(b).lerp(c, (k - 0.5) * 2);
+    col.push(t.r, t.g, t.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+}
+
+/** Tên lửa không đối không chung chung (không mô phỏng loại cụ thể): thân, mũi tròn, cánh chữ thập. */
+export function missileGeo(len = 2.9, r = 0.065) {
+  const body = loft([[-len / 2, 0.004], [-len / 2 + r * 1.2, r * 0.75], [-len / 2 + r * 4, r], [len / 2 - 0.1, r], [len / 2, r * 0.8]], { seg: 12, sub: 3, capEnd: true });
+  const parts = [body];
+  for (const [zc, span, chord] of [[len / 2 - 0.25, r * 3.2, 0.35], [-len * 0.15, r * 2.6, 0.3]]) {
+    for (let k = 0; k < 4; k++) {
+      const f = wing([[r * 0.5, zc - chord / 2, zc + chord / 2, 0, 0.06], [span, zc, zc + chord / 2, 0, 0.06]], { mirror: false, chord: 4 });
+      f.rotateZ(Math.PI / 4 + (k * Math.PI) / 2);
+      parts.push(f);
+    }
+  }
+  return mergeGeos(parts);
+}

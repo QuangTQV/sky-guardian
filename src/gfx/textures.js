@@ -96,7 +96,7 @@ export function panelNormal() {
 
 /** Bảng sơn ngụy trang theo từng máy bay (màu theo không gian sRGB). */
 export const SCHEMES = {
-  metal: { base: ['#b9bfc5', '#b1b7be', '#c0c5ca', '#acb3ba'], blobs: null, metal: 0.55, rough: 0.36 },
+  metal: { base: ['#b8bec4', '#b3b9bf', '#bcc1c6', '#b0b6bc'], blobs: null, metal: 0.55, rough: 0.36 },
   gray2: { base: ['#98a2ab'], blobs: ['#8a949d', '#a8b1b9'], metal: 0.25, rough: 0.5 },
   ghost: { base: ['#a7b1ba'], blobs: ['#8c97a1', '#9aa5ae'], metal: 0.25, rough: 0.55 },
   dark: { base: ['#60676d'], blobs: ['#585f65', '#686f75'], metal: 0.2, rough: 0.62 },
