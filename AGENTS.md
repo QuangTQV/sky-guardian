@@ -26,7 +26,7 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 Góc quay mô hình từ trạng thái: `rotation.set(pitch, -yaw, -bank, 'YXZ')`.
 
 Thêm một máy bay:
-1. Thêm vào `AIRCRAFT` và `AIRCRAFT_ORDER` trong `aircraft.js` (số liệu thật + chỉ số game).
+1. Thêm vào `AIRCRAFT` và `AIRCRAFT_ORDER` trong `aircraft.js` (số liệu thật + chỉ số game; `stealth: true` nếu là máy bay tàng hình).
 2. Viết hàm dựng trong `models.js` và thêm vào `BUILDERS`.
 3. Chạy `npm test` (test kiểm tra dữ liệu đủ trường) và xem trong nhà chứa máy bay.
 

@@ -163,3 +163,27 @@ test('tự chơi ngẫu nhiên 3 phút ở đợt cao không lỗi chương trì
     }
   }
 });
+
+test('máy bay tàng hình: địch khó khoá hơn; người chơi tàng hình thì địch phóng tên lửa ở cự ly gần hơn', () => {
+  const g = quietGame('f22');
+  assert.equal(g.spec.stealth, true);
+  const e = enemyAhead(g, 1500, 'fighter', { stealth: true });
+  e.stats.turn = 0;
+  e.missileCd = 1e9;
+  run(g, 1.2);
+  assert.equal(g.player.lock.locked, false, 'tàng hình: 1,2 giây chưa khoá được');
+  run(g, 0.7);
+  assert.equal(g.player.lock.locked, true);
+
+  // Địch đối diện người chơi ở 2 km: máy bay thường bị phóng tên lửa, máy bay tàng hình thì chưa.
+  for (const [plane, expect] of [['f16', true], ['f35', false]]) {
+    const h = quietGame(plane);
+    h.wave = 4;
+    const p = h.player;
+    const pos = add(p.pos, scale(fwdOf(p), 2000));
+    const foe = spawnEnemy(h, 'fighter', { pos, yaw: p.yaw + Math.PI, missileCd: 0 });
+    foe.stats.turn = 0;
+    step(h, idle, 1 / 60);
+    assert.equal(h.missiles.some((m) => m.enemy), expect, plane);
+  }
+});

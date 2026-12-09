@@ -199,8 +199,10 @@ function updateLock(g, dt) {
     L.t = 0;
     L.locked = false;
   }
+  // Máy bay tàng hình của địch khó khoá hơn.
+  L.need = c.e.stealth ? LOCK.time * 1.7 : LOCK.time;
   L.t += dt;
-  if (!L.locked && L.t >= LOCK.time) {
+  if (!L.locked && L.t >= L.need) {
     L.locked = true;
     g.events.push({ type: 'locked' });
   }
@@ -370,6 +372,7 @@ export function spawnEnemy(g, kind, props = {}) {
       speed: st.cruise,
       hp: Math.round(st.hp * 0.6),
       stats: { ...st, turn: st.turn * sk.turn * 0.85 },
+      stealth: !!spec.stealth,
       skill: sk,
     };
   }
@@ -441,7 +444,9 @@ function updateEnemy(g, e, dt) {
   // Tên lửa (từ đợt 3), mỗi lúc trên trời tối đa 2 quả bám người chơi.
   e.missileCd -= dt;
   const inAir = g.missiles.filter((m) => m.enemy).length;
-  if (e.skill.missiles && ang < 15 * DEG && d > 600 && d < 2600 && e.missileCd <= 0 && inAir < 2 && !g.over) {
+  // Người chơi lái máy bay tàng hình: địch chỉ phóng tên lửa được ở cự ly gần hơn.
+  const range = g.spec.stealth ? 1500 : 2600;
+  if (e.skill.missiles && ang < 15 * DEG && d > 600 && d < range && e.missileCd <= 0 && inAir < 2 && !g.over) {
     e.missileCd = rand(g, 10, 16);
     g.missiles.push({ id: g.nextId++, enemy: true, pos: add(e.pos, scale(v, 8)), dir: v, speed: e.speed, target: p, life: MISSILE.life });
     g.events.push({ type: 'missile', enemy: true });

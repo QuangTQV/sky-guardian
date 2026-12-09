@@ -129,11 +129,11 @@ function f16(c) {
   return finish(g, [{ x: 0, y: 0, z: 7.8, r: 0.55 }]);
 }
 
-/** Su-30: thân nâng rộng, hai động cơ cách xa nhau, hai đuôi đứng, buồng lái hai chỗ dài. */
-function su30(c) {
+/** Su-30 (và Su-35): thân nâng rộng, hai động cơ cách xa nhau, hai đuôi đứng. Su-30 buồng lái hai chỗ dài. */
+function su30(c, twoSeat = true) {
   const g = new THREE.Group();
   g.add(fuselage([[-10.8, 0.05], [-9, 0.55], [-6.5, 0.9], [-3, 1.0], [0, 0.95], [6, 0.7], [9.2, 0.35]], c, 1, 0.95));
-  g.add(canopy(-6.6, 2.4, 0.55, 0.75, 0.55));
+  g.add(twoSeat ? canopy(-6.6, 2.4, 0.55, 0.75, 0.55) : canopy(-7.0, 1.6, 0.55, 0.75, 0.55));
   // thân nâng phẳng nối hai động cơ (dáng "mái chèo" đặc trưng họ Su-27)
   g.add(wings([[0.5, -6.8], [2.0, -3.0], [2.4, 0], [2.4, 6.0], [0.6, 7.0]], c, -0.25, 0.5));
   for (const s of [1, -1]) {
@@ -154,6 +154,87 @@ function su30(c) {
   return finish(g, [{ x: 1.45, y: -0.45, z: 9.45, r: 0.62 }, { x: -1.45, y: -0.45, z: 9.45, r: 0.62 }]);
 }
 
+/** Su-35S: cùng khung thân họ Su-27 với Su-30 nhưng một chỗ ngồi. */
+const su35 = (c) => su30(c, false);
+
+/** Miệng phụt dẹt hình chữ nhật (F-22). */
+function flatNozzle(x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.9), NOZZLE());
+  m.position.set(x, y, z);
+  return m;
+}
+
+/** F-22: mũi có gờ sắc, cửa hút gió hai bên, cánh hình thoi, hai đuôi đứng chếch, miệng phụt dẹt. */
+function f22(c) {
+  const g = new THREE.Group();
+  g.add(fuselage([[-9.5, 0.05], [-7.5, 0.5], [-5, 0.8], [-2, 0.9], [3, 0.9], [7, 0.8], [8.9, 0.6]], c, 1.5, 0.62));
+  g.add(canopy(-5.6, 2.0, 0.5, 0.62, 0.42));
+  for (const s of [1, -1]) {
+    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.95, 4.6), mat(c));
+    intake.position.set(s * 1.35, -0.1, -1.6);
+    intake.rotation.z = s * 0.12;
+    g.add(intake);
+    g.add(flatNozzle(s * 0.7, 0, 9.2));
+    g.add(fin([[4.0, 0.5], [6.4, 3.4], [7.6, 3.4], [8.4, 0.5]], c, s * 1.85, 0.2, s * 0.47));
+  }
+  g.add(wings([[1.2, -2.5], [6.8, 2.6], [6.8, 3.4], [2.0, 5.2]], c, -0.05, 0.22));
+  g.add(wings([[1.6, 6.0], [5.2, 8.2], [5.2, 9.1], [1.6, 9.3]], c, -0.05));
+  return finish(g, [{ x: 0.7, y: 0, z: 9.65, r: 0.42 }, { x: -0.7, y: 0, z: 9.65, r: 0.42 }]);
+}
+
+/** F-35: thân bầu, một động cơ, cửa hút gió hai bên, cánh hình thang, hai đuôi đứng chếch. */
+function f35(c) {
+  const g = new THREE.Group();
+  g.add(fuselage([[-7.8, 0.05], [-6, 0.55], [-3.5, 0.95], [0, 1.05], [4, 1.0], [6.8, 0.7], [7.6, 0.6]], c, 1.35, 0.8));
+  g.add(canopy(-4.3, 1.8, 0.5, 0.7, 0.55));
+  for (const s of [1, -1]) {
+    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.95, 3.6), mat(c));
+    intake.position.set(s * 1.25, -0.05, -1.4);
+    intake.rotation.z = s * 0.12;
+    g.add(intake);
+    g.add(fin([[3.2, 0.6], [5.4, 2.7], [6.4, 2.7], [6.9, 0.6]], c, s * 1.15, 0.3, s * 0.42));
+  }
+  g.add(wings([[1.2, -1.5], [5.3, 1.8], [5.3, 2.7], [1.4, 4.0]], c, -0.05, 0.22));
+  g.add(wings([[1.0, 5.2], [3.4, 6.6], [3.4, 7.5], [1.0, 7.6]], c, -0.05));
+  g.add(cylZ(0.6, 0.62, 0.8, NOZZLE(), 0, 0, 7.8));
+  return finish(g, [{ x: 0, y: 0, z: 8.2, r: 0.55 }]);
+}
+
+/** Su-57: thân dẹt rộng, hai động cơ cách xa nhau, gờ gốc cánh di động, đuôi đứng nhỏ chếch. */
+function su57(c) {
+  const g = new THREE.Group();
+  g.add(fuselage([[-10, 0.05], [-8, 0.5], [-6, 0.8], [-3, 0.85], [0, 0.8], [6, 0.6], [9.5, 0.3]], c, 1.4, 0.7));
+  g.add(canopy(-6.4, 2.0, 0.5, 0.65, 0.42));
+  g.add(wings([[0.5, -6.5], [2.6, -4.0], [2.8, 0], [2.8, 6.5], [0.6, 7.5]], c, -0.25, 0.45));
+  g.add(wings([[2.5, -5.5], [3.6, -4.2], [3.6, -3.6], [2.6, -3.2]], c, -0.2));
+  for (const s of [1, -1]) {
+    g.add(fuselage([[-3, 0.55], [0, 0.72], [6, 0.72], [8.6, 0.62]], c).translateX(s * 1.6).translateY(-0.4));
+    g.add(cylZ(0.58, 0.62, 0.8, NOZZLE(), s * 1.6, -0.4, 9.0));
+    g.add(fin([[5.0, 0.5], [7.4, 2.8], [8.4, 2.8], [8.9, 0.5]], c, s * 2.0, 0.05, s * 0.45));
+  }
+  g.add(wings([[2.6, -2.2], [7.0, 2.8], [7.0, 4.0], [2.6, 4.6]], c, -0.2));
+  g.add(wings([[2.2, 6.2], [5.6, 8.6], [5.6, 9.3], [2.2, 9.4]], c, -0.35));
+  return finish(g, [{ x: 1.6, y: -0.4, z: 9.4, r: 0.56 }, { x: -1.6, y: -0.4, z: 9.4, r: 0.56 }]);
+}
+
+/** Rafale: cánh tam giác, cánh mũi đặt sát phía trước, hai động cơ sát nhau, một đuôi đứng. */
+function rafale(c) {
+  const g = new THREE.Group();
+  g.add(fuselage([[-7.6, 0.05], [-6, 0.45], [-3.5, 0.75], [0, 0.85], [4.5, 0.85], [7, 0.62]], c, 1.2, 0.85));
+  g.add(canopy(-4.2, 1.7, 0.42, 0.6, 0.48));
+  for (const s of [1, -1]) {
+    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.75, 3.0), mat(c));
+    intake.position.set(s * 0.85, -0.55, -1.4);
+    g.add(intake);
+    g.add(cylZ(0.4, 0.42, 0.6, NOZZLE(), s * 0.5, 0, 7.2));
+  }
+  g.add(wings([[0.8, -3.8], [2.6, -2.6], [2.6, -2.1], [0.8, -2.0]], c, 0.1));
+  g.add(wings([[0.8, -1.5], [5.4, 3.6], [5.4, 4.2], [0.9, 5.4]], c, -0.15));
+  for (const s of [1, -1]) g.add(cylZ(0.08, 0.08, 2.4, mat('#e5e7eb'), s * 5.45, -0.15, 3.0));
+  g.add(fin([[2.4, 0.7], [5.6, 3.4], [6.4, 3.4], [7.0, 0.7]], c));
+  return finish(g, [{ x: 0.5, y: 0, z: 7.5, r: 0.4 }, { x: -0.5, y: 0, z: 7.5, r: 0.4 }]);
+}
+
 /** UAV của phe địch hư cấu: thân thon, cánh thẳng dài, đuôi chữ V, cánh quạt đẩy. */
 function drone(c) {
   const g = new THREE.Group();
@@ -170,7 +251,7 @@ function drone(c) {
   return finish(g, []);
 }
 
-const BUILDERS = { mig21, f5e, f16, su30, drone };
+const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, su57, rafale, drone };
 /** Phe ta mang màu xám nguyên bản; phe địch sơn xám đen, mép đuôi đỏ. */
 export function aircraftModel(type, color, enemy = false) {
   const g = (BUILDERS[type] ?? f16)(enemy ? '#3a3e45' : color);

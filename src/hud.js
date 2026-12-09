@@ -85,7 +85,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
         ctx.fillText('KHOÁ', s.x, s.y - r - 14 * k);
       } else {
         // Vòng thu nhỏ dần trong lúc đang khoá.
-        const prog = Math.min(1, p.lock.t / 1.0);
+        const prog = Math.min(1, p.lock.t / (p.lock.need ?? 1));
         ctx.strokeStyle = '#ffe27a';
         ctx.lineWidth = 1.5;
         ctx.beginPath();

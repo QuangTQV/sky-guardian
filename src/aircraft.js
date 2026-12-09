@@ -67,9 +67,93 @@ export const AIRCRAFT = {
     stats: { cruise: 165, max: 260, turn: 44, roll: 170, hp: 140, missiles: 6, gun: 12 },
     color: '#7f97ad',
   },
+  rafale: {
+    id: 'rafale',
+    name: 'Rafale',
+    origin: 'Pháp',
+    maker: 'Dassault Aviation',
+    firstFlight: 1986,
+    role: 'Tiêm kích đa năng',
+    topSpeed: 'Mach 1,8',
+    length: 15.3,
+    facts: [
+      'Cánh tam giác kết hợp cánh mũi (canard) đặt sát phía trước, rất linh hoạt ở mọi tốc độ.',
+      'Có bản Rafale M cất hạ cánh trên tàu sân bay. Bản trình diễn bay lần đầu năm 1986.',
+    ],
+    stats: { cruise: 170, max: 265, turn: 53, roll: 230, hp: 110, missiles: 6, gun: 11 },
+    color: '#8e9aa4',
+  },
+  su35: {
+    id: 'su35',
+    name: 'Su-35S',
+    origin: 'Nga',
+    maker: 'Sukhoi',
+    firstFlight: 2008,
+    role: 'Tiêm kích chiếm ưu thế trên không hạng nặng',
+    topSpeed: 'Mach 2,25',
+    length: 21.9,
+    facts: [
+      'Phát triển sâu từ Su-27; miệng phụt động cơ đổi hướng giúp xoay trở cực gắt ở tốc độ thấp.',
+      'Một chỗ ngồi, không có cánh mũi như các bản Su-27 cải tiến trước đó.',
+    ],
+    stats: { cruise: 180, max: 285, turn: 55, roll: 210, hp: 140, missiles: 6, gun: 12 },
+    color: '#8aa0b4',
+  },
+  f35: {
+    id: 'f35',
+    name: 'F-35A Lightning II',
+    origin: 'Mỹ',
+    maker: 'Lockheed Martin',
+    firstFlight: 2006,
+    role: 'Tiêm kích tàng hình đa năng thế hệ 5',
+    topSpeed: 'Mach 1,6',
+    length: 15.7,
+    stealth: true,
+    facts: [
+      'Có ba phiên bản: F-35A cất cánh thường, F-35B cất cánh ngắn và hạ cánh thẳng đứng, F-35C dùng trên tàu sân bay.',
+      'Mang vũ khí trong khoang kín và có hình dáng góc cạnh để radar khó phát hiện.',
+    ],
+    stats: { cruise: 165, max: 250, turn: 48, roll: 220, hp: 110, missiles: 4, gun: 10 },
+    color: '#7d858c',
+  },
+  su57: {
+    id: 'su57',
+    name: 'Su-57',
+    origin: 'Nga',
+    maker: 'Sukhoi',
+    firstFlight: 2010,
+    role: 'Tiêm kích tàng hình thế hệ 5',
+    topSpeed: 'Mach 2',
+    length: 20.1,
+    stealth: true,
+    facts: [
+      'Tiêm kích tàng hình thế hệ 5 đầu tiên của Nga.',
+      'Hai động cơ đặt cách xa nhau, đuôi đứng nhỏ xoay được toàn bộ, có gờ gốc cánh di động.',
+    ],
+    stats: { cruise: 180, max: 280, turn: 56, roll: 230, hp: 120, missiles: 6, gun: 12 },
+    color: '#6f8496',
+  },
+  f22: {
+    id: 'f22',
+    name: 'F-22A Raptor',
+    origin: 'Mỹ',
+    maker: 'Lockheed Martin và Boeing',
+    firstFlight: 1997,
+    role: 'Tiêm kích tàng hình chiếm ưu thế trên không thế hệ 5',
+    topSpeed: 'Mach 2,25',
+    length: 18.9,
+    stealth: true,
+    facts: [
+      'Tiêm kích tàng hình thế hệ 5 đầu tiên đưa vào trực chiến; bay siêu âm được mà không cần bật đốt sau.',
+      'Chỉ khoảng 190 chiếc được chế tạo và Mỹ không cho xuất khẩu.',
+    ],
+    stats: { cruise: 185, max: 290, turn: 56, roll: 240, hp: 110, missiles: 6, gun: 10 },
+    color: '#858e96',
+  },
 };
 
-export const AIRCRAFT_ORDER = ['f5e', 'mig21', 'f16', 'su30'];
+/** Thứ tự trong nhà chứa: từ thế hệ cũ đến mới. */
+export const AIRCRAFT_ORDER = ['f5e', 'mig21', 'f16', 'su30', 'rafale', 'su35', 'f35', 'su57', 'f22'];
 
 /** Phe địch hư cấu, không gắn với quốc gia có thật. */
 export const ENEMY_FACTION = 'Liên minh Thép';

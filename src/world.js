@@ -297,7 +297,7 @@ export function createWorld(canvas) {
     for (const o of objects.values()) scene.remove(o);
     objects.clear();
     current = null;
-    const pos = { x: 0, y: 420, z: -t * 60 };
+    const pos = { x: 0, y: 2300, z: -t * 60 }; // trên tầng mây, không vướng núi
     placePlane(playerModel, { pos, yaw: 0, pitch: 0.05, bank: Math.sin(t * 0.6) * 0.25 }, t);
     playerModel.visible = true;
     for (const f of flames) f.scale.y = 2;

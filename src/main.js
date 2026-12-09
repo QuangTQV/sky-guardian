@@ -54,7 +54,7 @@ const planeId = () => AIRCRAFT_ORDER[planeIdx];
 function renderCard() {
   const a = AIRCRAFT[planeId()];
   $('planeName').textContent = a.name;
-  $('planeMeta').textContent = `${a.origin} · ${a.maker} · bay lần đầu ${a.firstFlight} · ${a.role} · tối đa ${a.topSpeed}`;
+  $('planeMeta').textContent = `${a.origin} · ${a.maker} · bay lần đầu ${a.firstFlight} · ${a.role} · tối đa ${a.topSpeed}${a.stealth ? ' · Tàng hình: địch khó khoá bạn' : ''}`;
   const all = AIRCRAFT_ORDER.map((id) => AIRCRAFT[id].stats);
   const rel = (k) => a.stats[k] / Math.max(...all.map((s) => s[k]));
   const rows = [
