@@ -1,114 +1,159 @@
 // Thế giới 3D: dựng cảnh từ trạng thái game (game.js) mỗi khung hình. Chỉ đọc trạng thái, không sửa.
+// Đồ hoạ: trời và biển bằng shader, mây và hạt vẽ hàng loạt, bloom + ACES, chất lượng tự điều chỉnh.
 
 import * as THREE from '../vendor/three/three.module.js';
-import { ARENA_R, fwdOf } from './game.js';
+import { fwdOf } from './game.js';
 import { AIRCRAFT } from './aircraft.js';
 import * as Mo from './models.js';
+import { createSky, PRESETS } from './gfx/sky.js';
+import { createOcean } from './gfx/ocean.js';
+import { createClouds } from './gfx/clouds.js';
+import { createParticles } from './gfx/particles.js';
+import { createPost } from './gfx/post.js';
+import { glowTexture, puffTexture } from './gfx/textures.js';
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const SKY_TOP = new THREE.Color('#2f6db5');
-const SKY_HORIZON = new THREE.Color('#cfe3f2');
-const FOG = 0xbcd3e4;
+const PRESET_NAMES = Object.keys(PRESETS);
+
+// Lửa đốt sau: nón trong suốt, lõi trắng vàng → cam, vệt sốc (shock diamonds) chạy dọc, rung nhẹ.
+const flameVert = /* glsl */ `
+varying float vAlong;
+varying vec3 vN;
+varying vec3 vV;
+void main() {
+  vAlong = -position.y;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vN = normalize(normalMatrix * normal);
+  vV = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+const flameFrag = /* glsl */ `
+uniform float uTime;
+uniform float uPower;
+varying float vAlong;
+varying vec3 vN;
+varying vec3 vV;
+void main() {
+  float facing = abs(dot(normalize(vN), normalize(vV)));
+  float core = pow(facing, 1.6);
+  float a = vAlong;
+  vec3 hot = vec3(4.0, 3.4, 2.6);
+  vec3 mid = vec3(3.2, 1.3, 0.35);
+  vec3 dry = vec3(0.9, 0.55, 0.35);
+  vec3 col = mix(hot, mid, smoothstep(0.0, 0.55, a));
+  col = mix(dry, col, uPower);
+  float diamonds = 1.0 + 0.55 * uPower * smoothstep(0.75, 1.0, sin(a * 28.0 - uTime * 30.0) * 0.5 + 0.5);
+  float flick = 0.88 + 0.12 * sin(uTime * 67.0 + a * 9.0);
+  float alpha = core * (1.0 - a) * (1.0 - a) * diamonds * flick * (0.35 + 0.65 * uPower);
+  gl_FragColor = vec4(col * alpha, alpha);
+}`;
 
 export function createWorld(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(baseDpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.info.autoReset = false; // đếm cả các lượt hậu kỳ trong một khung hình
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(FOG, 1800, 9500);
-  const camera = new THREE.PerspectiveCamera(65, 1, 0.5, 14000);
+  scene.fog = new THREE.FogExp2(0xbcd3e4, 0.00012);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 20000);
 
-  scene.add(new THREE.HemisphereLight(0xdcecff, 0x2d4a5a, 1.3));
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+  const hemi = new THREE.HemisphereLight(0xdcecff, 0x2d4a5a, 0.4);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 400 });
-  scene.add(sun, sun.target);
-  const SUN_DIR = new THREE.Vector3(-0.45, 0.55, -0.7).normalize();
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 200 });
+  scene.add(hemi, sun, sun.target);
 
-  // Vòm trời: dải màu theo độ cao, đi theo camera, để đường chân trời nghiêng đúng khi máy bay lượn.
-  const skyGeo = new THREE.SphereGeometry(12000, 32, 16);
-  const skyCol = [];
-  const sp = skyGeo.attributes.position;
-  for (let i = 0; i < sp.count; i++) {
-    const k = clamp(sp.getY(i) / 12000, -1, 1);
-    const c = k < 0 ? new THREE.Color('#9dbad0') : SKY_HORIZON.clone().lerp(SKY_TOP, Math.pow(k, 0.55));
-    skyCol.push(c.r, c.g, c.b);
-  }
-  skyGeo.setAttribute('color', new THREE.Float32BufferAttribute(skyCol, 3));
-  const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
-  scene.add(sky);
-  const glowTex = Mo.glowTexture();
-  const sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff6d8, fog: false, depthWrite: false }));
-  sunDisc.scale.setScalar(1400);
-  scene.add(sunDisc);
+  // Ánh chớp khi nổ: một đèn điểm dùng chung, sáng vụt rồi tắt.
+  const boom = new THREE.PointLight(0xffa050, 0, 900, 2);
+  scene.add(boom);
 
-  // Biển: tấm lớn đi theo camera, hoạ tiết dịch theo toạ độ để trông như đứng yên.
-  const oceanTex = Mo.oceanTexture();
-  const OCEAN = 30000;
-  const TILE = 160;
-  oceanTex.repeat.set(OCEAN / TILE, OCEAN / TILE);
-  const ocean = new THREE.Mesh(
-    new THREE.PlaneGeometry(OCEAN, OCEAN),
-    new THREE.MeshStandardMaterial({ map: oceanTex, roughness: 0.32, metalness: 0.25, color: 0xffffff }),
-  );
-  ocean.rotation.x = -Math.PI / 2;
-  ocean.receiveShadow = true;
-  scene.add(ocean);
+  const sky = createSky(renderer);
+  scene.add(sky.mesh);
+  const U = sky.U;
 
   // Đảo cố định trong vùng tác chiến (cùng vị trí mọi ván) và đảo căn cứ ở gốc toạ độ.
-  scene.add(Mo.baseModel());
+  const islandInfo = [];
   const islands = [];
+  const addIsland = (obj, x, z) => {
+    obj.position.x = x;
+    obj.position.z = z;
+    scene.add(obj);
+    const box = new THREE.Box3().setFromObject(obj);
+    islandInfo.push({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r: (box.max.x - box.min.x + box.max.z - box.min.z) / 4 });
+  };
+  addIsland(Mo.baseModel(), 0, 0);
   for (let i = 0; i < 10; i++) {
     const a = i * 2.39996 + 0.7;
     const r = 1500 + ((i * 977) % 3200);
     const isl = Mo.islandModel(i + 10, 250 + ((i * 131) % 450), 90 + ((i * 53) % 220));
-    isl.position.set(Math.sin(a) * r, isl.position.y, -Math.cos(a) * r);
-    scene.add(isl);
+    addIsland(isl, Math.sin(a) * r, -Math.cos(a) * r);
     islands.push(isl);
   }
+  const ocean = createOcean(U, islandInfo);
+  scene.add(ocean.mesh);
+  const clouds = createClouds(U);
+  scene.add(clouds.mesh);
 
-  // Mây: các sprite lớn rải khắp vùng trời.
-  const cloudTex = [0, 1, 2, 3].map((i) => Mo.cloudTexture(i + 1));
-  for (let i = 0; i < 90; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r = Math.sqrt(Math.random()) * (ARENA_R + 2500);
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 4], transparent: true, depthWrite: false, opacity: 0.9 }));
-    const s = 300 + Math.random() * 500;
-    m.scale.set(s * 2, s, 1);
-    m.position.set(Math.sin(a) * r, 700 + Math.random() * 1200, -Math.cos(a) * r);
-    scene.add(m);
-  }
+  // Hạt: lửa (cộng sáng) và khói (che phủ, có sắp xếp xa → gần).
+  const smoke = createParticles(scene, { capacity: 1600, map: puffTexture(9), U, additive: false, sort: true, renderOrder: 2 });
+  const fire = createParticles(scene, { capacity: 1600, map: glowTexture(), U, additive: true, renderOrder: 3 });
 
   // ---------- máy bay, tên lửa ----------
+  const makeFlameMat = () =>
+    new THREE.ShaderMaterial({
+      uniforms: { uTime: U.uTime, uPower: { value: 0.3 } },
+      vertexShader: flameVert,
+      fragmentShader: flameFrag,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+  const playerFlame = makeFlameMat();
+  const enemyFlame = makeFlameMat();
+  const glowTex = glowTexture();
+  function addFlames(model, material) {
+    const list = [];
+    for (const n of model.userData.nozzles ?? []) {
+      const geo = new THREE.CylinderGeometry(n.r * 0.85, n.r * 0.3, 1, 16, 1, true);
+      geo.translate(0, -0.5, 0);
+      const f = new THREE.Mesh(geo, material);
+      f.rotation.x = -Math.PI / 2;
+      f.position.set(n.x, n.y, n.z);
+      f.renderOrder = 4;
+      model.add(f);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(3, 1.6, 0.7), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      glow.position.set(n.x, n.y, n.z + 0.3);
+      glow.scale.setScalar(n.r * 5);
+      glow.renderOrder = 4;
+      model.add(glow);
+      list.push({ f, glow, r: n.r });
+    }
+    return list;
+  }
+
   let playerModel = null;
   let playerType = null;
-  const flames = [];
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  let flames = [];
   function setPlayer(type) {
     if (playerType === type) return;
     if (playerModel) scene.remove(playerModel);
     playerType = type;
     playerModel = Mo.aircraftModel(type, AIRCRAFT[type].color);
-    flames.length = 0;
-    for (const n of playerModel.userData.nozzles) {
-      const f = new THREE.Mesh(new THREE.ConeGeometry(n.r * 0.85, 1, 12, 1, true), flameMat);
-      f.rotation.x = -Math.PI / 2;
-      f.position.set(n.x, n.y, n.z);
-      f.geometry.translate(0, -0.5, 0);
-      playerModel.add(f);
-      flames.push(f);
-    }
+    flames = addFlames(playerModel, playerFlame);
     scene.add(playerModel);
   }
 
   const objects = new Map();
-  function sync(list, make, place) {
-    const seen = new Set();
+  function sync(list, make, place, alive) {
     for (const it of list) {
       let o = objects.get(it);
       if (!o) {
@@ -116,76 +161,103 @@ export function createWorld(canvas) {
         objects.set(it, o);
         scene.add(o);
       }
-      seen.add(it);
+      alive.add(it);
       place(o, it);
     }
-    return seen;
   }
   const alive = new Set();
+  const makeEnemy = (e) => {
+    const m = Mo.aircraftModel(e.type, '#888', true);
+    addFlames(m, enemyFlame);
+    return m;
+  };
 
-  // ---------- hạt hiệu ứng: khói, lửa, mồi nhiệt ----------
-  const parts = [];
-  const spritePool = [];
-  function emit(p) {
-    let s = spritePool.pop();
-    if (!s) {
-      s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false }));
-      scene.add(s);
-    }
-    s.visible = true;
-    s.material.color.set(p.color);
-    s.material.blending = p.add ? THREE.AdditiveBlending : THREE.NormalBlending;
-    parts.push({ s, grow: 0, vx: 0, vy: 0, vz: 0, alpha: 1, ...p, max: p.life });
-  }
-  function updateParts(dt) {
-    for (let i = parts.length - 1; i >= 0; i--) {
-      const p = parts[i];
-      p.life -= dt;
-      if (p.life <= 0) {
-        p.s.visible = false;
-        spritePool.push(p.s);
-        parts.splice(i, 1);
-        continue;
-      }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
-      p.size += p.grow * dt;
-      p.s.position.set(p.x, p.y, p.z);
-      p.s.scale.setScalar(p.size);
-      p.s.material.opacity = p.alpha * clamp(p.life / p.max, 0, 1);
-    }
-  }
-
+  // ---------- hiệu ứng ----------
+  const rnd = Math.random;
+  const SMOKE = [0.42, 0.42, 0.44];
+  const DARK_SMOKE = [0.12, 0.12, 0.13];
   function fx(e) {
-    const r = Math.random;
-    if (e.type === 'explode') {
-      const n = e.big ? 26 : 12;
-      for (let i = 0; i < n; i++) {
-        const k = e.big ? 1 : 0.6;
-        emit({ x: e.pos.x, y: e.pos.y, z: e.pos.z, vx: (r() - 0.5) * 60 * k, vy: (r() - 0.5) * 60 * k, vz: (r() - 0.5) * 60 * k, life: 0.6 + r() * 0.5, size: 8 * k, grow: 30 * k, color: r() < 0.5 ? '#ffb347' : '#ff6a1a', add: true });
-      }
-      for (let i = 0; i < n / 2; i++) {
-        emit({ x: e.pos.x, y: e.pos.y, z: e.pos.z, vx: (r() - 0.5) * 20, vy: (r() - 0.2) * 15, vz: (r() - 0.5) * 20, life: 2.5, size: 12, grow: 18, color: '#3b3b3b', alpha: 0.6 });
-      }
+    if (e.type !== 'explode') return;
+    const { x, y, z } = e.pos;
+    const k = e.big ? 1 : 0.6;
+    fire.emit({ x, y, z, life: 0.16, size: 30 * k, grow: 90 * k, fire: true, heat: 1.2 });
+    for (let i = 0; i < (e.big ? 22 : 12); i++) {
+      const s = 26 * k * (0.4 + rnd());
+      fire.emit({ x, y, z, vx: (rnd() - 0.5) * 2 * s, vy: (rnd() - 0.4) * 2 * s, vz: (rnd() - 0.5) * 2 * s, drag: 2.2, life: 0.6 + rnd() * 0.7, size: (5 + rnd() * 6) * k, grow: 14 * k, fire: true, alpha: 0.55 });
     }
+    for (let i = 0; i < (e.big ? 26 : 12); i++) {
+      const s = 14 * k;
+      smoke.emit({ x, y, z, vx: (rnd() - 0.5) * 2 * s, vy: (rnd() - 0.3) * s, vz: (rnd() - 0.5) * 2 * s, drag: 1.2, life: 2.6 + rnd() * 1.8, size: (8 + rnd() * 8) * k, grow: 16 * k, color: rnd() < 0.5 ? DARK_SMOKE : SMOKE, alpha: 0.75 });
+    }
+    // mảnh vỡ và tia lửa rơi theo trọng lực
+    for (let i = 0; i < (e.big ? 16 : 8); i++) {
+      const s = 60 * k;
+      fire.emit({ x, y, z, vx: (rnd() - 0.5) * 2 * s, vy: (rnd() - 0.2) * s, vz: (rnd() - 0.5) * 2 * s, gravity: 30, drag: 0.6, life: 0.8 + rnd() * 0.8, size: 1.6, heat: 1.5, fire: true });
+    }
+    boom.position.set(x, y, z);
+    boom.intensity = e.big ? 1.5e5 : 6e4;
   }
 
-  // Vệt đạn pháo: đoạn thẳng cập nhật mỗi khung hình.
+  // Vệt đạn pháo: đoạn thẳng rất sáng để bloom làm phát quang.
+  const MAX_TR = 64;
   const tracerGeo = new THREE.BufferGeometry();
-  tracerGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6 * 64), 3));
-  const tracerColors = new Float32Array(6 * 64);
+  tracerGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6 * MAX_TR), 3));
+  const tracerColors = new Float32Array(6 * MAX_TR);
   tracerGeo.setAttribute('color', new THREE.Float32BufferAttribute(tracerColors, 3));
-  const tracers = new THREE.LineSegments(tracerGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending }));
+  const tracers = new THREE.LineSegments(tracerGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   tracers.frustumCulled = false;
+  tracers.renderOrder = 5;
   scene.add(tracers);
+
+  // ---------- chất lượng ----------
+  // tier 2: khử răng cưa + bloom + bóng; tier 1: bloom + bóng; tier 0: vẽ thẳng, không bóng.
+  let post = null;
+  try {
+    post = createPost(renderer);
+  } catch (err) {
+    console.warn('Không bật được hậu kỳ', err);
+  }
+  let tier = 2;
+  let scale = 1;
+  let W = 1;
+  let H = 1;
+  function applySize() {
+    renderer.setPixelRatio(baseDpr * scale);
+    renderer.setSize(W, H, false);
+    const v = renderer.getDrawingBufferSize(new THREE.Vector2());
+    post?.setSize(v.x, v.y);
+  }
+  function setQuality(t) {
+    tier = post ? t : 0;
+    sun.castShadow = tier >= 1;
+    post?.setMSAA(tier >= 2);
+  }
+  function setScale(s) {
+    scale = s;
+    applySize();
+  }
+
+  // ---------- thời điểm trong ngày ----------
+  let preset = null;
+  function setPreset(name) {
+    if (preset === name) return;
+    preset = name;
+    const p = sky.apply(name, scene, { sun, hemi });
+    ocean.setColors(p.water, p.shallow);
+    clouds.relight();
+    smoke.uLight.value.setRGB(...p.light);
+    renderer.toneMappingExposure = p.exposure;
+    if (post) post.exposure = p.exposure;
+  }
 
   // ---------- camera ----------
   const camPos = new THREE.Vector3(0, 900, 640);
   const tmp = new THREE.Vector3();
   const up = new THREE.Vector3();
+  const Y = new THREE.Vector3(0, 1, 0);
   let current = null;
-  let smokeT = 0;
+  let emitT = 0;
+  let time = 0;
 
   function placePlane(o, a, t) {
     o.position.set(a.pos.x, a.pos.y, a.pos.z);
@@ -193,30 +265,46 @@ export function createWorld(canvas) {
     if (o.userData.prop) o.userData.prop.rotation.z = t * 40;
   }
 
+  function setFlames(list, power, mat) {
+    mat.uniforms.uPower.value = power;
+    for (const { f, glow, r } of list) {
+      f.scale.y = (1.6 + power * 6) * (0.94 + rnd() * 0.12);
+      glow.scale.setScalar(r * (1.4 + power * 2.2));
+    }
+  }
+
+  function wingtipVapor(a, len) {
+    const v = fwdOf(a);
+    const right = tmp.set(v.x, v.y, v.z).cross(Y).normalize();
+    const span = len * 0.32;
+    for (const s of [1, -1]) {
+      smoke.emit({ x: a.pos.x + right.x * span * s, y: a.pos.y + right.y * span * s, z: a.pos.z + right.z * span * s, life: 0.6, size: 0.9, grow: 2, color: [1, 1, 1], alpha: 0.45 });
+    }
+  }
+
   function render(g, dt) {
     if (g !== current) {
       for (const o of objects.values()) scene.remove(o);
       objects.clear();
+      smoke.clear();
+      fire.clear();
       current = g;
+      setPreset(PRESET_NAMES[Math.floor(rnd() * PRESET_NAMES.length)]);
     }
+    time += dt;
+    U.uTime.value = time;
     const p = g.player;
     setPlayer(g.spec.id);
     placePlane(playerModel, p, g.t);
     playerModel.visible = !g.over;
-    for (const f of flames) {
-      const k = p.boosting ? 1 : 0.25;
-      f.scale.set(1, 1, 1);
-      f.scale.y = (p.boosting ? 6 : 2) * (0.85 + Math.random() * 0.3);
-      f.material.opacity = 0.5 + 0.4 * k;
-    }
+    setFlames(flames, p.boosting ? 1 : 0.25, playerFlame);
 
-    // Máy bay địch.
     alive.clear();
-    for (const s of sync(g.enemies, (e) => Mo.aircraftModel(e.type, '#888', true), (o, e) => placePlane(o, e, g.t))) alive.add(s);
-    for (const s of sync(g.missiles, (m) => Mo.missileModel(m.enemy), (o, m) => {
+    sync(g.enemies, makeEnemy, (o, e) => placePlane(o, e, g.t), alive);
+    sync(g.missiles, (m) => Mo.missileModel(m.enemy), (o, m) => {
       o.position.set(m.pos.x, m.pos.y, m.pos.z);
       o.lookAt(m.pos.x - m.dir.x, m.pos.y - m.dir.y, m.pos.z - m.dir.z);
-    })) alive.add(s);
+    }, alive);
     for (const [k, o] of objects) {
       if (!alive.has(k)) {
         scene.remove(o);
@@ -224,30 +312,37 @@ export function createWorld(canvas) {
       }
     }
 
-    // Khói tên lửa, mồi nhiệt, vệt hơi đầu cánh khi rẽ gắt.
-    smokeT -= dt;
-    if (smokeT <= 0 && dt > 0) {
-      smokeT = 0.03;
+    // Khói tên lửa, mồi nhiệt, khói máy bay hỏng, vệt hơi đầu cánh khi rẽ gắt.
+    emitT -= dt;
+    if (emitT <= 0 && dt > 0) {
+      emitT = 0.025;
       for (const m of g.missiles) {
-        emit({ x: m.pos.x, y: m.pos.y, z: m.pos.z, life: 1.6, size: 3, grow: 6, color: '#e5e7eb', alpha: 0.55 });
-        emit({ x: m.pos.x, y: m.pos.y, z: m.pos.z, life: 0.08, size: 3, color: '#ffcf70', add: true });
+        smoke.emit({ x: m.pos.x, y: m.pos.y, z: m.pos.z, vx: (rnd() - 0.5) * 3, vy: (rnd() - 0.5) * 3, vz: (rnd() - 0.5) * 3, life: 2.2, size: 2.2, grow: 5, color: [0.92, 0.92, 0.94], alpha: 0.6 });
+        fire.emit({ x: m.pos.x, y: m.pos.y, z: m.pos.z, life: 0.12, size: 2.6, fire: true, heat: 1.2 });
       }
-      for (const f of g.flares) emit({ x: f.pos.x, y: f.pos.y, z: f.pos.z, life: 0.9, size: 6, grow: 4, color: '#fff2b0', add: true });
-      if (Math.abs(p.bank) > 1.1 && !g.over) {
-        const v = fwdOf(p);
-        const right = new THREE.Vector3(v.x, v.y, v.z).cross(new THREE.Vector3(0, 1, 0)).normalize();
-        const span = (AIRCRAFT[p.spec?.id ?? g.spec.id]?.length ?? 15) * 0.32;
-        for (const s of [1, -1]) {
-          emit({ x: p.pos.x + right.x * span * s, y: p.pos.y + right.y * span * s, z: p.pos.z + right.z * span * s, life: 0.5, size: 1.4, grow: 1, color: '#ffffff', alpha: 0.5 });
+      for (const f of g.flares) {
+        fire.emit({ x: f.pos.x, y: f.pos.y, z: f.pos.z, life: 0.5, size: 6, grow: 3, fire: true, heat: 1.8 });
+        smoke.emit({ x: f.pos.x, y: f.pos.y, z: f.pos.z, life: 1.8, size: 2, grow: 4, color: [0.95, 0.95, 0.95], alpha: 0.5 });
+      }
+      for (const e of g.enemies) {
+        if (e.maxHp && e.hp < e.maxHp * 0.5) {
+          smoke.emit({ x: e.pos.x, y: e.pos.y, z: e.pos.z, life: 2, size: 3, grow: 7, color: DARK_SMOKE, alpha: 0.65 });
+          if (e.hp < e.maxHp * 0.25) fire.emit({ x: e.pos.x, y: e.pos.y, z: e.pos.z, life: 0.25, size: 3.5, fire: true });
         }
       }
+      if (!g.over && p.hp < p.maxHp * 0.35) {
+        smoke.emit({ x: p.pos.x, y: p.pos.y, z: p.pos.z, life: 1.6, size: 2, grow: 6, color: DARK_SMOKE, alpha: 0.5 });
+      }
+      if (Math.abs(p.bank) > 1.1 && !g.over) wingtipVapor(p, AIRCRAFT[g.spec.id]?.length ?? 15);
     }
-    updateParts(dt);
+    smoke.update(dt, camera);
+    fire.update(dt, camera);
+    boom.intensity *= Math.exp(-dt * 9);
 
-    // Vệt đạn.
+    // Vệt đạn: đầu sáng, đuôi mờ.
     const pos = tracerGeo.attributes.position.array;
     let n = 0;
-    for (const tr of g.tracers.slice(-64)) {
+    for (const tr of g.tracers.slice(-MAX_TR)) {
       const k = n * 6;
       pos[k] = tr.from.x;
       pos[k + 1] = tr.from.y;
@@ -255,8 +350,9 @@ export function createWorld(canvas) {
       pos[k + 3] = tr.to.x;
       pos[k + 4] = tr.to.y;
       pos[k + 5] = tr.to.z;
-      const c = tr.enemy ? [1, 0.35, 0.3] : [1, 0.85, 0.4];
-      tracerColors.set([...c, ...c], k);
+      const c = tr.enemy ? [4, 0.9, 0.6] : [4, 3, 1.2];
+      tracerColors.set(c.map((x) => x * 0.3), k);
+      tracerColors.set(c, k + 3);
       n++;
     }
     tracerGeo.setDrawRange(0, n * 2);
@@ -270,7 +366,7 @@ export function createWorld(canvas) {
     camPos.lerp(want, 1 - Math.exp(-dt * 7));
     if (g.t < 0.1 || dt === 0) camPos.copy(want);
     camera.position.copy(camPos);
-    const right = fwd.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
+    const right = fwd.clone().cross(Y).normalize();
     const b = p.bank * 0.5;
     up.set(0, 1, 0).multiplyScalar(Math.cos(b)).addScaledVector(right, Math.sin(b));
     camera.up.copy(up);
@@ -282,35 +378,50 @@ export function createWorld(canvas) {
   }
 
   function finishFrame() {
-    sky.position.copy(camera.position);
-    sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR, 10000);
-    ocean.position.set(camera.position.x, 0, camera.position.z);
-    oceanTex.offset.set(camera.position.x / TILE, -camera.position.z / TILE);
-    sun.target.position.copy(camera.position);
-    sun.position.copy(camera.position).addScaledVector(SUN_DIR, 200);
-    renderer.render(scene, camera);
+    renderer.info.reset();
+    sky.mesh.position.copy(camera.position);
+    ocean.follow(camera.position);
+    clouds.update(camera.position);
+    // bóng đổ chỉ cần quanh máy bay người chơi
+    const focus = playerModel ? playerModel.position : camera.position;
+    sun.target.position.copy(focus);
+    sun.position.copy(focus).addScaledVector(U.uSunDir.value, 100);
+    if (tier >= 1 && post) post.render(scene, camera, time);
+    else {
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+    }
   }
 
-  /** Màn hình chính: máy bay đang chọn bay chậm, camera quay vòng quanh. */
+  /** Màn hình chính: máy bay đang chọn bay chậm trên tầng mây giữa trưa (thấy rõ màu sơn), camera quay vòng quanh. */
+  let hangarLast = null;
   function renderHangar(type, t) {
+    if (current) {
+      for (const o of objects.values()) scene.remove(o);
+      objects.clear();
+      current = null;
+    }
+    setPreset('noon');
+    const dt = hangarLast === null ? 0 : Math.max(0, Math.min(0.1, t - hangarLast));
+    hangarLast = t;
+    time += dt;
+    U.uTime.value = time;
     setPlayer(type);
-    for (const o of objects.values()) scene.remove(o);
-    objects.clear();
-    current = null;
-    const pos = { x: 0, y: 2300, z: -t * 60 }; // trên tầng mây, không vướng núi
+    const pos = { x: 0, y: 2300, z: -t * 60 };
     placePlane(playerModel, { pos, yaw: 0, pitch: 0.05, bank: Math.sin(t * 0.6) * 0.25 }, t);
     playerModel.visible = true;
-    for (const f of flames) f.scale.y = 2;
+    setFlames(flames, 0.55 + 0.45 * Math.max(0, Math.sin(t * 0.4)), playerFlame);
     const L = AIRCRAFT[type].length;
     const a = t * 0.25;
     camera.position.set(pos.x + Math.sin(a) * L * 1.6, pos.y + L * 0.35, pos.z + Math.cos(a) * L * 1.6);
     camera.up.set(0, 1, 0);
     // Nhìn lệch sang phải để máy bay nằm ở nửa trái màn hình (bảng thông tin ở nửa phải).
-    const right = new THREE.Vector3().subVectors(new THREE.Vector3(pos.x, pos.y, pos.z), camera.position).cross(new THREE.Vector3(0, 1, 0)).normalize();
+    const right = new THREE.Vector3().subVectors(new THREE.Vector3(pos.x, pos.y, pos.z), camera.position).cross(Y).normalize();
     camera.lookAt(pos.x + right.x * L * 0.55, pos.y, pos.z + right.z * L * 0.55);
     camera.fov = 50;
     camera.updateProjectionMatrix();
-    updateParts(0.016);
+    smoke.update(dt, camera);
+    fire.update(dt, camera);
     finishFrame();
   }
 
@@ -329,15 +440,20 @@ export function createWorld(canvas) {
   }
 
   function resize(w, h) {
-    renderer.setSize(w, h, false);
+    W = w;
+    H = h;
+    applySize();
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
 
-  function lowerQuality() {
-    sun.castShadow = false;
-    renderer.setPixelRatio(1);
+  function stats() {
+    const r = renderer.info.render;
+    return { calls: r.calls, triangles: r.triangles, tier, scale, hdr: !!post?.hdr, preset, particles: smoke.count + fire.count, clouds: clouds.count };
   }
 
-  return { render, renderHangar, fx, project, resize, lowerQuality, islands };
+  // Máy cảm ứng bắt đầu ở tier 1 để khỏi tốn khử răng cưa nhiều mẫu.
+  setQuality(matchMedia('(pointer: coarse)').matches ? 1 : 2);
+
+  return { render, renderHangar, fx, project, resize, setQuality, setScale, stats, setPreset, get tier() { return tier; }, islands };
 }

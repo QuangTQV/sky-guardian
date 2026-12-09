@@ -377,6 +377,7 @@ export function spawnEnemy(g, kind, props = {}) {
     };
   }
   Object.assign(e, props);
+  e.maxHp ??= e.hp;
   g.enemies.push(e);
   return e;
 }

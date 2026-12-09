@@ -113,26 +113,53 @@ const HINTS = {
   touch: ['Kéo nửa trái màn hình để lái', 'Pháo tự bắn khi địch vào vòng ngắm. Đợi KHOÁ rồi bấm TÊN LỬA'],
 };
 
-let perfFrames = 0;
-let perfTime = 0;
-let lowered = false;
+// Giữ khung hình mượt: đo mỗi giây; chậm thì giảm độ phân giải trước, hết mức mới tắt bớt hiệu ứng.
+// Không bao giờ tăng lại đúng mức vừa phải bỏ, để khỏi dao động lên xuống.
+const quality = { scale: 1, cap: 1, frames: 0, time: 0, good: 0 };
+const fpsBox = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fps' })) : null;
+
+// ?quality=0|1|2 khoá mức chất lượng (tắt tự điều chỉnh).
+const fixedTier = new URLSearchParams(location.search).get('quality');
+if (fixedTier !== null) world.setQuality(Math.max(0, Math.min(2, Number(fixedTier) || 0)));
+
+function tuneQuality(raw) {
+  if (document.hidden || raw > 0.25) return;
+  quality.frames++;
+  quality.time += raw;
+  if (quality.time < 1) return;
+  const ms = (quality.time / quality.frames) * 1000;
+  if (fpsBox) {
+    const s = world.stats();
+    fpsBox.textContent = `${Math.round(1000 / ms)} FPS · tier ${s.tier} · ${Math.round(s.scale * 100)}% · ${s.calls} lượt vẽ · ${Math.round(s.triangles / 1000)}k tam giác`;
+  }
+  quality.frames = 0;
+  quality.time = 0;
+  if (fixedTier !== null) return;
+  if (ms > 19) {
+    quality.good = 0;
+    if (quality.scale > 0.65) {
+      quality.cap = quality.scale - 0.05;
+      quality.scale = Math.max(0.6, quality.scale - 0.15);
+      world.setScale(quality.scale);
+    } else if (world.tier > 0) {
+      world.setQuality(world.tier - 1);
+      quality.scale = quality.cap = 0.85;
+      world.setScale(quality.scale);
+    }
+  } else if (ms < 17.6 && quality.scale < quality.cap) {
+    if (++quality.good >= 3) {
+      quality.good = 0;
+      quality.scale = Math.min(quality.cap, quality.scale + 0.1);
+      world.setScale(quality.scale);
+    }
+  } else quality.good = 0;
+}
 
 function loop(now) {
   const raw = (now - last) / 1000;
   const dt = Math.min(raw, 0.05);
   last = now;
-  if (!lowered && !document.hidden && raw < 0.5) {
-    perfFrames++;
-    perfTime += raw;
-    if (perfFrames === 120) {
-      if (perfTime / perfFrames > 1 / 40) {
-        world.lowerQuality();
-        lowered = true;
-      }
-      perfFrames = 0;
-      perfTime = 0;
-    }
-  }
+  tuneQuality(raw);
   if (running && !paused) {
     input.poll(dt);
     step(game, input.state, dt);
@@ -284,4 +311,4 @@ if (!('DeviceOrientationEvent' in window) || !touchDevice) {
 if (!touchDevice) $('controls').style.display = 'none';
 
 // ?debug: cho script kiểm thử truy cập trạng thái game.
-if (new URLSearchParams(location.search).has('debug')) window.__sg = { get game() { return game; }, start };
+if (new URLSearchParams(location.search).has('debug')) window.__sg = { get game() { return game; }, start, world };

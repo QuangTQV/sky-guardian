@@ -2,6 +2,8 @@
 // nhận dạng), UAV địch hư cấu, đảo, mây, mặt biển. Máy bay hướng về -z, đơn vị mét.
 
 import * as THREE from '../vendor/three/three.module.js';
+import { mergeModel } from './gfx/merge.js';
+import { SCHEMES, glowTexture, panelNormal, schemeMap } from './gfx/textures.js';
 
 const matCache = new Map();
 export function mat(color, opts = {}) {
@@ -246,21 +248,95 @@ function drone(c) {
   }
   const prop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.05), DARK());
   prop.position.z = 3.75;
+  prop.userData.keep = true;
   g.add(prop);
   g.userData.prop = prop;
   return finish(g, []);
 }
 
 const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, su57, rafale, drone };
-/** Phe ta mang màu xám nguyên bản; phe địch sơn xám đen, mép đuôi đỏ. */
-export function aircraftModel(type, color, enemy = false) {
-  const g = (BUILDERS[type] ?? f16)(enemy ? '#3a3e45' : color);
-  if (enemy) {
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), mat('#dc2626', { emissive: '#7f1d1d', emissiveIntensity: 0.6 }));
-    tip.position.set(0, 1.6, 4);
-    g.add(tip);
+
+// Sơn theo từng loại (không có phù hiệu quốc gia). Kính phủ vàng cho các loại có lớp phủ thật.
+const PAINT = { mig21: 'metal', f5e: 'gray2', f16: 'gray2', su30: 'splinter', su35: 'splinter', f22: 'ghost', f35: 'dark', su57: 'pixel', rafale: 'rafale', drone: 'drone' };
+const GOLD_GLASS = new Set(['f16', 'f22', 'f35']);
+const BODY = '#000001'; // màu tạm để nhận ra mảnh vỏ khi thay vật liệu
+
+const skinCache = new Map();
+function skin(scheme) {
+  if (!skinCache.has(scheme)) {
+    const sc = SCHEMES[scheme];
+    skinCache.set(scheme, new THREE.MeshStandardMaterial({
+      map: schemeMap(scheme), normalMap: panelNormal(), normalScale: new THREE.Vector2(0.7, 0.7),
+      metalness: sc.metal, roughness: sc.rough,
+    }));
   }
-  return g;
+  return skinCache.get(scheme);
+}
+const glass = (gold) => mat(gold ? '#6b5626' : '#16212c', { roughness: 0.06, metalness: 1, envMapIntensity: 1.6 });
+const light = (r, g, b) => {
+  const key = `light${r},${g},${b}`;
+  if (!matCache.has(key)) matCache.set(key, new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: false }));
+  return matCache.get(key);
+};
+
+let glowTex = null;
+function glowSprite(color, size) {
+  glowTex ??= glowTexture();
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  s.scale.setScalar(size);
+  return s;
+}
+
+/** Điểm ngoài cùng bên phải/trái của mô hình (đầu cánh) để gắn đèn. */
+function wingtips(g) {
+  let right = null;
+  let left = null;
+  const v = new THREE.Vector3();
+  g.updateMatrixWorld(true);
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    const p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+      if (!right || v.x > right.x) right = v.clone();
+      if (!left || v.x < left.x) left = v.clone();
+    }
+  });
+  return { right, left };
+}
+
+/** Phe ta: sơn riêng từng loại, đèn hàng hải. Phe địch: sơn xám đen, đèn đỏ trên đuôi. Gộp khối khi xong. */
+export function aircraftModel(type, color, enemy = false) {
+  const g = (BUILDERS[type] ?? f16)(BODY);
+  const body = mat(BODY);
+  const glassMat = GLASS();
+  const paint = skin(enemy ? 'enemy' : PAINT[type] ?? 'gray2');
+  const gl = glass(GOLD_GLASS.has(type) && !enemy);
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.material === body) o.material = paint;
+    else if (o.material === glassMat) o.material = gl;
+  });
+  const { right, left } = wingtips(g);
+  const lights = [];
+  const addLight = (p, rgb, glowCol, size) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), light(...rgb));
+    m.position.copy(p);
+    g.add(m);
+    const s = glowSprite(glowCol, size);
+    s.position.copy(p);
+    lights.push(s);
+  };
+  if (enemy) {
+    addLight(new THREE.Vector3(0, 1.4, 4), [6, 0.4, 0.3], '#ff3020', 3);
+  } else if (type !== 'drone') {
+    addLight(right.clone().setX(right.x + 0.1), [0.3, 5, 0.8], '#30ff70', 0.8);
+    addLight(left.clone().setX(left.x - 0.1), [6, 0.3, 0.3], '#ff3030', 0.8);
+  }
+  const merged = mergeModel(g);
+  for (const s of lights) merged.add(s);
+  merged.userData.lights = lights;
+  return merged;
 }
 
 // ---------- vũ khí, hiệu ứng ----------
@@ -272,70 +348,10 @@ export function missileModel(enemy) {
   nose.rotation.x = -Math.PI / 2;
   nose.position.z = -1.7;
   g.add(nose);
+  const flame = glowSprite(new THREE.Color(5, 2.6, 1.2), 2.2);
+  flame.position.z = 1.8;
+  g.add(flame);
   return g;
-}
-
-function canvasTex(w, h, draw, srgb = true) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-/** Chấm sáng mềm dùng cho lửa, khói, mồi nhiệt, nổ. */
-export function glowTexture() {
-  return canvasTex(64, 64, (x, w) => {
-    const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.35, 'rgba(255,255,255,0.6)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g;
-    x.fillRect(0, 0, w, w);
-  });
-}
-
-/** Cụm mây bông: vài vòng tròn mờ chồng lên nhau. */
-export function cloudTexture(seed) {
-  let s = seed * 9301 + 49297;
-  const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  return canvasTex(256, 128, (x, w, h) => {
-    for (let i = 0; i < 18; i++) {
-      const cx = w * (0.18 + r() * 0.64);
-      const cy = h * (0.45 + r() * 0.25);
-      const rad = h * (0.18 + r() * 0.3);
-      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
-      g.addColorStop(0, 'rgba(255,255,255,0.55)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = g;
-      x.fillRect(0, 0, w, h);
-    }
-  });
-}
-
-/** Mặt biển: xanh đậm với gợn sóng ngẫu nhiên, lặp lại được. */
-export function oceanTexture() {
-  const t = canvasTex(512, 512, (x, w, h) => {
-    x.fillStyle = '#1f5f86';
-    x.fillRect(0, 0, w, h);
-    let s = 7;
-    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 2600; i++) {
-      const px = r() * w;
-      const py = r() * h;
-      const l = 6 + r() * 22;
-      x.strokeStyle = r() < 0.5 ? `rgba(180,220,240,${0.05 + r() * 0.12})` : `rgba(10,40,70,${0.08 + r() * 0.12})`;
-      x.lineWidth = 1 + r() * 1.5;
-      x.beginPath();
-      x.moveTo(px, py);
-      x.quadraticCurveTo(px + l / 2, py - 2, px + l, py);
-      x.stroke();
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
 }
 
 /** Đảo đồi thấp: khối cầu méo theo nhiễu, tô màu cát → cỏ → đá theo độ cao. */

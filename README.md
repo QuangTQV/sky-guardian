@@ -48,6 +48,15 @@ Có thể đổi độ nhạy, đảo chiều lên/xuống và bật/tắt âm t
 
 **Tàng hình:** lái máy bay tàng hình thì tiêm kích địch chỉ phóng tên lửa được ở cự ly gần hơn (1,5 km thay vì 2,6 km). Ngược lại, khoá tiêm kích tàng hình của địch mất khoảng 1,7 giây thay vì 1 giây. Phe địch dùng cùng các kiểu máy bay nhưng sơn xám đen, mép đuôi đỏ.
 
+## Đồ hoạ
+
+- Bầu trời và mặt biển viết bằng shader riêng. Biển có sóng chuyển động, phản chiếu trời theo góc nhìn, mặt trời lấp lánh, nước nông màu ngọc quanh đảo.
+- Mỗi ván ngẫu nhiên một thời điểm: bình minh, giữa trưa hoặc hoàng hôn. Vỏ máy bay phản chiếu màu trời tương ứng.
+- Máy bay có đường ghép tấm, đinh tán và sơn riêng từng loại (MiG-21 kim loại trần, Su-57 ngụy trang ô vuông, F-22 xám nhạt...). Có đèn hàng hải đầu cánh và lửa đốt sau với vệt sốc.
+- Mây tích, khói, lửa, nổ, mảnh vỡ là các hệ hạt vẽ hàng loạt. Máy bay bị trúng đạn thì bốc khói.
+- Hậu kỳ gồm bloom, tone mapping ACES, chỉnh bão hoà và vignette.
+- Game tự giữ khoảng 60 FPS: khi máy chậm, game giảm độ phân giải trước rồi mới tắt bớt hiệu ứng. Thêm `?fps` vào đường dẫn để xem FPS; `?quality=0`, `1` hoặc `2` để khoá mức chất lượng.
+
 ## Về máy bay có thật
 
 Tên, nước sản xuất, hãng, năm bay lần đầu và tốc độ tối đa lấy theo số liệu công khai, làm tròn ([src/aircraft.js](src/aircraft.js)). Mô hình 3D dựng bằng code, giữ đặc điểm nhận dạng nhưng đơn giản hoá. Chỉ số trong game (tốc độ, độ cơ động, độ bền) đã nén lại cho lối chơi arcade, không phải mô phỏng.
@@ -61,8 +70,9 @@ index.html, style.css   Khung trang và các màn hình (nhà chứa máy bay, h
 src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên lửa, mồi nhiệt, AI địch, các đợt (không đụng DOM)
 src/math.js             Vector 3D, góc, số ngẫu nhiên có seed
 src/aircraft.js         Thông tin và chỉ số các máy bay, tên phe địch
-src/models.js           Mô hình 3D dựng bằng code: máy bay, UAV, tên lửa, đảo, mây, biển
-src/world.js            Dựng cảnh 3D từ trạng thái game, camera bám đuôi, hiệu ứng, chiếu toạ độ cho HUD
+src/models.js           Mô hình 3D dựng bằng code: máy bay (sơn riêng từng loại), UAV, tên lửa, đảo
+src/world.js            Dựng cảnh 3D từ trạng thái game, camera bám đuôi, hiệu ứng, chất lượng tự điều chỉnh
+src/gfx/                Trời, biển, mây, hệ hạt, hậu kỳ bloom, hoạ tiết sinh bằng code, gộp khối
 src/hud.js              Tâm ngắm, khung đánh dấu địch, radar, cảnh báo (canvas 2D)
 src/input.js            Nghiêng máy khi cầm ngang, cần lái ảo, bàn phím
 src/audio.js            Âm thanh tổng hợp bằng WebAudio
@@ -79,4 +89,4 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 - Nhiệm vụ đa dạng: hộ tống máy bay vận tải, bảo vệ căn cứ, đánh chặn tên lửa hành trình.
 - Mở khoá máy bay theo tiến độ (hiện cả 9 chiếc đều chọn được ngay), thêm MiG-29, Su-27, F-15, Eurofighter Typhoon, J-20.
 - Chế độ huấn luyện: bay qua vòng, cất hạ cánh trên đường băng của đảo căn cứ.
-- Thời tiết và giờ trong ngày: hoàng hôn, ban đêm, mây dày.
+- Thời tiết: ban đêm, mây dày, mưa.
