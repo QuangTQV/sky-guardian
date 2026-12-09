@@ -28,10 +28,12 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 - **Tên lửa** chỉ dẫn đường khi đã **KHOÁ**: giữ địch trong tầm nhìn phía trước khoảng 1 giây. Phóng khi chưa khoá thì tên lửa bay thẳng.
 - **Mồi nhiệt** đánh lừa tên lửa địch đang bám (còi báo kêu dồn dập, màn hình hiện "TÊN LỬA ĐANG BÁM"). Rẽ gắt cũng giúp né.
 - Thả cần thì mũi máy bay tự về ngang. Bay ra ngoài vùng tác chiến thì máy bay tự vòng về.
-- **Các đợt** lặp theo vòng 5 đợt, mỗi vòng đông và khó hơn:
-  - *Không chiến* (đợt 1, 2, 4): UAV và tiêm kích địch.
-  - *Đánh chặn* (đợt 3, 8, 13…): oanh tạc cơ hư cấu của Liên minh Thép, có tiêm kích hộ tống, bay về đảo căn cứ. Mỗi chiếc lọt tới nơi làm căn cứ mất 34% máu; căn cứ hết máu là thua. Oanh tạc cơ có xạ thủ đuôi: đừng bám thẳng sau lưng ở cự ly gần.
-  - *Át chủ bài* (đợt 5, 10…): một phi công trùm có biệt danh (Bão Thép, Diều Hâu Đen, Sói Xám, Rắn Lục, Sấm Sét), máu dày gấp 2,5 lần, né gắt, thả mồi nhiệt giỏi, bắn tên lửa thường xuyên.
+- **Các đợt** lặp theo vòng 6 màn, mỗi vòng đông và khó hơn:
+  1. *Không chiến* (đợt 1, 2): UAV và tiêm kích địch.
+  2. *Đánh chặn tổ bay* (đợt 3, 9…): oanh tạc cơ hư cấu của Liên minh Thép bay đội hình, tiêm kích hộ tống kèm hai bên và phía trên. Hộ tống giữ đội hình cho tới khi bạn tới gần (khoảng 2,6 km) hoặc nổ súng, rồi tách ra lao vào bạn. Mỗi oanh tạc cơ lọt tới căn cứ làm căn cứ mất 34% máu; căn cứ hết máu là thua. Oanh tạc cơ có xạ thủ đuôi.
+  3. *Săn máy bay cảnh báo sớm* (đợt 4, 10…): máy bay radar hư cấu có đĩa radar trên lưng, bay vòng tuần tra xa căn cứ cùng tiêm kích hộ tống. Khi còn sống, nó dẫn đường cho địch (tên lửa địch phóng xa hơn 35%) và cứ 22 giây gọi thêm tiêm kích. Thấy bạn trong 3,6 km là nó tháo chạy hết tốc lực; ra khỏi vùng tác chiến là thoát.
+  4. *Át chủ bài* (đợt 5, 11…): phi công trùm có biệt danh (Bão Thép, Diều Hâu Đen, Sói Xám, Rắn Lục, Sấm Sét), máu dày gấp 2,5 lần, né gắt, thả mồi nhiệt giỏi.
+  5. *Săn tàu sân bay* (đợt 6, 12…): cụm tàu hư cấu gồm một tàu sân bay và hai khu trục hạm đi trên biển. Tàu sân bay phóng tiêm kích từ sàn bay. Khu trục hạm có pháo phòng không, tên lửa phòng không, và phóng tên lửa hành trình bay bám địa hình vào căn cứ (bắn hạ được). Pháo gần như không xuyên vỏ tàu (40% sát thương), tên lửa gây sát thương gấp ba. Bay sát mặt biển (dưới 120 m) thì pháo phòng không bắn tản mát và tàu không phóng được tên lửa. Tàu trúng đủ đòn thì cháy, nổ dây chuyền và chìm.
   - Hết một đợt được thưởng điểm, hồi 30% máu, nạp lại tên lửa và mồi nhiệt.
 - **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.
 - **Né tên lửa:** tên lửa địch bám bạn mà hụt thì được cộng 150 điểm.
@@ -100,7 +102,7 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 
 ## Hướng phát triển
 
-- Nhiệm vụ thêm: hộ tống máy bay vận tải, đánh chặn tên lửa hành trình.
+- Nhiệm vụ thêm: hộ tống máy bay vận tải, phá trận địa tên lửa trên đảo.
 - Mở khoá máy bay theo tiến độ (hiện cả 10 chiếc đều chọn được ngay), thêm MiG-29, Su-27, F-15, Eurofighter Typhoon, J-20.
 - Chế độ huấn luyện: bay qua vòng, cất hạ cánh trên đường băng của đảo căn cứ.
 - Thời tiết: ban đêm, mây dày, mưa.

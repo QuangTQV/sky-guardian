@@ -423,7 +423,30 @@ const bomber = () => jet({
   nozzles: [{ x: 5.5, y: -0.35, z: 1.5, r: 0.44, len: 0.5, petals: 0 }, { x: 10, y: 0.05, z: 3.8, r: 0.44, len: 0.5, petals: 0 }],
 });
 
-const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, drone, bomber };
+/** Máy bay cảnh báo sớm của phe địch hư cấu: thân chở khách, cánh xuôi thấp, bốn động cơ, đĩa radar trên lưng. */
+const awacs = () => jet({
+  body: [[-20, 0.1], [-19, 1.0, 1.0, 0.9], [-17, 1.9, 2.0, 1.8], [-13, 2.3, 2.4, 2.2], [8, 2.3, 2.4, 2.2], [14, 1.6, 1.8, 1.4, 0.5], [19, 0.5, 0.6, 0.4, 1.3], [20, 0.2, 0.2, 0.2, 1.5]],
+  radome: 3,
+  canopy: [[-18.4, 0.02, 0.02, 0.02, 0.9], [-17.8, 1.1, 0.55, 0.05, 0.95], [-16.9, 1.45, 0.62, 0.05, 1.05], [-16.2, 0.5, 0.25, 0.05, 1.25]],
+  frames: [-17.3],
+  wings: [
+    [[2.2, -4, 4, -1.2, 0.07], [22, 5.5, 8.2, 0.3, 0.05]],
+    [[0.6, 14, 18.6, 0.8, 0.06], [8, 17.3, 19.6, 1.0, 0.05]],
+  ],
+  fins: [{ sec: [[-0.8, 12, 19.6, 0.07], [9, 17.2, 20.2, 0.06]], y: 1.8 }],
+  pods: [
+    { st: [[-5.6, 0.75, 0.75, 0.75, -1.9], [-4.5, 0.85, 0.85, 0.85, -1.9], [-1, 0.8, 0.8, 0.8, -1.9], [0.3, 0.6, 0.6, 0.6, -1.9]], mirror: true, open: true, x: 7 },
+    { st: [[-3.3, 0.7, 0.7, 0.7, -1.4], [-2.3, 0.8, 0.8, 0.8, -1.4], [1.2, 0.75, 0.75, 0.75, -1.4], [2.4, 0.55, 0.55, 0.55, -1.4]], mirror: true, open: true, x: 12.5 },
+  ],
+  nozzles: [{ x: 7, y: -1.9, z: 0.3, r: 0.55, len: 0.4, petals: 0 }, { x: 12.5, y: -1.4, z: 2.4, r: 0.5, len: 0.4, petals: 0 }],
+  extra(P) {
+    // đĩa radar 10 m trên hai trụ chéo
+    P.radome.push(loft([[-5, 0.1, 0.2, 0.2], [-4.2, 3.2, 0.5, 0.45, 0, 2], [0, 5, 0.65, 0.6, 0, 2], [4.2, 3.2, 0.5, 0.45, 0, 2], [5, 0.1, 0.2, 0.2]], { seg: 40, sub: 2 }).rotateY(Math.PI / 2).translate(0, 5.3, 6));
+    for (const sx of [-1, 1]) P.paint.push(fin([[0, 5, 7.2, 0.16], [2.9, 5.4, 6.8, 0.14]], { x: sx * 0.9, y: 2.2, cant: -sx * 0.25 }));
+  },
+});
+
+const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, drone, bomber, awacs };
 
 // Sơn theo từng loại (không có phù hiệu quốc gia). Kính phủ vàng cho các loại có lớp phủ thật.
 const PAINT = { bomber: 'enemy', mig21: 'metal', f5e: 'gray2', f16: 'gray2', su30: 'splinter', su35: 'splinter', f22: 'ghost', f35: 'dark', f35b: 'dark', su57: 'pixel', rafale: 'rafale', drone: 'drone' };
@@ -600,6 +623,113 @@ function stovlRig(g, paint) {
     fan.rotation.y = t * 40 * k;
   };
   g.userData.stovl(0, 0);
+}
+
+// ---------- tàu chiến (hư cấu, không phù hiệu) ----------
+
+const shipMats = () => ({
+  hull: mat('#6e757c', { roughness: 0.7, metalness: 0.25 }),
+  deck: mat('#3a3e42', { roughness: 0.9, metalness: 0.05 }),
+  top: mat('#8b9198', { roughness: 0.6, metalness: 0.25 }),
+  dark: mat('#1c1f22', { roughness: 0.8, metalness: 0.2 }),
+  line: mat('#e8e6dc', { roughness: 0.8, metalness: 0 }),
+  yellow: mat('#d9b33a', { roughness: 0.8, metalness: 0 }),
+  boot: mat('#2a2c2e', { roughness: 0.8, metalness: 0.1 }),
+});
+let SHIP_MATS = null;
+
+const box = (w, h, d, x, y, z, ry = 0) => new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z);
+const cyl = (r0, r1, h, x, y, z, seg = 12) => new THREE.CylinderGeometry(r0, r1, h, seg).translate(x, y, z);
+
+/** Thân tàu: loft theo z, mũi nhọn hướng -z, mặt cắt gần hộp, đáy chìm dưới nước. */
+function hull(st, wl) {
+  return loft(st.map(([z, w, top, n = 3]) => [z, w, (top - (wl - 9)) / 2, (top - (wl - 9)) / 2, (top + wl - 9) / 2, n]), { seg: 28, sub: 3 });
+}
+
+function buildShip(P, parts) {
+  const g = new THREE.Group();
+  for (const [k, list] of Object.entries(parts)) {
+    if (!list.length) continue;
+    const m = new THREE.Mesh(mergeGeos(list), P[k]);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  }
+  return g;
+}
+
+/** Tàu sân bay dài 260 m: sàn bay chéo, đảo chỉ huy mạn phải, máy bay đỗ trên sàn. Gốc toạ độ cao hơn mặt nước 12 m. */
+function carrierModel() {
+  const P = (SHIP_MATS ??= shipMats());
+  const wl = -12;
+  const parts = { hull: [], deck: [], top: [], dark: [], line: [], yellow: [], boot: [] };
+  parts.hull.push(hull([[-132, 2, 6, 2], [-120, 11, 5.5], [-95, 17, 5], [-50, 20, 5], [90, 20, 5], [124, 18, 5], [130, 17, 5]], wl));
+  parts.boot.push(hull([[-131, 2.4, wl + 1.2, 2], [-120, 11.4, wl + 1.2], [-95, 17.4, wl + 1.2], [-50, 20.4, wl + 1.2], [90, 20.4, wl + 1.2], [124, 18.4, wl + 1.2], [130.5, 17.4, wl + 1.2]], wl));
+  // sàn bay: phần thẳng và phần chéo lệch về mạn trái
+  parts.deck.push(box(42, 1.2, 250, 2, 5.6, 2));
+  parts.deck.push(box(34, 1.2, 170, -14, 5.62, 32, 0.16));
+  parts.line.push(box(0.8, 0.1, 230, 2, 6.25, 2));
+  parts.line.push(box(0.6, 0.1, 160, -14, 6.27, 32, 0.16));
+  for (const sx of [-1, 1]) parts.yellow.push(box(0.4, 0.1, 150, -14 + sx * 15, 6.28, 32, 0.16));
+  for (let z = -110; z < 0; z += 18) parts.line.push(box(0.5, 0.1, 8, 2 + 12, 6.25, z));
+  // đảo chỉ huy mạn phải
+  parts.top.push(box(9, 16, 34, 18, 14, 30));
+  parts.top.push(box(10, 5, 16, 18, 24.5, 24));
+  parts.dark.push(box(10.2, 1.6, 16.2, 18, 24.5, 24));
+  parts.top.push(cyl(0.5, 0.7, 16, 18, 35, 24));
+  parts.top.push(box(5, 1.2, 1.2, 18, 39, 24));
+  parts.top.push(box(4, 3, 0.4, 18, 30, 32.5));
+  parts.top.push(box(4, 3, 0.4, 18, 30, 15.5));
+  // máy bay đỗ: hình mũi tên chung chung
+  const jetShape = new THREE.Shape([new THREE.Vector2(0, -8), new THREE.Vector2(5.5, 4), new THREE.Vector2(1.2, 5), new THREE.Vector2(0, 7), new THREE.Vector2(-1.2, 5), new THREE.Vector2(-5.5, 4)]);
+  const jetGeo = new THREE.ExtrudeGeometry(jetShape, { depth: 1.2, bevelEnabled: false }).rotateX(Math.PI / 2);
+  for (let i = 0; i < 6; i++) parts.dark.push(jetGeo.clone().rotateY(-0.6).translate(14, 7.4, -80 + i * 14));
+  for (let i = 0; i < 4; i++) parts.dark.push(jetGeo.clone().rotateY(0.5).translate(12, 7.4, 70 + i * 13));
+  return buildShip(P, parts);
+}
+
+/** Khu trục hạm dài 150 m: mũi cao, khối thượng tầng có mảng radar phẳng, tháp pháo mũi, ống khói, bãi trực thăng. Gốc cao hơn mặt nước 8 m. */
+function destroyerModel() {
+  const P = (SHIP_MATS ??= shipMats());
+  const wl = -8;
+  const parts = { hull: [], deck: [], top: [], dark: [], line: [], yellow: [], boot: [] };
+  parts.hull.push(hull([[-76, 0.6, 4, 2], [-60, 6, 3], [-35, 9, 1.5], [40, 9, 1], [70, 8, 1], [75, 7.6, 1]], wl));
+  parts.boot.push(hull([[-75.5, 0.9, wl + 1, 2], [-60, 6.4, wl + 1], [-35, 9.4, wl + 1], [40, 9.4, wl + 1], [70, 8.4, wl + 1], [75.5, 8, wl + 1]], wl));
+  parts.deck.push(box(14, 0.4, 20, 0, 1.3, 62));
+  parts.line.push(box(8, 0.1, 0.5, 0, 1.55, 62));
+  parts.line.push(box(0.5, 0.1, 8, 0, 1.55, 62));
+  // thượng tầng
+  parts.top.push(box(13, 9, 36, 0, 6, -6));
+  parts.top.push(box(10, 6, 14, 0, 13, -14));
+  parts.dark.push(box(10.2, 1.3, 4, 0, 14.5, -20.5));
+  for (const [x, z, ry] of [[5.2, -14, 0], [-5.2, -14, 0]]) parts.top.push(box(0.4, 5, 6, x, 13, z, ry));
+  parts.top.push(cyl(0.6, 0.9, 20, 0, 26, -10));
+  parts.top.push(box(9, 0.6, 0.6, 0, 31, -10));
+  parts.top.push(box(5, 7, 9, 0, 8, 18));
+  parts.dark.push(box(4.2, 0.6, 7.6, 0, 11.7, 18));
+  // pháo mũi và ô phóng tên lửa
+  parts.top.push(box(4.5, 2.6, 6, 0, 3.6, -44));
+  parts.top.push(new THREE.CylinderGeometry(0.25, 0.3, 7, 8).rotateX(Math.PI / 2).translate(0, 3.8, -50));
+  parts.dark.push(box(7, 0.5, 9, 0, 2.2, -32));
+  parts.dark.push(box(7, 0.5, 7, 0, 1.6, 40));
+  return buildShip(P, parts);
+}
+
+export function shipModel(type) {
+  return type === 'carrier' ? carrierModel() : destroyerModel();
+}
+
+/** Tên lửa hành trình hư cấu: thân dài 6 m, cánh gấp ngang, lửa phụt sau đuôi. */
+export function cruiseModel() {
+  const g = new THREE.Group();
+  const parts = [missileGeo(6, 0.28)];
+  parts.push(box(3.2, 0.06, 0.7, 0, 0, 0.2));
+  const m = new THREE.Mesh(mergeGeos(parts), mat('#8c9298', { roughness: 0.5, metalness: 0.3 }));
+  m.castShadow = true;
+  g.add(m);
+  const flame = glowSprite(new THREE.Color(5, 2.6, 1.2), 3.2);
+  flame.position.z = 3.3;
+  g.add(flame);
+  return g;
 }
 
 // ---------- vũ khí, hiệu ứng ----------

@@ -216,6 +216,10 @@ const TIPS = [
   'Tiếp cận oanh tạc cơ từ bên sườn hoặc phía trước để tránh xạ thủ đuôi.',
   'Hạ địch liên tiếp trong 7 giây để nhân điểm tới x5.',
   'Né được tên lửa địch (để nó hụt) được cộng điểm thưởng.',
+  'Săn tàu sân bay: bay sát mặt biển (dưới 120 m) thì pháo phòng không bắn tản mát và tàu không phóng được tên lửa.',
+  'Pháo gần như không xuyên được vỏ tàu: dùng tên lửa, mỗi quả gây sát thương gấp ba lên tàu.',
+  'Máy bay cảnh báo sớm thấy bạn là tháo chạy: giữ tăng tốc để đuổi kịp rồi khoá tên lửa.',
+  'Tiêm kích hộ tống bay đội hình cho tới khi bạn tới gần: tấn công từ xa bằng tên lửa để chúng không kịp phản ứng.',
 ];
 
 const OVER_TITLE = { base: 'Căn cứ bị phá huỷ', crash: 'Máy bay bị rơi', shot: 'Máy bay bị bắn hạ' };

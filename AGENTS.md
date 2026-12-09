@@ -26,7 +26,7 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 | `src/hud.js` | HUD 2D | Vẽ theo px CSS, tỉ lệ chữ `k = min(w, h) / 400`. |
 | `src/input.js` | Điều khiển | Nghiêng máy tính qua vector trọng lực trong hệ màn hình (`screenGravity`) để đúng cả khi cầm ngang. |
 
-Sự kiện trong `g.events` (world, audio, main cùng đọc): `gun`, `enemyGun`, `missile`, `explode`, `hit`, `enemyHit`, `kill` (`mult`, `ace`, `slow` để main chậm thời gian), `dodge`, `flare`, `locked`, `wave` (`mission`), `wave_clear`, `baseWarn`, `baseHit`, `over`. Nhịp đợt nằm ở `waveSpec(n)`: vòng 5 đợt, đợt thứ 3 là đánh chặn, thứ 5 là át chủ bài. Oanh tạc cơ và biệt danh át chủ bài là hư cấu.
+Sự kiện trong `g.events` (world, audio, main cùng đọc): `gun`, `enemyGun`, `missile`, `explode`, `hit`, `enemyHit`, `kill` (`mult`, `ace`, `slow` để main chậm thời gian), `dodge`, `flare`, `locked`, `wave` (`mission`), `wave_clear`, `baseWarn`, `baseHit`, `over`. Thêm `flak` (pos) và `launch` (tàu sân bay phóng tiêm kích). Nhịp đợt nằm ở `waveSpec(n)`: vòng `MISSION_CYCLE` = 6 (không chiến ×2, đánh chặn, cảnh báo sớm, át chủ bài, tàu sân bay). Địch trong `g.enemies` phân theo `kind`: `drone`, `fighter`, `bomber`, `awacs`, `carrier`, `destroyer`, `cruise`; `ship: true` cho tàu (vỏ giáp `ARMOR`), `boss: true` hiện thanh máu trên HUD. Đội hình: `lead` + `slot` (`slotPos()`), tiêm kích hộ tống có `state: 'escort'`. Tàu bị đánh chìm sinh `g.wrecks` (chỉ hiển thị). Oanh tạc cơ, máy bay cảnh báo sớm, tàu và biệt danh át chủ bài đều hư cấu, không phù hiệu.
 
 Góc quay mô hình từ trạng thái: `rotation.set(pitch, -yaw, -bank, 'YXZ')`.
 

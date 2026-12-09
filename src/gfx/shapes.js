@@ -181,7 +181,8 @@ export function mergeGeos(list) {
     for (const v of g.attributes.position.array) pos.push(v);
     for (const v of g.attributes.normal.array) nor.push(v);
     if (withColor) for (const v of g.attributes.color.array) col.push(v);
-    for (const i of g.index.array) idx.push(i + off);
+    if (g.index) for (const i of g.index.array) idx.push(i + off);
+    else for (let i = 0; i < g.attributes.position.count; i++) idx.push(i + off);
     off += g.attributes.position.count;
   }
   const out = new THREE.BufferGeometry();

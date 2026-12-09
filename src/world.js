@@ -253,6 +253,8 @@ export function createWorld(canvas) {
   }
   const alive = new Set();
   const makeEnemy = (e) => {
+    if (e.ship) return Mo.shipModel(e.type);
+    if (e.kind === 'cruise') return Mo.cruiseModel();
     const m = Mo.aircraftModel(e.type, '#888', true);
     addFlames(m, enemyFlame);
     return m;
@@ -267,6 +269,19 @@ export function createWorld(canvas) {
   function fx(e) {
     if (e.type === 'hit') shake = Math.min(2.5, shake + 0.9);
     if (e.type === 'baseHit') shake = Math.min(2.5, shake + 0.6);
+    if (e.type === 'flak') {
+      // đạn pháo phòng không nổ: chớp sáng rồi cụm khói đen lơ lửng
+      const { x, y, z } = e.pos;
+      fire.emit({ x, y, z, life: 0.12, size: 9, grow: 30, fire: true, heat: 1.1 });
+      for (let i = 0; i < 4; i++) smoke.emit({ x: x + (rnd() - 0.5) * 4, y: y + (rnd() - 0.5) * 4, z: z + (rnd() - 0.5) * 4, vx: (rnd() - 0.5) * 6, vy: rnd() * 2, vz: (rnd() - 0.5) * 6, drag: 1.5, life: 3 + rnd() * 2, size: 5 + rnd() * 3, grow: 5, color: DARK_SMOKE, alpha: 0.8 });
+      const dc = camPos.distanceTo(tmp.set(x, y, z));
+      shake = Math.min(2.5, shake + 0.8 * Math.max(0, 1 - dc / 120));
+      return;
+    }
+    if (e.type === 'launch') {
+      for (let i = 0; i < 10; i++) smoke.emit({ x: e.pos.x + (rnd() - 0.5) * 6, y: e.pos.y, z: e.pos.z + (rnd() - 0.5) * 6, vx: (rnd() - 0.5) * 10, vy: 3 + rnd() * 4, vz: (rnd() - 0.5) * 10, drag: 1, life: 2.5, size: 6, grow: 10, color: SMOKE, alpha: 0.6 });
+      return;
+    }
     if (e.type !== 'explode') return;
     const dc = camPos.distanceTo(tmp.set(e.pos.x, e.pos.y, e.pos.z));
     shake = Math.min(2.5, shake + (e.big ? 2.2 : 1.1) * Math.max(0, 1 - dc / (e.big ? 400 : 220)));
@@ -369,6 +384,31 @@ export function createWorld(canvas) {
     }
   }
 
+  /** Tàu chạy: bọt trắng ở mũi và vệt sóng sau đuôi; tên lửa hành trình kéo vệt khói mỏng. */
+  const FOAM = [0.93, 0.95, 0.97];
+  function shipFx(g, dt) {
+    for (const e of g.enemies) {
+      if (e.kind === 'cruise') {
+        if (rnd() < dt * 30) smoke.emit({ x: e.pos.x, y: e.pos.y, z: e.pos.z, life: 1.6, size: 1.5, grow: 4, color: SMOKE, alpha: 0.35 });
+        continue;
+      }
+      if (!e.ship) continue;
+      const L = e.size * 1.8;
+      const fx = Math.sin(e.yaw);
+      const fz = -Math.cos(e.yaw);
+      const n = rnd() < dt * 18 ? 1 : 0;
+      for (let i = 0; i < n; i++) {
+        const side = rnd() < 0.5 ? -1 : 1;
+        const sx = Math.cos(e.yaw) * side;
+        const sz = Math.sin(e.yaw) * side;
+        // đuôi tàu: vệt rộng dần
+        smoke.emit({ x: e.pos.x - fx * L * 0.5 + sx * 4, y: 0.6, z: e.pos.z - fz * L * 0.5 + sz * 4, vx: sx * 2, vy: 0, vz: sz * 2, drag: 0.2, life: 14, size: 7, grow: 4, color: FOAM, alpha: 0.5 });
+        // mũi tàu: sóng tách hai bên
+        smoke.emit({ x: e.pos.x + fx * L * 0.48 + sx * 3, y: 0.8, z: e.pos.z + fz * L * 0.48 + sz * 3, vx: sx * 6, vy: 0.5, vz: sz * 6, drag: 0.6, life: 5, size: 4, grow: 5, color: FOAM, alpha: 0.55 });
+      }
+    }
+  }
+
   /** Luồng phụt của F-35B quét mặt đất: bụi và hơi nóng toả tròn dưới bụng máy bay. */
   const DUST = [0.62, 0.58, 0.52];
   function vtolDust(p, ground, dt) {
@@ -414,6 +454,21 @@ export function createWorld(canvas) {
 
     alive.clear();
     sync(g.enemies, makeEnemy, (o, e) => placePlane(o, e, g.t), alive);
+    shipFx(g, dt);
+    // Xác tàu: nghiêng dần, chìm xuống, cháy và bốc khói.
+    sync(g.wrecks, (w) => Mo.shipModel(w.type), (o, w) => {
+      const aimY = w.type === 'carrier' ? 12 : 8;
+      o.position.set(w.pos.x, w.pos.y - Math.max(0, w.t - 1) ** 1.6 * 0.9, w.pos.z);
+      o.rotation.set(-Math.min(0.12, w.t * 0.012), -w.yaw, Math.min(0.35, w.t * 0.03), 'YXZ');
+      if (rnd() < dt * 14 && w.t < 13) {
+        const f = rnd() - 0.5;
+        const x = w.pos.x + Math.sin(w.yaw) * f * w.len;
+        const z = w.pos.z - Math.cos(w.yaw) * f * w.len;
+        const y = Math.max(2, o.position.y - aimY + 14);
+        smoke.emit({ x, y, z, vx: (rnd() - 0.5) * 3, vy: 7 + rnd() * 5, vz: (rnd() - 0.5) * 3, drag: 0.3, life: 7 + rnd() * 3, size: 12 + rnd() * 8, grow: 14, color: DARK_SMOKE, alpha: 0.7 });
+        fire.emit({ x, y, z, vy: 6, life: 0.7, size: 10, grow: 8, fire: true, alpha: 0.7 });
+      }
+    }, alive);
     sync(g.missiles, (m) => Mo.missileModel(m.enemy), (o, m) => {
       o.position.set(m.pos.x, m.pos.y, m.pos.z);
       o.lookAt(m.pos.x - m.dir.x, m.pos.y - m.dir.y, m.pos.z - m.dir.z);

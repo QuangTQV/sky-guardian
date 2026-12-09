@@ -6,8 +6,11 @@ import { add, scale } from './math.js';
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
 const GOLD = '#ffd54a';
-const enemyColor = (e) => (e.ace ? GOLD : e.kind === 'drone' ? '#ffb24d' : RED);
-const enemyLabel = (e) => (e.ace ? `★ ${e.callsign}` : e.kind === 'drone' ? 'UAV' : e.kind === 'bomber' ? 'OANH TẠC' : e.name.split(' ')[0]);
+const enemyColor = (e) => (e.boss ? GOLD : e.kind === 'drone' || e.kind === 'cruise' ? '#ffb24d' : RED);
+const LABEL = { drone: 'UAV', bomber: 'OANH TẠC', awacs: '★ CẢNH BÁO SỚM', carrier: '★ TÀU SÂN BAY', destroyer: 'KHU TRỤC', cruise: 'TL HÀNH TRÌNH' };
+const enemyLabel = (e) => (e.ace ? `★ ${e.callsign}` : LABEL[e.kind] ?? e.name.split(' ')[0]);
+/** Độ lớn khung đánh dấu theo cỡ mục tiêu. */
+const MARK = { bomber: 16000, awacs: 20000, carrier: 60000, destroyer: 35000, cruise: 5000 };
 const FONT = 'system-ui, -apple-system, sans-serif';
 
 export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
@@ -91,7 +94,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
       edgeArrow(ctx, s, w, h, col, k);
       continue;
     }
-    const r = Math.max(10 * k, Math.min(40 * k, (e.kind === 'bomber' ? 16000 : 9000) / d));
+    const r = Math.max(10 * k, Math.min((e.ship ? 70 : 40) * k, (MARK[e.kind] ?? 9000) / d));
     ctx.strokeStyle = col;
     ctx.lineWidth = 1.8;
     bracket(ctx, s.x, s.y, r);
@@ -270,7 +273,7 @@ function drawTopBar(ctx, g, w, k) {
   ctx.fillText(String(g.score), w / 2, 22 * k);
   ctx.font = `600 ${11 * k}px ${FONT}`;
   ctx.fillStyle = '#cbd5e1';
-  const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến' };
+  const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến', awacs: 'Săn cảnh báo sớm', carrier: 'Săn tàu sân bay' };
   ctx.fillText(`Đợt ${g.wave || 1} · ${MISSION[g.mission] ?? ''} · Còn ${g.enemies.length} địch`, w / 2, 42 * k);
 
   // Chuỗi liên hoàn: hệ số nhân và vạch thời gian còn lại.
@@ -287,7 +290,9 @@ function drawTopBar(ctx, g, w, k) {
   }
 
   // Máu căn cứ khi có nhiệm vụ đánh chặn hoặc căn cứ đã bị đánh.
-  if (g.mission === 'intercept' || g.base.hp < g.base.max) {
+  let barY = 54 * k;
+  const showBase = g.mission === 'intercept' || g.base.hp < g.base.max;
+  if (showBase) {
     const bx = w / 2 - 80 * k;
     const by = 54 * k;
     const f = Math.max(0, g.base.hp / g.base.max);
@@ -303,6 +308,26 @@ function drawTopBar(ctx, g, w, k) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#e2e8f0';
     ctx.fillText(`Căn cứ ${Math.round(f * 100)}%`, w / 2, by + 3 * k);
+    barY += 26 * k;
+  }
+  // Thanh máu mục tiêu chính: tàu sân bay, máy bay cảnh báo sớm, át chủ bài.
+  const boss = g.enemies.find((e) => e.boss);
+  if (boss) {
+    const bx = w / 2 - 80 * k;
+    const f = Math.max(0, boss.hp / boss.maxHp);
+    ctx.fillStyle = 'rgba(40,25,5,0.6)';
+    ctx.beginPath();
+    ctx.roundRect(bx - 6, barY - 4, 160 * k + 12, 22 * k, 8);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(bx, barY + 10 * k, 160 * k, 5 * k);
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(bx, barY + 10 * k, 160 * k * f, 5 * k);
+    ctx.font = `700 ${10 * k}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde68a';
+    const tag = boss.kind === 'awacs' && boss.state === 'flee' ? ' · ĐANG THÁO CHẠY' : '';
+    ctx.fillText(`${boss.ace ? boss.callsign : boss.name}${tag}`, w / 2, barY + 3 * k);
   }
 }
 
@@ -356,7 +381,8 @@ function drawRadar(ctx, g, cx, cy, r) {
   }
   ctx.stroke();
   dot(0, 0, '#38bdf8', 8);
-  for (const e of g.enemies) dot(e.pos.x, e.pos.z, enemyColor(e), e.kind === 'bomber' || e.ace ? 8 : 5);
+  const DOT = { bomber: 8, awacs: 8, carrier: 11, destroyer: 8, cruise: 4 };
+  for (const e of g.enemies) dot(e.pos.x, e.pos.z, enemyColor(e), e.ace ? 8 : DOT[e.kind] ?? 5);
   for (const m of g.missiles) if (m.enemy) dot(m.pos.x, m.pos.z, '#fff', 3);
   ctx.fillStyle = GREEN;
   ctx.beginPath();

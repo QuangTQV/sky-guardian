@@ -114,6 +114,12 @@ export function createAudio() {
     wave_clear() {
       [523, 659, 784, 1047].forEach((f, i) => tone(f, { dur: 0.22, vol: 0.14, type: 'triangle', at: i * 0.1 }));
     },
+    flak() {
+      noise({ dur: 0.25, vol: 0.18, freq: 600, sweep: -300 });
+    },
+    launch() {
+      noise({ dur: 1.4, vol: 0.12, freq: 1500, type: 'bandpass', sweep: -900 });
+    },
     enemyHit() {
       // tiếng "tách" khi đạn trúng địch, gộp tối đa mỗi 0,07 s
       if (ctx.currentTime - hitT < 0.07) return;

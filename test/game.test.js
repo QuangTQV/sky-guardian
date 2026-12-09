@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA_R, createGame, fwdOf, spawnEnemy, step, waveSpec } from '../src/game.js';
+import { ARENA_R, MISSION_CYCLE, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
 import { AIRCRAFT, AIRCRAFT_ORDER } from '../src/aircraft.js';
 import { DEG, add, forwardOf, scale, v3, wrapAngle, yawPitchOf, rotateToward, angleBetween } from '../src/math.js';
 
@@ -127,8 +127,8 @@ test('bay ra ngoài vùng tác chiến thì tự quay về', () => {
 });
 
 test('các đợt: đợt 1 chỉ có UAV, hết địch thì sang đợt mới và nạp lại vũ khí', () => {
-  assert.deepEqual(waveSpec(1), { type: 'dogfight', drones: 4, fighters: 0, bombers: 0, ace: 0 });
-  assert.ok(waveSpec(4).fighters >= 3);
+  assert.deepEqual(waveSpec(1), { type: 'dogfight', drones: 4, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0 });
+  assert.ok(waveSpec(MISSION_CYCLE + 2).fighters >= 3);
   const g = createGame({ plane: 'mig21', seed: 1 });
   run(g, 2.5);
   assert.equal(g.wave, 1);
@@ -197,7 +197,7 @@ test('các đợt lặp theo vòng: đợt 3 đánh chặn oanh tạc cơ, đợ
   assert.ok(waveSpec(3).bombers >= 2);
   assert.equal(waveSpec(5).type, 'ace');
   assert.equal(waveSpec(5).ace, 1);
-  assert.ok(waveSpec(8).bombers > waveSpec(3).bombers, 'vòng sau đông hơn');
+  assert.ok(waveSpec(9).bombers > waveSpec(3).bombers, 'vòng sau đông hơn');
   const g = createGame({ plane: 'f16', seed: 7 });
   g.wave = 4;
   g.nextWaveAt = 0;
@@ -325,4 +325,123 @@ test('đường bay cất/hạ cánh liền mạch, không giật', () => {
       prev = q;
     }
   }
+});
+
+// ---------- màn chơi đa dạng ----------
+
+test('vòng nhiệm vụ đủ 6 loại màn và lặp lại', () => {
+  const types = Array.from({ length: MISSION_CYCLE }, (_, i) => waveSpec(i + 1).type);
+  assert.deepEqual(types, ['dogfight', 'dogfight', 'intercept', 'awacs', 'ace', 'carrier']);
+  assert.equal(waveSpec(MISSION_CYCLE + 4).type, 'awacs');
+});
+
+/** Chạy đợt thứ n (đặt người chơi ở chỗ an toàn, ra lệnh sinh đợt ngay). */
+function startWave(n) {
+  const g = createGame({ plane: 'f16', seed: 5 });
+  g.wave = n - 1;
+  g.nextWaveAt = 0;
+  step(g, idle, 1 / 60);
+  return g;
+}
+
+test('đánh chặn: oanh tạc cơ đi theo tổ, hộ tống giữ đội hình rồi tách ra khi người chơi tới gần', () => {
+  const g = startWave(3);
+  g.player.pos = v3(-ARENA_R + 200, 3500, 0); // ở xa, quay lưng
+  const bombers = g.enemies.filter((e) => e.kind === 'bomber');
+  const escorts = g.enemies.filter((e) => e.state === 'escort');
+  assert.equal(bombers.length, 2);
+  assert.equal(escorts.length, 2);
+  const lead = bombers.find((b) => !b.lead);
+  run(g, 8);
+  for (const e of escorts) {
+    if (e.state !== 'escort') continue;
+    const gap = Math.hypot(...['x', 'y', 'z'].map((k) => slotPos(lead, e.slot)[k] - e.pos[k]));
+    assert.ok(gap < 120, `hộ tống lệch đội hình ${gap.toFixed(0)} m`);
+  }
+  assert.ok(escorts.every((e) => e.state === 'escort'), 'chưa tách khi người chơi ở xa');
+  g.player.pos = add(lead.pos, v3(0, 0, 0));
+  g.player.pos = add(g.player.pos, scale(fwdOf(lead), -1500));
+  run(g, 0.1);
+  assert.ok(escorts.every((e) => e.state !== 'escort'), 'tách đội khi người chơi tới gần');
+});
+
+test('máy bay cảnh báo sớm bay vòng, thấy người chơi thì tháo chạy, thoát được thì biến mất', () => {
+  const g = startWave(4);
+  const aw = g.enemies.find((e) => e.kind === 'awacs');
+  assert.ok(aw && aw.boss);
+  g.player.pos = v3(-aw.center.x, 3000, -aw.center.z); // phía đối diện vùng tác chiến
+  g.player.hp = 1e9;
+  run(g, 5);
+  assert.equal(aw.state, 'orbit');
+  const r = Math.hypot(aw.pos.x - aw.center.x, aw.pos.z - aw.center.z);
+  assert.ok(Math.abs(r - 1300) < 250, `bán kính vòng ${r.toFixed(0)}`);
+  g.player.pos = add(aw.pos, v3(0, 0, 0));
+  g.player.pos = add(g.player.pos, scale(fwdOf(aw), -3000));
+  run(g, 0.1);
+  assert.equal(aw.state, 'flee');
+  g.player.pos = v3(0, 3000, 0);
+  run(g, 60);
+  assert.ok(aw.gone || !g.enemies.includes(aw), 'đã thoát');
+});
+
+test('săn tàu sân bay: cụm tàu ở trên biển, pháo ít tác dụng, tên lửa đánh chìm được', () => {
+  const g = startWave(6);
+  const ships = g.enemies.filter((e) => e.ship);
+  assert.equal(ships.filter((e) => e.kind === 'carrier').length, 1);
+  assert.equal(ships.filter((e) => e.kind === 'destroyer').length, 2);
+  for (const sh of ships) assert.equal(groundHeight(sh.pos.x, sh.pos.z), 0, 'tàu nằm trên biển');
+  const ds = ships.find((e) => e.kind === 'destroyer');
+  const hp0 = ds.hp;
+  // đạn pháo trúng tàu chỉ gây 40% sát thương
+  g.player.pos = add(ds.pos, v3(0, 200, 600));
+  g.player.yaw = yawPitchOf(v3(ds.pos.x - g.player.pos.x, 0, ds.pos.z - g.player.pos.z)).yaw;
+  g.player.hp = 1e9;
+  g.player.pitch = yawPitchOf(add(ds.pos, scale(g.player.pos, -1))).pitch;
+  ds.hp = hp0;
+  const before = g.score;
+  // 2 tên lửa (300 sát thương mỗi quả) đánh chìm khu trục hạm 500 máu
+  for (let i = 0; i < 2; i++) g.missiles.push({ id: 900 + i, enemy: false, pos: add(ds.pos, v3(0, 30, 0)), dir: v3(0, -1, 0), speed: 430, target: ds, life: 3 });
+  run(g, 0.3);
+  assert.ok(ds.hp <= 0, `khu trục hạm còn ${ds.hp}`);
+  assert.ok(g.score - before >= 1200);
+  assert.equal(g.wrecks.length, 1, 'xác tàu chìm dần');
+});
+
+test('khu trục hạm phóng tên lửa hành trình; tên lửa tới căn cứ thì căn cứ mất máu', () => {
+  const g = quietGame();
+  g.player.pos = v3(3000, 3000, 3000);
+  g.player.hp = 1e9;
+  const c = spawnEnemy(g, 'cruise', { pos: v3(0, 60, 1200), yaw: 0 });
+  c.speed = 230;
+  run(g, 8);
+  assert.ok(g.base.hp < 100);
+  assert.ok(!g.enemies.includes(c));
+});
+
+test('bay sát mặt biển thì pháo phòng không của tàu bắn tản mát hơn', () => {
+  const dmg = (alt) => {
+    let total = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const g = createGame({ plane: 'f16', seed });
+      g.nextWaveAt = Infinity;
+      const sh = spawnEnemy(g, 'destroyer', { pos: v3(0, 8, -3000), yaw: 0 });
+      sh.missileCd = sh.cruiseT = 1e9;
+      g.player.pos = v3(0, alt, -2000);
+      g.player.hp = 1e9;
+      // bay ngang qua tàu ở cự ly 1 km, giữ độ cao
+      g.player.yaw = Math.PI / 2;
+      for (let i = 0; i < 600; i++) {
+        g.player.pos.y = alt;
+        g.player.pitch = 0;
+        g.player.pos.x = -1500 + i * 5;
+        step(g, idle, 1 / 60);
+      }
+      total += 1e9 - g.player.hp;
+    }
+    return total;
+  };
+  const high = dmg(900);
+  const low = dmg(60);
+  assert.ok(high > 0, 'trên cao bị bắn trúng');
+  assert.ok(low < high * 0.4, `sát mặt biển ít trúng hơn (${low} so với ${high})`);
 });
