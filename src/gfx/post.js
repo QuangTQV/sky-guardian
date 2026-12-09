@@ -54,7 +54,37 @@ uniform float uExposure;
 uniform float uSat;
 uniform float uVig;
 uniform float uTime;
+uniform vec2 uTexel;
+uniform float uFxaa;
+uniform vec2 uSun;
+uniform float uSunOn;
+uniform vec3 uSunCol;
+uniform float uAspect;
 varying vec2 vUv;
+
+float lumT(vec3 c) { c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
+// FXAA: làm mịn mép răng cưa theo hướng cạnh, áp lên ảnh HDR (độ sáng tính sau khi nén).
+vec3 fxaa(vec2 uv) {
+  vec3 m = texture2D(tScene, uv).rgb;
+  vec3 nw = texture2D(tScene, uv + vec2(-1.0, -1.0) * uTexel).rgb;
+  vec3 ne = texture2D(tScene, uv + vec2(1.0, -1.0) * uTexel).rgb;
+  vec3 sw = texture2D(tScene, uv + vec2(-1.0, 1.0) * uTexel).rgb;
+  vec3 se = texture2D(tScene, uv + vec2(1.0, 1.0) * uTexel).rgb;
+  float lM = lumT(m), lNW = lumT(nw), lNE = lumT(ne), lSW = lumT(sw), lSE = lumT(se);
+  float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+  float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+  vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+  float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0) * uTexel;
+  vec3 a = 0.5 * (texture2D(tScene, uv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tScene, uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+  vec3 b = a * 0.5 + 0.25 * (texture2D(tScene, uv - dir * 0.5).rgb + texture2D(tScene, uv + dir * 0.5).rgb);
+  float lB = lumT(b);
+  return (lB < lMin || lB > lMax) ? a : b;
+}
+vec3 ghost(vec2 uv, vec2 p, float r, vec3 col) {
+  float d = length((uv - p) * vec2(uAspect, 1.0));
+  return col * smoothstep(r, r * 0.8, d) * (0.45 + 0.55 * smoothstep(r * 0.3, r, d));
+}
 
 vec3 ppFit(vec3 v) {
   vec3 a = v * (v + 0.0245786) - 0.000090537;
@@ -71,9 +101,24 @@ vec3 ppAces(vec3 color) {
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 void main() {
-  vec3 c = texture2D(tScene, vUv).rgb;
+  vec3 c = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
   vec3 b = texture2D(tB0, vUv).rgb * 0.45 + texture2D(tB1, vUv).rgb * 0.7 + texture2D(tB2, vUv).rgb * 1.0;
   c += b * uBloom;
+  // loá ống kính: chỉ khi mặt trời lộ ra (đo độ sáng bloom tại vị trí mặt trời, bị mây/đảo che thì tắt)
+  if (uSunOn > 0.001) {
+    float vis = clamp(dot(texture2D(tB2, uSun).rgb, vec3(0.333)) * 0.5, 0.0, 1.0) * uSunOn;
+    vec2 toC = vec2(0.5) - uSun;
+    vec3 fl = ghost(vUv, uSun + toC * 0.45, 0.035, vec3(1.0, 0.8, 0.5) * 0.3)
+            + ghost(vUv, uSun + toC * 0.75, 0.018, vec3(0.6, 0.9, 1.0) * 0.4)
+            + ghost(vUv, uSun + toC * 1.25, 0.07, vec3(0.5, 0.7, 1.0) * 0.12)
+            + ghost(vUv, uSun + toC * 1.55, 0.028, vec3(1.0, 0.6, 0.9) * 0.22)
+            + ghost(vUv, uSun + toC * 2.1, 0.13, vec3(0.6, 1.0, 0.7) * 0.07);
+    vec2 q = (vUv - uSun) * vec2(uAspect, 1.0);
+    float dq = length(q);
+    fl += vec3(0.9, 0.7, 1.0) * exp(-pow((dq - 0.3) / 0.018, 2.0)) * 0.05;
+    fl += vec3(0.8, 0.85, 1.0) * exp(-abs(q.y) * 90.0) * exp(-abs(q.x) * 2.2) * 0.35;
+    c += fl * vis * uSunCol;
+  }
   c = ppAces(c * uExposure);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(l), c, uSat), 0.0);
@@ -116,6 +161,12 @@ export function createPost(renderer) {
     uSat: { value: 1.12 },
     uVig: { value: 0.55 },
     uTime: { value: 0 },
+    uTexel: { value: new THREE.Vector2(1, 1) },
+    uFxaa: { value: 1 },
+    uSun: { value: new THREE.Vector2(0.5, 0.5) },
+    uSunOn: { value: 0 },
+    uSunCol: { value: new THREE.Color(1, 1, 1) },
+    uAspect: { value: 1 },
   });
 
   function pass(material, target) {
@@ -130,6 +181,8 @@ export function createPost(renderer) {
     W = Math.max(4, Math.round(w));
     H = Math.max(4, Math.round(h));
     sceneRT.setSize(W, H);
+    comp.uniforms.uTexel.value.set(1 / W, 1 / H);
+    comp.uniforms.uAspect.value = W / H;
     levels.forEach((l, i) => {
       const d = 2 ** (i + 1);
       l.a.setSize(Math.max(2, Math.round(W / d)), Math.max(2, Math.round(H / d)));
@@ -141,6 +194,7 @@ export function createPost(renderer) {
     const want = on ? Math.min(4, maxSamples) : 0;
     if (want === samples) return;
     samples = want;
+    comp.uniforms.uFxaa.value = want ? 0 : 1;
     sceneRT.dispose();
     sceneRT = rt(W, H, true, samples);
   }
@@ -178,5 +232,11 @@ export function createPost(renderer) {
     hdr,
     set exposure(v) { comp.uniforms.uExposure.value = v; },
     set bloom(v) { comp.uniforms.uBloom.value = v; },
+    /** Vị trí mặt trời trên màn hình (0..1), độ hiện (0 = ngoài màn hình) và màu nắng. */
+    setSun(x, y, on, color) {
+      comp.uniforms.uSun.value.set(x, y);
+      comp.uniforms.uSunOn.value = on;
+      comp.uniforms.uSunCol.value.copy(color);
+    },
   };
 }

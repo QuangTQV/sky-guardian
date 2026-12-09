@@ -51,10 +51,11 @@ Có thể đổi độ nhạy, đảo chiều lên/xuống và bật/tắt âm t
 ## Đồ hoạ
 
 - Bầu trời và mặt biển viết bằng shader riêng. Biển có sóng chuyển động, phản chiếu trời theo góc nhìn, mặt trời lấp lánh, nước nông màu ngọc quanh đảo.
-- Mỗi ván ngẫu nhiên một thời điểm: bình minh, giữa trưa hoặc hoàng hôn. Vỏ máy bay phản chiếu màu trời tương ứng.
-- Máy bay dựng theo kích thước thật: thân theo mặt cắt, cánh và đuôi có biên dạng, cửa hút gió có lòng tối, miệng phụt có cánh điều chỉnh và màu nhiệt, kính trong thấy phi công, tên lửa trên giá treo (máy bay tàng hình chứa trong khoang). Sơn có đường ghép tấm và ngụy trang riêng từng loại, đèn hàng hải đầu cánh, lửa đốt sau có vệt sốc.
+- Mỗi ván ngẫu nhiên một thời điểm: bình minh, giữa trưa hoặc hoàng hôn, có mây ti trên cao. Vỏ máy bay phản chiếu màu trời tương ứng. Nhìn về phía mặt trời có loá ống kính (tắt khi mặt trời bị mây, đảo che).
+- Đảo là địa hình sinh từ nhiễu: đồi núi, bãi cát, vách đá ở sườn dốc, khoảng 6.000 cây. Đảo căn cứ có đường băng kẻ vạch, đường lăn, sân đỗ, nhà chứa, tháp chỉ huy.
+- Máy bay dựng theo kích thước thật: thân theo mặt cắt, cánh và đuôi có biên dạng, cửa hút gió có lòng tối, miệng phụt có cánh điều chỉnh và màu nhiệt, kính trong thấy phi công, tên lửa trên giá treo (máy bay tàng hình chứa trong khoang). Sơn có đường ghép tấm và ngụy trang riêng từng loại, đèn hàng hải đầu cánh, lửa đốt sau có vệt sốc, vệt hơi nước đầu cánh khi lượn gắt.
 - Mây tích, khói, lửa, nổ, mảnh vỡ là các hệ hạt vẽ hàng loạt. Máy bay bị trúng đạn thì bốc khói.
-- Hậu kỳ gồm bloom, tone mapping ACES, chỉnh bão hoà và vignette.
+- Hậu kỳ gồm bloom, tone mapping ACES, chỉnh bão hoà, vignette, khử răng cưa (nhiều mẫu trên máy tính, FXAA trên điện thoại).
 - Game tự giữ khoảng 60 FPS: khi máy chậm, game giảm độ phân giải trước rồi mới tắt bớt hiệu ứng. Thêm `?fps` vào đường dẫn để xem FPS; `?quality=0`, `1` hoặc `2` để khoá mức chất lượng.
 
 ## Về máy bay có thật

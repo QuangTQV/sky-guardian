@@ -11,8 +11,85 @@ import { createClouds } from './gfx/clouds.js';
 import { createParticles } from './gfx/particles.js';
 import { createPost } from './gfx/post.js';
 import { glowTexture, puffTexture } from './gfx/textures.js';
+import { baseIsland, forest, islandTerrain } from './gfx/terrain.js';
 
 const PRESET_NAMES = Object.keys(PRESETS);
+
+// Vệt hơi nước đầu cánh: dải băng luôn quay về phía camera, mờ dần theo tuổi.
+const trailVert = /* glsl */ `
+attribute float aAlpha;
+varying float vAlpha;
+varying float vFog;
+uniform float uFogDensity;
+void main() {
+  vAlpha = aAlpha;
+  vec4 mv = viewMatrix * vec4(position, 1.0);
+  vFog = 1.0 - exp(-uFogDensity * uFogDensity * mv.z * mv.z);
+  gl_Position = projectionMatrix * mv;
+}`;
+const trailFrag = /* glsl */ `
+uniform vec3 uColor;
+varying float vAlpha;
+varying float vFog;
+void main() {
+  gl_FragColor = vec4(uColor, vAlpha * (1.0 - vFog));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+function createTrail(scene, U, max = 90) {
+  const pos = new Float32Array(max * 2 * 3);
+  const alpha = new Float32Array(max * 2);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage));
+  const idx = [];
+  for (let i = 0; i < max - 1; i++) {
+    const a = i * 2;
+    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uFogDensity: U.uFogDensity },
+    vertexShader: trailVert, fragmentShader: trailFrag, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 3;
+  scene.add(mesh);
+  const pts = [];
+  const side = new THREE.Vector3();
+  const tan = new THREE.Vector3();
+  const toCam = new THREE.Vector3();
+  return {
+    mesh,
+    push(p, strength) {
+      pts.unshift({ p: p.clone(), s: strength });
+      if (pts.length > max) pts.pop();
+    },
+    clear() { pts.length = 0; },
+    update(camera, light) {
+      mesh.material.uniforms.uColor.value.copy(light);
+      const n = pts.length;
+      for (let i = 0; i < max; i++) {
+        const k = Math.min(i, n - 1);
+        if (n < 2) {
+          alpha[i * 2] = alpha[i * 2 + 1] = 0;
+          continue;
+        }
+        const pt = pts[k];
+        tan.subVectors(pts[Math.max(0, k - 1)].p, pts[Math.min(n - 1, k + 1)].p).normalize();
+        toCam.subVectors(camera.position, pt.p).normalize();
+        const age = k / max;
+        side.crossVectors(tan, toCam).normalize().multiplyScalar(0.18 + age * 1.1);
+        pos.set([pt.p.x + side.x, pt.p.y + side.y, pt.p.z + side.z, pt.p.x - side.x, pt.p.y - side.y, pt.p.z - side.z], i * 6);
+        const a = i < n ? pt.s * (1 - age) ** 1.6 * 0.55 : 0;
+        alpha[i * 2] = alpha[i * 2 + 1] = a;
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.attributes.aAlpha.needsUpdate = true;
+    },
+  };
+}
 
 // Lửa đốt sau: nón trong suốt, lõi trắng vàng → cam, vệt sốc (shock diamonds) chạy dọc, rung nhẹ.
 const flameVert = /* glsl */ `
@@ -81,21 +158,25 @@ export function createWorld(canvas) {
   // Đảo cố định trong vùng tác chiến (cùng vị trí mọi ván) và đảo căn cứ ở gốc toạ độ.
   const islandInfo = [];
   const islands = [];
-  const addIsland = (obj, x, z) => {
-    obj.position.x = x;
-    obj.position.z = z;
-    scene.add(obj);
-    const box = new THREE.Box3().setFromObject(obj);
-    islandInfo.push({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r: (box.max.x - box.min.x + box.max.z - box.min.z) / 4 });
-  };
-  addIsland(Mo.baseModel(), 0, 0);
+  const base = baseIsland();
+  scene.add(base.group);
+  const treeSites = [{ ...base.terrain, x: 0, z: 0, clear: base.clear }];
+  islandInfo.push({ x: 0, z: 0, r: base.terrain.R });
   for (let i = 0; i < 10; i++) {
     const a = i * 2.39996 + 0.7;
     const r = 1500 + ((i * 977) % 3200);
-    const isl = Mo.islandModel(i + 10, 250 + ((i * 131) % 450), 90 + ((i * 53) % 220));
-    addIsland(isl, Math.sin(a) * r, -Math.cos(a) * r);
-    islands.push(isl);
+    const R = 260 + ((i * 131) % 460);
+    const t = islandTerrain(i + 10, R, 110 + ((i * 53) % 260), { seg: 96 });
+    const x = Math.sin(a) * r;
+    const z = -Math.cos(a) * r;
+    t.mesh.position.set(x, 0, z);
+    scene.add(t.mesh);
+    islands.push(t.mesh);
+    islandInfo.push({ x, z, r: R });
+    treeSites.push({ ...t, x, z });
   }
+  const trees = forest(treeSites, { count: 6000 });
+  scene.add(trees);
   const ocean = createOcean(U, islandInfo);
   scene.add(ocean.mesh);
   const clouds = createClouds(U);
@@ -104,6 +185,10 @@ export function createWorld(canvas) {
   // Hạt: lửa (cộng sáng) và khói (che phủ, có sắp xếp xa → gần).
   const smoke = createParticles(scene, { capacity: 1600, map: puffTexture(9), U, additive: false, sort: true, renderOrder: 2 });
   const fire = createParticles(scene, { capacity: 1600, map: glowTexture(), U, additive: true, renderOrder: 3 });
+
+  const trails = [createTrail(scene, U), createTrail(scene, U)];
+  let vapor = 0;
+  const tipW = new THREE.Vector3();
 
   // ---------- máy bay, tên lửa ----------
   const makeFlameMat = () =>
@@ -230,6 +315,12 @@ export function createWorld(canvas) {
   function setQuality(t) {
     tier = post ? t : 0;
     sun.castShadow = tier >= 1;
+    const size = tier >= 2 ? 2048 : 1024;
+    if (sun.shadow.mapSize.x !== size) {
+      sun.shadow.mapSize.set(size, size);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
     post?.setMSAA(tier >= 2);
   }
   function setScale(s) {
@@ -273,21 +364,13 @@ export function createWorld(canvas) {
     }
   }
 
-  function wingtipVapor(a, len) {
-    const v = fwdOf(a);
-    const right = tmp.set(v.x, v.y, v.z).cross(Y).normalize();
-    const span = len * 0.32;
-    for (const s of [1, -1]) {
-      smoke.emit({ x: a.pos.x + right.x * span * s, y: a.pos.y + right.y * span * s, z: a.pos.z + right.z * span * s, life: 0.6, size: 0.9, grow: 2, color: [1, 1, 1], alpha: 0.45 });
-    }
-  }
-
   function render(g, dt) {
     if (g !== current) {
       for (const o of objects.values()) scene.remove(o);
       objects.clear();
       smoke.clear();
       fire.clear();
+      for (const t of trails) t.clear();
       current = g;
       setPreset(PRESET_NAMES[Math.floor(rnd() * PRESET_NAMES.length)]);
     }
@@ -333,7 +416,13 @@ export function createWorld(canvas) {
       if (!g.over && p.hp < p.maxHp * 0.35) {
         smoke.emit({ x: p.pos.x, y: p.pos.y, z: p.pos.z, life: 1.6, size: 2, grow: 6, color: DARK_SMOKE, alpha: 0.5 });
       }
-      if (Math.abs(p.bank) > 1.1 && !g.over) wingtipVapor(p, AIRCRAFT[g.spec.id]?.length ?? 15);
+    }
+    // vệt hơi đầu cánh khi lượn gắt (nghiêng cánh lớn hoặc kéo cần mạnh)
+    const pull = Math.max((Math.abs(p.bank) - 0.75) / 0.5, (Math.abs(p.pitch) - 0.5) / 0.4);
+    vapor += ((g.over ? 0 : Math.max(0, Math.min(1, pull))) - vapor) * Math.min(1, dt * 6);
+    if (dt > 0) {
+      playerModel.updateMatrixWorld();
+      playerModel.userData.tips.forEach((t, i) => trails[i].push(tipW.copy(t).applyMatrix4(playerModel.matrixWorld), vapor));
     }
     smoke.update(dt, camera);
     fire.update(dt, camera);
@@ -377,6 +466,7 @@ export function createWorld(canvas) {
     finishFrame();
   }
 
+  const sunP = new THREE.Vector3();
   function finishFrame() {
     renderer.info.reset();
     sky.mesh.position.copy(camera.position);
@@ -386,6 +476,12 @@ export function createWorld(canvas) {
     const focus = playerModel ? playerModel.position : camera.position;
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(U.uSunDir.value, 100);
+    for (const t of trails) t.update(camera, smoke.uLight.value);
+    if (post) {
+      sunP.copy(camera.position).addScaledVector(U.uSunDir.value, 5000).project(camera);
+      const on = sunP.z < 1 ? Math.max(0, 1 - Math.max(Math.abs(sunP.x), Math.abs(sunP.y)) / 1.15) : 0;
+      post.setSun((sunP.x + 1) / 2, (sunP.y + 1) / 2, Math.min(1, on * 2), U.uSunColor.value);
+    }
     if (tier >= 1 && post) post.render(scene, camera, time);
     else {
       renderer.setRenderTarget(null);

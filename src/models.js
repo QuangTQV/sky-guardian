@@ -468,6 +468,7 @@ export function aircraftModel(type, color, enemy = false) {
     g.userData.prop = prop;
   }
   g.userData.nozzles = nozzles;
+  g.userData.tips = [right.clone(), right.clone().setX(-right.x)];
   g.userData.lights = lights;
   return g;
 }

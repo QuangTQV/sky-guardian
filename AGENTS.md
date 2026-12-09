@@ -20,7 +20,7 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 | `src/aircraft.js` | Dữ liệu máy bay | `stats` là chỉ số game (m/s, độ/giây), không phải số liệu thật. |
 | `src/models.js` | Mô hình 3D | Mũi máy bay về -z, đơn vị mét. Mỗi máy bay là một bảng thông số cho `jet()`: `body` (trạm mặt cắt `[z, nửa rộng, cao trên, sâu dưới, y, n]`), `pods` (cửa hút gió, khoang động cơ), `canopy`, `wings` (`[x, z mép trước, z mép sau, y, tỉ lệ dày]`), `fins` (h âm = chân cắm vào thân), `nozzles`, `missiles`. Hình được gom theo vật liệu; sơn chiếu triplanar nên không cần UV. Máy bay tàng hình không mang tên lửa ngoài. |
 | `src/world.js` | Dựng cảnh | Chỉ đọc trạng thái. Đối tượng gắn theo chính object entity (Map). `project()` cho HUD. |
-| `src/gfx/*.js` | Đồ hoạ | `sky.js`: trời và 3 thời điểm (`PRESETS`), bản đồ môi trường. `ocean.js`, `clouds.js`, `particles.js` (billboard instanced, một lượt vẽ mỗi hệ), `post.js` (bloom + ACES), `textures.js` (hoạ tiết sinh bằng code). Shader tự viết phải kết thúc bằng `#include <tonemapping_fragment>` và `#include <colorspace_fragment>`; giá trị màu > 1 sẽ được bloom. |
+| `src/gfx/*.js` | Đồ hoạ | `sky.js`: trời và 3 thời điểm (`PRESETS`), bản đồ môi trường. `ocean.js`, `clouds.js`, `particles.js` (billboard instanced, một lượt vẽ mỗi hệ), `post.js` (bloom + ACES), `textures.js` (hoạ tiết sinh bằng code), `terrain.js` (đảo, rừng cây instanced, đảo căn cứ), `shapes.js` (loft, cánh airfoil, miệng phụt). Shader tự viết phải kết thúc bằng `#include <tonemapping_fragment>` và `#include <colorspace_fragment>`; giá trị màu > 1 sẽ được bloom. |
 | `src/hud.js` | HUD 2D | Vẽ theo px CSS, tỉ lệ chữ `k = min(w, h) / 400`. |
 | `src/input.js` | Điều khiển | Nghiêng máy tính qua vector trọng lực trong hệ màn hình (`screenGravity`) để đúng cả khi cầm ngang. |
 
@@ -44,5 +44,5 @@ Sau khi sửa phần hiển thị hoặc điều khiển, mở game trên trình
 
 - Cảm biến nghiêng cần HTTPS; iPhone phải gọi `DeviceOrientationEvent.requestPermission()` ngay trong sự kiện bấm nút.
 - Không tạo hình học hay vật liệu mới mỗi khung hình. Hiệu ứng mới thì đi qua `smoke.emit` / `fire.emit` thay vì tạo mesh.
-- Chất lượng: `main.js` đo mỗi giây; nếu khung hình > 19 ms thì giảm độ phân giải (tối thiểu 60%), hết mức mới hạ tier (2: khử răng cưa + bloom + bóng, 1: bloom + bóng, 0: vẽ thẳng). `?fps` hiện FPS, số lượt vẽ, số tam giác; `?quality=0|1|2` khoá mức để so sánh hoặc chụp ảnh kiểm thử. Ngân sách hiện tại khoảng 35 lượt vẽ, 10 nghìn tam giác.
+- Chất lượng: `main.js` đo mỗi giây; nếu khung hình > 19 ms thì giảm độ phân giải (tối thiểu 60%), hết mức mới hạ tier (2: khử răng cưa + bloom + bóng, 1: bloom + bóng, 0: vẽ thẳng). `?fps` hiện FPS, số lượt vẽ, số tam giác; `?quality=0|1|2` khoá mức để so sánh hoặc chụp ảnh kiểm thử. Ngân sách hiện tại khoảng 45–60 lượt vẽ, 500–700 nghìn tam giác (phần lớn là cây; giảm `count` trong `forest()` nếu cần nhẹ hơn). Mặt phẳng nằm sát mặt đất (đường băng) phải dùng `polygonOffset` để khỏi nhấp nháy.
 - localStorage: `sky-guardian:best`, `:plane`, `:sensitivity`, `:invert`, `:muted`.

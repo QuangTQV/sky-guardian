@@ -15,17 +15,17 @@ export const PRESETS = {
   dawn: {
     sun: dirFrom(9, 35), top: '#2a4f8c', horizon: '#e9b993', ground: '#9a8c88',
     sunColor: '#ffc690', sunI: 2.6, hemiSky: '#b9c6e0', hemiGround: '#3a4250', hemiI: 0.35,
-    fog: 0.00011, exposure: 0.95, light: [1.0, 0.86, 0.76], water: '#0f3550', shallow: '#3aa7a6', envI: 0.9,
+    fog: 0.00011, exposure: 0.95, cirrus: 0.9, light: [1.0, 0.86, 0.76], water: '#0f3550', shallow: '#3aa7a6', envI: 0.9,
   },
   noon: {
     sun: dirFrom(55, 150), top: '#1552a8', horizon: '#a9c9e6', ground: '#86a5bd',
     sunColor: '#fff3df', sunI: 3.2, hemiSky: '#d6e8ff', hemiGround: '#2d4a5a', hemiI: 0.4,
-    fog: 0.0001, exposure: 0.95, light: [1, 1, 1], water: '#0b3b5e', shallow: '#2fc0c0', envI: 1.0,
+    fog: 0.0001, exposure: 0.95, cirrus: 0.6, light: [1, 1, 1], water: '#0b3b5e', shallow: '#2fc0c0', envI: 1.0,
   },
   sunset: {
     sun: dirFrom(6, -30), top: '#1d3266', horizon: '#f08a4e', ground: '#8a5a52',
     sunColor: '#ffb066', sunI: 2.4, hemiSky: '#c7a9b8', hemiGround: '#372f3a', hemiI: 0.35,
-    fog: 0.00011, exposure: 0.9, light: [1.0, 0.74, 0.6], water: '#13304a', shallow: '#3f9a9a', envI: 0.85,
+    fog: 0.00011, exposure: 0.9, cirrus: 1.0, light: [1.0, 0.74, 0.6], water: '#13304a', shallow: '#3f9a9a', envI: 0.85,
   },
 };
 
@@ -45,7 +45,26 @@ uniform vec3 uGround;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uDisc;
+uniform float uCirrus;
+uniform float uTime;
 varying vec3 vDir;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 5; i++) {
+    s += a * vnoise(p);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return s;
+}
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -56,6 +75,15 @@ void main() {
   col = mix(col, uGround, smoothstep(0.0, -0.08, h));
   col += uSunColor * (pow(s, 6.0) * 0.18 + pow(s, 48.0) * 0.5 + pow(s, 600.0) * 2.0);
   col += uSunColor * smoothstep(0.99955, 0.9998, s) * uDisc;
+  // mây ti: dải mỏng trên cao, kéo dài theo một hướng, sáng ửng phía mặt trời
+  if (h > 0.0 && uCirrus > 0.0) {
+    vec2 uv = d.xz / (h + 0.15);
+    uv = mat2(0.8, -0.6, 0.6, 0.8) * uv * vec2(0.45, 1.6);
+    float c = fbm(uv * 1.1 + vec2(uTime * 0.004, 0.0));
+    c = smoothstep(0.5, 0.82, c) * smoothstep(0.02, 0.3, h) * uCirrus;
+    vec3 cc = mix(uHorizon, vec3(1.0), 0.55) * 1.05 + uSunColor * (pow(s, 5.0) * 0.8);
+    col = mix(col, cc, c * 0.6);
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -85,7 +113,8 @@ export function createSky(renderer) {
       depthWrite: false,
       fog: false,
     });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), make({ uDisc: { value: 24 } }));
+  const cirrus = { value: 0.7 };
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), make({ uDisc: { value: 24 }, uCirrus: cirrus }));
   mesh.scale.setScalar(9000);
   mesh.renderOrder = -10;
   mesh.frustumCulled = false;
@@ -94,7 +123,7 @@ export function createSky(renderer) {
   const envGround = { value: new THREE.Color() };
   const envMesh = new THREE.Mesh(
     new THREE.SphereGeometry(50, 32, 16),
-    make({ uDisc: { value: 6 }, uGround: envGround }),
+    make({ uDisc: { value: 6 }, uGround: envGround, uCirrus: cirrus }),
   );
   const envScene = new THREE.Scene();
   envScene.add(envMesh);
@@ -113,6 +142,7 @@ export function createSky(renderer) {
     U.uFogColor.value.set(p.horizon).lerp(new THREE.Color(p.ground), 0.4);
     U.uGround.value.copy(U.uFogColor.value);
     U.uFogDensity.value = p.fog;
+    cirrus.value = p.cirrus ?? 0.7;
     envGround.value.set(p.water).multiplyScalar(1.6);
     if (envRT) envRT.dispose();
     envRT = pmrem.fromScene(envScene, 0, 0.1, 200);
