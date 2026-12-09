@@ -2,41 +2,11 @@
 // rừng cây vẽ hàng loạt (một lượt vẽ cho mọi đảo), đảo căn cứ có đường băng kẻ vạch, sân đỗ, tháp chỉ huy.
 
 import * as THREE from '../../vendor/three/three.module.js';
+import { makeIslandHeight } from '../islands.js';
 
 function rng(seed) {
   let s = (seed * 16807) % 2147483647 || 1;
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
-}
-
-/** Nhiễu giá trị 2D có seed, nội suy mượt; fbm cộng nhiều tầng. */
-function makeNoise(seed) {
-  const r = rng(seed);
-  const P = new Float32Array(256).map(() => r());
-  const h = (x, y) => P[(((x * 73856093) ^ (y * 19349663)) >>> 0) & 255];
-  const n = (x, y) => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
-    const fx = x - xi;
-    const fy = y - yi;
-    const u = fx * fx * (3 - 2 * fx);
-    const v = fy * fy * (3 - 2 * fy);
-    const a = h(xi, yi);
-    const b = h(xi + 1, yi);
-    const c = h(xi, yi + 1);
-    const d = h(xi + 1, yi + 1);
-    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-  };
-  return (x, y, oct = 5) => {
-    let s = 0;
-    let amp = 0.5;
-    let f = 1;
-    for (let i = 0; i < oct; i++) {
-      s += n(x * f, y * f) * amp;
-      f *= 2.03;
-      amp *= 0.5;
-    }
-    return s / (1 - 0.5 ** oct);
-  };
 }
 
 /** Hoạ tiết nhiễu xám lặp liền mạch, dùng làm chi tiết bề mặt đảo. */
@@ -126,30 +96,7 @@ function terrainMaterial() {
  * flat: bán kính vùng san phẳng ở giữa (đảo căn cứ).
  */
 export function islandTerrain(seed, R, H, { flat = 0, flatY = 0, seg = 72 } = {}) {
-  const r = rng(seed * 7919 + 13);
-  const noise = makeNoise(seed + 3);
-  const bumps = Array.from({ length: 5 }, () => ({ a: r() * Math.PI * 2, f: 1 + Math.floor(r() * 4), k: 0.06 + r() * 0.12 }));
-  const peaks = Array.from({ length: 3 }, () => ({ x: (r() - 0.5) * R * 0.8, z: (r() - 0.5) * R * 0.8, s: 0.3 + r() * 0.4, k: 0.5 + r() * 0.6 }));
-  const height = (x, z) => {
-    const a = Math.atan2(z, x);
-    let rb = R;
-    for (const b of bumps) rb += Math.sin(a * b.f + b.a) * b.k * R;
-    const d = Math.hypot(x, z) / rb;
-    const base = Math.max(0, 1 - d * 0.97);
-    let peak = 0;
-    for (const p of peaks) {
-      const q = Math.hypot(x - p.x, z - p.z) / (R * p.s);
-      peak += Math.exp(-q * q) * p.k;
-    }
-    const n = noise(x / R * 2.2 + 10, z / R * 2.2 + 10);
-    let h = H * Math.pow(base, 1.1) * (0.35 + 0.45 * peak + 0.55 * n) - 6 - Math.max(0, d - 1) * 60;
-    if (flat) {
-      const f = Math.hypot(x, z) / flat;
-      const k = f < 1 ? 1 : Math.max(0, 1 - (f - 1) * 2.5);
-      h = h * (1 - k) + flatY * k;
-    }
-    return h;
-  };
+  const height = makeIslandHeight(seed, R, H, { flat, flatY });
   const size = R * 2.8;
   const N = seg;
   const pos = new Float32Array((N + 1) * (N + 1) * 3);
@@ -294,9 +241,9 @@ function runwayTexture() {
 }
 
 /** Đảo căn cứ: địa hình có vùng san phẳng, đường băng, đường lăn, sân đỗ, nhà chứa, tháp chỉ huy, bồn nhiên liệu. */
-export function baseIsland() {
-  const FLAT_Y = 18;
-  const t = islandTerrain(3, 1000, 160, { flat: 760, flatY: FLAT_Y, seg: 88 });
+export function baseIsland(isl) {
+  const FLAT_Y = isl.flatY;
+  const t = islandTerrain(isl.seed, isl.R, isl.H, { flat: isl.flat, flatY: FLAT_Y, seg: 88 });
   const g = new THREE.Group();
   g.add(t.mesh);
   // mặt đường nằm sát mặt đất: đẩy lên trước trong bộ đệm độ sâu để không nhấp nháy khi nhìn từ xa

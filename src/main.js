@@ -155,13 +155,16 @@ function tuneQuality(raw) {
   } else quality.good = 0;
 }
 
+let slowUntil = 0;
 function loop(now) {
   const raw = (now - last) / 1000;
-  const dt = Math.min(raw, 0.05);
+  const dtReal = Math.min(raw, 0.05);
   last = now;
   tuneQuality(raw);
+  // Chậm thời gian một chút sau cú hạ đẹp (tên lửa, át chủ bài, chiếc cuối đợt).
+  const dt = now < slowUntil ? dtReal * 0.35 : dtReal;
   if (running && !paused) {
-    input.poll(dt);
+    input.poll(dtReal);
     step(game, input.state, dt);
     input.consume();
     handleEvents();
@@ -174,11 +177,11 @@ function loop(now) {
   if (game) {
     world.render(game, running && !paused ? dt : game.over ? dt : 0);
   } else {
-    hangarT += dt;
+    hangarT += dtReal;
     world.renderHangar(planeId(), hangarT);
   }
   drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[mode] });
-  audio.update(running && !paused ? game : null, dt);
+  audio.update(running && !paused ? game : null, dtReal);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -187,7 +190,9 @@ function handleEvents() {
   for (const e of game.events) {
     world.fx(e);
     audio.fx(e);
+    if (e.type === 'kill' && e.slow) slowUntil = performance.now() + 650;
     if (e.type === 'hit') navigator.vibrate?.(60);
+    else if (e.type === 'baseHit') navigator.vibrate?.([100, 50, 100]);
     else if (e.type === 'explode' && e.big) navigator.vibrate?.(120);
     else if (e.type === 'missile' && e.enemy) navigator.vibrate?.([60, 40, 60]);
   }
@@ -200,7 +205,14 @@ const TIPS = [
   'Tiêm kích địch hay vòng ra sau lưng bạn: xem mũi tên đỏ ở mép màn hình và radar.',
   'Tên lửa chỉ dẫn đường khi đã KHOÁ mục tiêu. Bắn khi chưa khoá thì tên lửa bay thẳng.',
   'Bay quá thấp rất nguy hiểm: thả cần thì mũi máy bay tự về ngang.',
+  'Núi chắn được tên lửa: lượn sát sườn đồi để tên lửa địch đâm vào núi.',
+  'Đợt đánh chặn: ưu tiên oanh tạc cơ (chấm đỏ lớn trên radar) trước khi chúng tới căn cứ.',
+  'Tiếp cận oanh tạc cơ từ bên sườn hoặc phía trước để tránh xạ thủ đuôi.',
+  'Hạ địch liên tiếp trong 7 giây để nhân điểm tới x5.',
+  'Né được tên lửa địch (để nó hụt) được cộng điểm thưởng.',
 ];
+
+const OVER_TITLE = { base: 'Căn cứ bị phá huỷ', crash: 'Máy bay bị rơi', shot: 'Máy bay bị bắn hạ' };
 
 function gameOver() {
   $('pauseBtn').classList.add('hidden');
@@ -208,7 +220,9 @@ function gameOver() {
   const best = getBest();
   const isBest = score > best;
   if (isBest) localStorage.setItem(BEST_KEY, String(score));
-  $('overTitle').textContent = isBest ? 'Kỷ lục mới!' : 'Máy bay bị bắn hạ';
+  $('overTitle').textContent = isBest ? 'Kỷ lục mới!' : OVER_TITLE[game.overReason] ?? 'Hết nhiệm vụ';
+  const acc = game.shots ? Math.round((game.hits / game.shots) * 100) : 0;
+  $('overExtra').textContent = `Liên hoàn tốt nhất x${game.bestStreak} · Bắn trúng ${acc}% · Né ${game.dodges} tên lửa`;
   $('overScore').textContent = score;
   $('overWave').textContent = game.wave;
   $('overKills').textContent = game.kills;

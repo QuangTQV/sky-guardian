@@ -1,10 +1,13 @@
 // HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
 
-import { ARENA_R, fwdOf } from './game.js';
+import { ARENA_R, STREAK_WINDOW, fwdOf } from './game.js';
 import { add, scale } from './math.js';
 
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
+const GOLD = '#ffd54a';
+const enemyColor = (e) => (e.ace ? GOLD : e.kind === 'drone' ? '#ffb24d' : RED);
+const enemyLabel = (e) => (e.ace ? `★ ${e.callsign}` : e.kind === 'drone' ? 'UAV' : e.kind === 'bomber' ? 'OANH TẠC' : e.name.split(' ')[0]);
 const FONT = 'system-ui, -apple-system, sans-serif';
 
 export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
@@ -43,6 +46,30 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
   ctx.fillStyle = ctx.strokeStyle;
   ctx.fillRect(aim.x - 1.5, aim.y - 1.5, 3, 3);
 
+  // Dấu X báo đạn vừa trúng địch.
+  const hm = g.t - g.hitMarkT;
+  if (hm < 0.15) {
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ctx.moveTo(aim.x + sx * 7 * k, aim.y + sy * 7 * k);
+      ctx.lineTo(aim.x + sx * 13 * k, aim.y + sy * 13 * k);
+    }
+    ctx.stroke();
+  }
+  // Chữ HẠ GỤC bật lên rồi mờ dần.
+  const ka = g.t - g.killT;
+  if (ka < 1) {
+    const pop = 1 + Math.max(0, 0.15 - ka) * 3;
+    ctx.globalAlpha = Math.min(1, (1 - ka) * 2.5);
+    ctx.textAlign = 'center';
+    ctx.font = `900 ${22 * k * pop}px ${FONT}`;
+    ctx.fillStyle = g.killMult > 1 ? GOLD : '#fff';
+    ctx.fillText(g.killMult > 1 ? `HẠ GỤC x${g.killMult}` : 'HẠ GỤC', aim.x, aim.y + 48 * k);
+    ctx.globalAlpha = 1;
+  }
+
   // Tốc độ và độ cao hai bên tâm ngắm.
   ctx.font = `700 ${13 * k}px ${FONT}`;
   ctx.fillStyle = GREEN;
@@ -58,19 +85,20 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
     const d = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y, e.pos.z - p.pos.z);
     const on = !s.behind && s.x > 0 && s.x < w && s.y > 0 && s.y < h;
     const lockT = p.lock.target === e;
-    const col = e.kind === 'drone' ? '#ffb24d' : RED;
+    const col = enemyColor(e);
     if (!on) {
       edgeArrow(ctx, s, w, h, col, k);
       continue;
     }
-    const r = Math.max(10 * k, Math.min(40 * k, 9000 / d));
+    const r = Math.max(10 * k, Math.min(40 * k, (e.kind === 'bomber' ? 16000 : 9000) / d));
     ctx.strokeStyle = col;
     ctx.lineWidth = 1.8;
     bracket(ctx, s.x, s.y, r);
     ctx.font = `600 ${10.5 * k}px ${FONT}`;
     ctx.fillStyle = col;
     ctx.textAlign = 'center';
-    ctx.fillText(`${e.kind === 'drone' ? 'UAV' : e.name.split(' ')[0]} ${(d / 1000).toFixed(1)} km`, s.x, s.y + r + 10 * k);
+    if (e.ace) ctx.font = `800 ${11.5 * k}px ${FONT}`;
+    ctx.fillText(`${enemyLabel(e)} ${(d / 1000).toFixed(1)} km`, s.x, s.y + r + 10 * k);
     if (e.hitT != null && g.t - e.hitT < 0.15) {
       ctx.fillStyle = '#fff';
       ctx.fillRect(s.x - 3, s.y - 3, 6, 6);
@@ -205,7 +233,40 @@ function drawTopBar(ctx, g, w, k) {
   ctx.fillText(String(g.score), w / 2, 22 * k);
   ctx.font = `600 ${11 * k}px ${FONT}`;
   ctx.fillStyle = '#cbd5e1';
-  ctx.fillText(`Đợt ${g.wave || 1} · Hạ ${g.kills} · Còn ${g.enemies.length} địch`, w / 2, 42 * k);
+  const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến' };
+  ctx.fillText(`Đợt ${g.wave || 1} · ${MISSION[g.mission] ?? ''} · Còn ${g.enemies.length} địch`, w / 2, 42 * k);
+
+  // Chuỗi liên hoàn: hệ số nhân và vạch thời gian còn lại.
+  if (g.streak.n >= 1 && g.t < g.streak.until) {
+    const mult = Math.min(5, g.streak.n + 1);
+    const left = (g.streak.until - g.t) / STREAK_WINDOW;
+    ctx.fillStyle = GOLD;
+    ctx.textAlign = 'left';
+    ctx.font = `800 ${20 * k}px ${FONT}`;
+    const x = w / 2 + ctx.measureText(String(g.score)).width / 2 + 10 * k;
+    ctx.font = `900 ${14 * k}px ${FONT}`;
+    ctx.fillText(`x${mult}`, x, 22 * k);
+    ctx.fillRect(x, 31 * k, 26 * k * left, 2.5 * k);
+  }
+
+  // Máu căn cứ khi có nhiệm vụ đánh chặn hoặc căn cứ đã bị đánh.
+  if (g.mission === 'intercept' || g.base.hp < g.base.max) {
+    const bx = w / 2 - 80 * k;
+    const by = 54 * k;
+    const f = Math.max(0, g.base.hp / g.base.max);
+    ctx.fillStyle = 'rgba(10,15,30,0.6)';
+    ctx.beginPath();
+    ctx.roundRect(bx - 6, by - 4, 160 * k + 12, 22 * k, 8);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(bx, by + 10 * k, 160 * k, 5 * k);
+    ctx.fillStyle = f > 0.5 ? '#38bdf8' : f > 0.25 ? '#facc15' : '#ef4444';
+    ctx.fillRect(bx, by + 10 * k, 160 * k * f, 5 * k);
+    ctx.font = `700 ${10 * k}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(`Căn cứ ${Math.round(f * 100)}%`, w / 2, by + 3 * k);
+  }
 }
 
 /** Radar xoay theo hướng bay: mũi máy bay luôn chỉ lên trên. */
@@ -257,8 +318,8 @@ function drawRadar(ctx, g, cx, cy, r) {
     a === 0 ? ctx.moveTo(cx + rx * r, cy + ry * r) : ctx.lineTo(cx + rx * r, cy + ry * r);
   }
   ctx.stroke();
-  dot(0, 0, '#4ade80', 6);
-  for (const e of g.enemies) dot(e.pos.x, e.pos.z, e.kind === 'drone' ? '#ffb24d' : RED, 5);
+  dot(0, 0, '#38bdf8', 8);
+  for (const e of g.enemies) dot(e.pos.x, e.pos.z, enemyColor(e), e.kind === 'bomber' || e.ace ? 8 : 5);
   for (const m of g.missiles) if (m.enemy) dot(m.pos.x, m.pos.z, '#fff', 3);
   ctx.fillStyle = GREEN;
   ctx.beginPath();

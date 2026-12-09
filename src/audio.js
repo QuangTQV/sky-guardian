@@ -79,6 +79,7 @@ export function createAudio() {
   }
 
   let gunT = 0;
+  let hitT = 0;
   const SFX = {
     gun() {
       // gộp loạt đạn: tối đa một tiếng mỗi 0,06 s
@@ -112,6 +113,26 @@ export function createAudio() {
     },
     wave_clear() {
       [523, 659, 784, 1047].forEach((f, i) => tone(f, { dur: 0.22, vol: 0.14, type: 'triangle', at: i * 0.1 }));
+    },
+    enemyHit() {
+      // tiếng "tách" khi đạn trúng địch, gộp tối đa mỗi 0,07 s
+      if (ctx.currentTime - hitT < 0.07) return;
+      hitT = ctx.currentTime;
+      tone(2400, { dur: 0.03, vol: 0.06, type: 'square' });
+    },
+    kill(e) {
+      const base = 660 * (1 + Math.min(4, (e.mult ?? 1) - 1) * 0.12);
+      [base, base * 1.5].forEach((f, i) => tone(f, { dur: 0.12, vol: 0.12, type: 'triangle', at: i * 0.08 }));
+    },
+    dodge() {
+      tone(500, { dur: 0.25, vol: 0.1, type: 'triangle', slide: 700 });
+    },
+    baseWarn() {
+      [700, 520, 700, 520].forEach((f, i) => tone(f, { dur: 0.16, vol: 0.12, type: 'sawtooth', at: i * 0.18 }));
+    },
+    baseHit() {
+      noise({ dur: 2, vol: 0.8, freq: 500, sweep: -400 });
+      tone(40, { dur: 1.2, vol: 0.6, type: 'sine', slide: -15 });
     },
     over() {
       [392, 330, 262].forEach((f, i) => tone(f, { dur: 0.4, vol: 0.15, type: 'triangle', at: i * 0.25 }));

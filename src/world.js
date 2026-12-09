@@ -12,6 +12,7 @@ import { createParticles } from './gfx/particles.js';
 import { createPost } from './gfx/post.js';
 import { glowTexture, puffTexture } from './gfx/textures.js';
 import { baseIsland, forest, islandTerrain } from './gfx/terrain.js';
+import { ISLANDS } from './islands.js';
 
 const PRESET_NAMES = Object.keys(PRESETS);
 
@@ -158,22 +159,20 @@ export function createWorld(canvas) {
   // Đảo cố định trong vùng tác chiến (cùng vị trí mọi ván) và đảo căn cứ ở gốc toạ độ.
   const islandInfo = [];
   const islands = [];
-  const base = baseIsland();
-  scene.add(base.group);
-  const treeSites = [{ ...base.terrain, x: 0, z: 0, clear: base.clear }];
-  islandInfo.push({ x: 0, z: 0, r: base.terrain.R });
-  for (let i = 0; i < 10; i++) {
-    const a = i * 2.39996 + 0.7;
-    const r = 1500 + ((i * 977) % 3200);
-    const R = 260 + ((i * 131) % 460);
-    const t = islandTerrain(i + 10, R, 110 + ((i * 53) % 260), { seg: 96 });
-    const x = Math.sin(a) * r;
-    const z = -Math.cos(a) * r;
-    t.mesh.position.set(x, 0, z);
-    scene.add(t.mesh);
-    islands.push(t.mesh);
-    islandInfo.push({ x, z, r: R });
-    treeSites.push({ ...t, x, z });
+  const treeSites = [];
+  for (const isl of ISLANDS) {
+    if (isl.base) {
+      const base = baseIsland(isl);
+      scene.add(base.group);
+      treeSites.push({ ...base.terrain, x: 0, z: 0, clear: base.clear });
+    } else {
+      const t = islandTerrain(isl.seed, isl.R, isl.H, { seg: 96 });
+      t.mesh.position.set(isl.x, 0, isl.z);
+      scene.add(t.mesh);
+      islands.push(t.mesh);
+      treeSites.push({ ...t, x: isl.x, z: isl.z });
+    }
+    islandInfo.push({ x: isl.x, z: isl.z, r: isl.R });
   }
   const trees = forest(treeSites, { count: 6000 });
   scene.add(trees);
@@ -261,8 +260,14 @@ export function createWorld(canvas) {
   const rnd = Math.random;
   const SMOKE = [0.42, 0.42, 0.44];
   const DARK_SMOKE = [0.12, 0.12, 0.13];
+  // Rung camera: biên độ (m) tắt dần, cộng dồn khi trúng đạn hay có vụ nổ gần.
+  let shake = 0;
   function fx(e) {
+    if (e.type === 'hit') shake = Math.min(2.5, shake + 0.9);
+    if (e.type === 'baseHit') shake = Math.min(2.5, shake + 0.6);
     if (e.type !== 'explode') return;
+    const dc = camPos.distanceTo(tmp.set(e.pos.x, e.pos.y, e.pos.z));
+    shake = Math.min(2.5, shake + (e.big ? 2.2 : 1.1) * Math.max(0, 1 - dc / (e.big ? 400 : 220)));
     const { x, y, z } = e.pos;
     const k = e.big ? 1 : 0.6;
     fire.emit({ x, y, z, life: 0.16, size: 30 * k, grow: 90 * k, fire: true, heat: 1.2 });
@@ -455,6 +460,13 @@ export function createWorld(canvas) {
     camPos.lerp(want, 1 - Math.exp(-dt * 7));
     if (g.t < 0.1 || dt === 0) camPos.copy(want);
     camera.position.copy(camPos);
+    if (shake > 0.01) {
+      shake *= Math.exp(-dt * 5);
+      const t = g.t * 37;
+      camera.position.x += Math.sin(t * 1.3) * shake;
+      camera.position.y += Math.sin(t * 1.7 + 1) * shake * 0.8;
+      camera.position.z += Math.sin(t * 1.1 + 2) * shake;
+    }
     const right = fwd.clone().cross(Y).normalize();
     const b = p.bank * 0.5;
     up.set(0, 1, 0).multiplyScalar(Math.cos(b)).addScaledVector(right, Math.sin(b));

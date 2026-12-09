@@ -28,7 +28,15 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 - **Tên lửa** chỉ dẫn đường khi đã **KHOÁ**: giữ địch trong tầm nhìn phía trước khoảng 1 giây. Phóng khi chưa khoá thì tên lửa bay thẳng.
 - **Mồi nhiệt** đánh lừa tên lửa địch đang bám (còi báo kêu dồn dập, màn hình hiện "TÊN LỬA ĐANG BÁM"). Rẽ gắt cũng giúp né.
 - Thả cần thì mũi máy bay tự về ngang. Bay ra ngoài vùng tác chiến thì máy bay tự vòng về.
-- **Các đợt:** đợt 1 chỉ có UAV tuần tra, từ đợt 2 có tiêm kích địch, từ đợt 3 địch có tên lửa. Hết một đợt được thưởng điểm, hồi 30% máu, nạp lại tên lửa và mồi nhiệt.
+- **Các đợt** lặp theo vòng 5 đợt, mỗi vòng đông và khó hơn:
+  - *Không chiến* (đợt 1, 2, 4): UAV và tiêm kích địch.
+  - *Đánh chặn* (đợt 3, 8, 13…): oanh tạc cơ hư cấu của Liên minh Thép, có tiêm kích hộ tống, bay về đảo căn cứ. Mỗi chiếc lọt tới nơi làm căn cứ mất 34% máu; căn cứ hết máu là thua. Oanh tạc cơ có xạ thủ đuôi: đừng bám thẳng sau lưng ở cự ly gần.
+  - *Át chủ bài* (đợt 5, 10…): một phi công trùm có biệt danh (Bão Thép, Diều Hâu Đen, Sói Xám, Rắn Lục, Sấm Sét), máu dày gấp 2,5 lần, né gắt, thả mồi nhiệt giỏi, bắn tên lửa thường xuyên.
+  - Hết một đợt được thưởng điểm, hồi 30% máu, nạp lại tên lửa và mồi nhiệt.
+- **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.
+- **Né tên lửa:** tên lửa địch bám bạn mà hụt thì được cộng 150 điểm.
+- **Địa hình thật:** đâm vào núi là rơi. Có cảnh báo "KÉO LÊN" trước 2,5 giây. Tên lửa cũng nổ khi chạm núi, nên lượn sát sườn đồi là một cách cắt đuôi tên lửa.
+- **Cảm giác bắn:** dấu X ở tâm ngắm khi đạn trúng, chữ "HẠ GỤC" (kèm hệ số liên hoàn), chậm thời gian một nhịp khi hạ bằng tên lửa, hạ át chủ bài hoặc hạ chiếc cuối đợt, rung màn hình khi trúng đạn hay có vụ nổ gần.
 
 Có thể đổi độ nhạy, đảo chiều lên/xuống và bật/tắt âm thanh ở màn hình chính hoặc màn tạm dừng.
 
@@ -68,7 +76,8 @@ Game không dùng logo, phù hiệu quốc gia hay thương hiệu của hãng c
 
 ```
 index.html, style.css   Khung trang và các màn hình (nhà chứa máy bay, hiệu chỉnh, tạm dừng, kết thúc)
-src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên lửa, mồi nhiệt, AI địch, các đợt (không đụng DOM)
+src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên lửa, mồi nhiệt, AI địch, nhiệm vụ theo đợt, liên hoàn (không đụng DOM)
+src/islands.js          Hàm độ cao địa hình dùng chung cho va chạm và đồ hoạ
 src/math.js             Vector 3D, góc, số ngẫu nhiên có seed
 src/aircraft.js         Thông tin và chỉ số các máy bay, tên phe địch
 src/models.js           Mô hình 3D dựng bằng code theo kích thước thật: thân theo mặt cắt, cánh có biên dạng, buồng lái có phi công
@@ -87,7 +96,7 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 
 ## Hướng phát triển
 
-- Nhiệm vụ đa dạng: hộ tống máy bay vận tải, bảo vệ căn cứ, đánh chặn tên lửa hành trình.
+- Nhiệm vụ thêm: hộ tống máy bay vận tải, đánh chặn tên lửa hành trình.
 - Mở khoá máy bay theo tiến độ (hiện cả 9 chiếc đều chọn được ngay), thêm MiG-29, Su-27, F-15, Eurofighter Typhoon, J-20.
 - Chế độ huấn luyện: bay qua vòng, cất hạ cánh trên đường băng của đảo căn cứ.
 - Thời tiết: ban đêm, mây dày, mưa.

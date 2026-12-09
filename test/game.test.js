@@ -127,7 +127,7 @@ test('bay ra ngoài vùng tác chiến thì tự quay về', () => {
 });
 
 test('các đợt: đợt 1 chỉ có UAV, hết địch thì sang đợt mới và nạp lại vũ khí', () => {
-  assert.deepEqual(waveSpec(1), { drones: 4, fighters: 0 });
+  assert.deepEqual(waveSpec(1), { type: 'dogfight', drones: 4, fighters: 0, bombers: 0, ace: 0 });
   assert.ok(waveSpec(4).fighters >= 3);
   const g = createGame({ plane: 'mig21', seed: 1 });
   run(g, 2.5);
@@ -186,4 +186,83 @@ test('máy bay tàng hình: địch khó khoá hơn; người chơi tàng hình 
     step(h, idle, 1 / 60);
     assert.equal(h.missiles.some((m) => m.enemy), expect, plane);
   }
+});
+
+// ---------- nhiệm vụ và luật chơi mới ----------
+import { ACE_NAMES, STREAK_WINDOW } from '../src/game.js';
+import { ISLANDS, groundHeight } from '../src/islands.js';
+
+test('các đợt lặp theo vòng: đợt 3 đánh chặn oanh tạc cơ, đợt 5 có át chủ bài', () => {
+  assert.equal(waveSpec(3).type, 'intercept');
+  assert.ok(waveSpec(3).bombers >= 2);
+  assert.equal(waveSpec(5).type, 'ace');
+  assert.equal(waveSpec(5).ace, 1);
+  assert.ok(waveSpec(8).bombers > waveSpec(3).bombers, 'vòng sau đông hơn');
+  const g = createGame({ plane: 'f16', seed: 7 });
+  g.wave = 4;
+  g.nextWaveAt = 0;
+  step(g, idle, 1 / 60);
+  const ace = g.enemies.find((e) => e.ace);
+  assert.ok(ace && ACE_NAMES.includes(ace.callsign));
+  assert.ok(ace.hp > ace.stats.hp, 'trùm máu dày hơn tiêm kích thường');
+});
+
+test('oanh tạc cơ lọt tới căn cứ thì căn cứ mất máu, hết máu là thua', () => {
+  const g = quietGame();
+  g.player.pos = v3(3000, 900, 3000); // ở xa, không can thiệp
+  for (let k = 0; k < 3; k++) {
+    const b = spawnEnemy(g, 'bomber');
+    b.pos = v3(0, 1500, -500 - k * 50);
+    b.yaw = Math.PI; // bay về phía căn cứ (+z)
+  }
+  run(g, 3);
+  assert.ok(g.base.hp < 100);
+  assert.equal(g.over, true);
+  assert.equal(g.overReason, 'base');
+});
+
+test('hạ địch liên tiếp thì nhân điểm, quá thời gian thì về x1', () => {
+  const g = quietGame();
+  const kill = () => {
+    const e = enemyAhead(g, 300);
+    e.hp = 1;
+    run(g, 0.3);
+    assert.ok(e.hp <= 0, 'pháo phải hạ được UAV ngay trước mũi');
+  };
+  kill();
+  const s1 = g.score;
+  kill();
+  assert.equal(g.score - s1, 200, 'chiếc thứ hai x2');
+  assert.equal(g.bestStreak, 2);
+  run(g, STREAK_WINDOW + 0.5);
+  const s2 = g.score;
+  kill();
+  assert.equal(g.score - s2, 100, 'đứt chuỗi thì về x1');
+});
+
+test('tên lửa địch trượt thì được thưởng né', () => {
+  const g = quietGame();
+  const p = g.player;
+  g.missiles.push({ id: 99, enemy: true, pos: add(p.pos, v3(0, 0, 3000)), dir: v3(0, 0, -1), speed: 430, target: p, life: 0.05, atPlayer: true });
+  const s = g.score;
+  run(g, 0.2);
+  assert.equal(g.dodges, 1);
+  assert.ok(g.score > s);
+});
+
+test('đâm vào núi thì rơi; địa hình khớp giữa logic và đồ hoạ', () => {
+  const isl = ISLANDS.find((i) => !i.base && i.H > 250);
+  // tìm đỉnh cao nhất quanh tâm đảo
+  let best = { h: -1 };
+  for (let x = -isl.R; x <= isl.R; x += 20) for (let z = -isl.R; z <= isl.R; z += 20) {
+    const h = groundHeight(isl.x + x, isl.z + z);
+    if (h > best.h) best = { h, x: isl.x + x, z: isl.z + z };
+  }
+  assert.ok(best.h > 60, `đảo phải có đồi (${best.h})`);
+  const g = quietGame();
+  g.player.pos = v3(best.x, best.h - 10, best.z);
+  step(g, idle, 1 / 60);
+  assert.equal(g.over, true);
+  assert.equal(g.overReason, 'crash');
+  assert.equal(groundHeight(9000, 9000), 0, 'ngoài đảo là mặt biển');
 });

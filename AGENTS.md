@@ -16,6 +16,7 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 | File | Vai trò | Quy tắc |
 |---|---|---|
 | `src/game.js` | Logic và trạng thái | Không dùng `window`, `document`, Three.js. Ngẫu nhiên đi qua `g.rng` (có seed). Hiệu ứng một lần đẩy vào `g.events`. |
+| `src/islands.js` | Địa hình | Hàm thuần: `ISLANDS` và `groundHeight(x, z)`. Logic va chạm và `gfx/terrain.js` cùng đọc từ đây, nên đổi đảo ở một chỗ là cả hai khớp. |
 | `src/math.js` | Vector 3D thuần | Hệ trục như Three.js: y lên, máy bay hướng -z; yaw tăng = rẽ phải, pitch dương = ngóc lên. |
 | `src/aircraft.js` | Dữ liệu máy bay | `stats` là chỉ số game (m/s, độ/giây), không phải số liệu thật. |
 | `src/models.js` | Mô hình 3D | Mũi máy bay về -z, đơn vị mét. Mỗi máy bay là một bảng thông số cho `jet()`: `body` (trạm mặt cắt `[z, nửa rộng, cao trên, sâu dưới, y, n]`), `pods` (cửa hút gió, khoang động cơ), `canopy`, `wings` (`[x, z mép trước, z mép sau, y, tỉ lệ dày]`), `fins` (h âm = chân cắm vào thân), `nozzles`, `missiles`. Hình được gom theo vật liệu; sơn chiếu triplanar nên không cần UV. Máy bay tàng hình không mang tên lửa ngoài. |
@@ -23,6 +24,8 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 | `src/gfx/*.js` | Đồ hoạ | `sky.js`: trời và 3 thời điểm (`PRESETS`), bản đồ môi trường. `ocean.js`, `clouds.js`, `particles.js` (billboard instanced, một lượt vẽ mỗi hệ), `post.js` (bloom + ACES), `textures.js` (hoạ tiết sinh bằng code), `terrain.js` (đảo, rừng cây instanced, đảo căn cứ), `shapes.js` (loft, cánh airfoil, miệng phụt). Shader tự viết phải kết thúc bằng `#include <tonemapping_fragment>` và `#include <colorspace_fragment>`; giá trị màu > 1 sẽ được bloom. |
 | `src/hud.js` | HUD 2D | Vẽ theo px CSS, tỉ lệ chữ `k = min(w, h) / 400`. |
 | `src/input.js` | Điều khiển | Nghiêng máy tính qua vector trọng lực trong hệ màn hình (`screenGravity`) để đúng cả khi cầm ngang. |
+
+Sự kiện trong `g.events` (world, audio, main cùng đọc): `gun`, `enemyGun`, `missile`, `explode`, `hit`, `enemyHit`, `kill` (`mult`, `ace`, `slow` để main chậm thời gian), `dodge`, `flare`, `locked`, `wave` (`mission`), `wave_clear`, `baseWarn`, `baseHit`, `over`. Nhịp đợt nằm ở `waveSpec(n)`: vòng 5 đợt, đợt thứ 3 là đánh chặn, thứ 5 là át chủ bài. Oanh tạc cơ và biệt danh át chủ bài là hư cấu.
 
 Góc quay mô hình từ trạng thái: `rotation.set(pitch, -yaw, -bank, 'YXZ')`.
 

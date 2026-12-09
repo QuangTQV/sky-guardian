@@ -403,10 +403,28 @@ const drone = () =>
     ],
   });
 
-const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, su57, rafale, drone };
+/** Oanh tạc cơ của phe địch hư cấu (không mô phỏng loại có thật): thân dài, cánh xuôi cao, bốn động cơ treo. */
+const bomber = () => jet({
+  body: [[-15, 0.05], [-14, 0.6], [-12, 1.2, 1.3, 1.1], [-9, 1.55, 1.6, 1.4], [0, 1.6, 1.6, 1.45], [8, 1.4, 1.3, 1.2], [12, 0.9, 0.9, 0.7, 0.3], [15, 0.35, 0.3, 0.25, 0.6]],
+  radome: 3,
+  pods: [
+    { st: [[-3.6, 0.5, 0.5, 0.5, -0.35], [-2.5, 0.58, 0.58, 0.58, -0.35], [0.4, 0.55, 0.55, 0.55, -0.35], [1.5, 0.44, 0.44, 0.44, -0.35]], mirror: true, open: true, x: 5.5 },
+    { st: [[-1.3, 0.5, 0.5, 0.5, 0.05], [-0.2, 0.58, 0.58, 0.58, 0.05], [2.7, 0.55, 0.55, 0.55, 0.05], [3.8, 0.44, 0.44, 0.44, 0.05]], mirror: true, open: true, x: 10 },
+  ],
+  canopy: [[-12.9, 0.02, 0.02, 0.02, 0.95], [-12.2, 0.75, 0.5, 0.05, 0.95], [-11, 0.9, 0.62, 0.05, 0.95], [-10, 0.75, 0.48, 0.05, 1.0], [-9.3, 0.3, 0.22, 0.05, 1.05]],
+  frames: [-12.1, -11.2],
+  wings: [
+    [[1.4, -3.5, 3.5, 0.75, 0.07], [17, 4.6, 6.9, 1.5, 0.05]],
+    [[0.5, 10.6, 14.6, 1.1, 0.06], [6.6, 13.6, 15.1, 1.25, 0.05]],
+  ],
+  fins: [{ sec: [[-0.8, 8.2, 14.8, 0.07], [6.2, 12.6, 15.3, 0.06]], y: 0.85 }],
+  nozzles: [{ x: 5.5, y: -0.35, z: 1.5, r: 0.44, len: 0.5, petals: 0 }, { x: 10, y: 0.05, z: 3.8, r: 0.44, len: 0.5, petals: 0 }],
+});
+
+const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, su57, rafale, drone, bomber };
 
 // Sơn theo từng loại (không có phù hiệu quốc gia). Kính phủ vàng cho các loại có lớp phủ thật.
-const PAINT = { mig21: 'metal', f5e: 'gray2', f16: 'gray2', su30: 'splinter', su35: 'splinter', f22: 'ghost', f35: 'dark', su57: 'pixel', rafale: 'rafale', drone: 'drone' };
+const PAINT = { bomber: 'enemy', mig21: 'metal', f5e: 'gray2', f16: 'gray2', su30: 'splinter', su35: 'splinter', f22: 'ghost', f35: 'dark', su57: 'pixel', rafale: 'rafale', drone: 'drone' };
 const GOLD_GLASS = new Set(['f16', 'f22', 'f35']);
 
 /** Dựng máy bay hoàn chỉnh: gom hình theo vật liệu (vài lượt vẽ), thêm đèn hàng hải và đèn đuôi địch. */
