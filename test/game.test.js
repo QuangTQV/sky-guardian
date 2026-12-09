@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA_R, MISSION_CYCLE, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
+import { ARENA_R, MISSION_CYCLE, PERKS, choosePerk, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
 import { AIRCRAFT, AIRCRAFT_ORDER } from '../src/aircraft.js';
 import { DEG, add, forwardOf, scale, v3, wrapAngle, yawPitchOf, rotateToward, angleBetween } from '../src/math.js';
 
@@ -129,7 +129,7 @@ test('bay ra ngoài vùng tác chiến thì tự quay về', () => {
 test('các đợt: đợt 1 chỉ có UAV, hết địch thì sang đợt mới và nạp lại vũ khí', () => {
   assert.deepEqual(waveSpec(1), { type: 'dogfight', drones: 4, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0 });
   assert.ok(waveSpec(MISSION_CYCLE + 2).fighters >= 3);
-  const g = createGame({ plane: 'mig21', seed: 1 });
+  const g = createGame({ plane: 'mig21', seed: 1, perks: false });
   run(g, 2.5);
   assert.equal(g.wave, 1);
   assert.equal(g.enemies.length, 4);
@@ -298,7 +298,7 @@ test('máy bay khác không có cảnh cất cánh; F-35B có thể chạm để
 });
 
 test('F-35B về căn cứ hạ cánh thẳng đứng sau nhiệm vụ đánh chặn và được hồi đầy', () => {
-  const g = createGame({ plane: 'f35b', seed: 1, cine: false });
+  const g = createGame({ plane: 'f35b', seed: 1, cine: false, perks: false });
   g.wave = 3;
   g.mission = 'intercept';
   g.nextWaveAt = null;
@@ -444,4 +444,100 @@ test('bay sát mặt biển thì pháo phòng không của tàu bắn tản mát
   const low = dmg(60);
   assert.ok(high > 0, 'trên cao bị bắn trúng');
   assert.ok(low < high * 0.4, `sát mặt biển ít trúng hơn (${low} so với ${high})`);
+});
+
+// ---------- nâng cấp, đồng đội, vật phẩm, bộ đàm ----------
+
+function clearWave(g) {
+  for (const e of g.enemies) e.hp = 0;
+  step(g, idle, 1 / 60);
+  step(g, idle, 1 / 60);
+}
+
+test('hết đợt thì dừng trận để chọn 1 trong 3 nâng cấp; chọn xong áp dụng ngay và trận chạy tiếp', () => {
+  const g = createGame({ plane: 'mig21', seed: 3 });
+  run(g, 2.5);
+  clearWave(g);
+  assert.ok(g.choice, 'đang chờ chọn');
+  assert.equal(g.choice.options.length, 3);
+  assert.equal(new Set(g.choice.options).size, 3);
+  const t = g.t;
+  run(g, 2);
+  assert.equal(g.t, t, 'trận dừng trong lúc chọn');
+  g.choice.options = ['missiles', 'armor', 'gun'];
+  assert.ok(choosePerk(g, 'missiles'));
+  assert.equal(g.choice, null);
+  assert.equal(g.player.maxMissiles, AIRCRAFT.mig21.stats.missiles + 2);
+  assert.equal(g.player.missiles, g.player.maxMissiles);
+  run(g, 5);
+  assert.equal(g.wave, 2, 'trận chạy tiếp sang đợt sau');
+});
+
+test('nâng cấp có cấp tối đa và không bị đề nghị lại khi đã đầy', () => {
+  const g = createGame({ plane: 'f16', seed: 4 });
+  g.perks = Object.fromEntries(Object.entries(PERKS).map(([k, v]) => [k, v.max]));
+  g.perks.gun = 0;
+  g.nextWaveAt = null;
+  g.wave = 1;
+  step(g, idle, 1 / 60);
+  assert.deepEqual(g.choice.options, ['gun']);
+});
+
+test('nâng cấp giáp tăng máu tối đa; F-35B chọn xong mới về hạ cánh', () => {
+  const g = createGame({ plane: 'f35b', seed: 2, cine: false });
+  g.wave = 3;
+  g.mission = 'intercept';
+  g.nextWaveAt = null;
+  step(g, idle, 1 / 60);
+  assert.ok(g.choice);
+  assert.equal(g.cine, null, 'chưa hạ cánh khi đang chọn');
+  g.choice.options = ['armor', 'gun', 'lock'];
+  choosePerk(g, 'armor');
+  assert.equal(g.player.maxHp, Math.round(AIRCRAFT.f35b.stats.hp * 1.25));
+  assert.equal(g.cine.kind, 'land');
+});
+
+test('đồng đội: bay theo đội hình khi vắng địch, tự hạ địch, có thể bị bắn hạ', () => {
+  const g = createGame({ plane: 'f16', seed: 6 });
+  g.nextWaveAt = Infinity;
+  g.choice = { options: ['wingman'] };
+  choosePerk(g, 'wingman');
+  assert.equal(g.allies.length, 1);
+  const a = g.allies[0];
+  run(g, 6);
+  const gap = Math.hypot(...['x', 'y', 'z'].map((k) => slotPos(g.player, a.slot)[k] - a.pos[k]));
+  assert.ok(gap < 150, `lệch đội hình ${gap.toFixed(0)} m`);
+  // một UAV ngay trước mũi đồng đội
+  const e = spawnEnemy(g, 'drone', { pos: add(a.pos, scale(fwdOf(a), 400)), yaw: a.yaw });
+  e.hp = 5;
+  g.player.hp = 1e9;
+  run(g, 4);
+  assert.ok(e.hp <= 0, 'đồng đội hạ được UAV');
+  assert.ok(g.score > 0);
+  a.hp = 1;
+  const f = spawnEnemy(g, 'fighter', { pos: add(a.pos, scale(fwdOf(a), -300)), yaw: a.yaw, target: a, retargetT: 99 });
+  f.skill.accuracy = 1;
+  f.missileCd = 1e9;
+  run(g, 6);
+  assert.equal(g.allies.length, 0, 'đồng đội bị bắn hạ');
+});
+
+test('hạ địch có thể rơi vật phẩm; bay qua là nhặt', () => {
+  const g = quietGame();
+  g.rng = () => 0.01; // luôn rơi, loại đầu tiên (sửa chữa)
+  const e = enemyAhead(g, 300);
+  g.player.hp = 10;
+  e.hp = 1;
+  run(g, 0.3);
+  assert.equal(g.pickups.length, 1);
+  g.player.pos = { ...g.pickups[0].pos };
+  run(g, 0.1);
+  assert.equal(g.pickups.length, 0);
+  assert.ok(g.player.hp > 10, 'đã sửa chữa');
+});
+
+test('bộ đàm: mỗi đợt có câu của chỉ huy', () => {
+  const g = createGame({ plane: 'f16', seed: 9 });
+  run(g, 2.5);
+  assert.ok(g.radio && g.radio.who && g.radio.text);
 });

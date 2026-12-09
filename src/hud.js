@@ -1,11 +1,13 @@
 // HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
 
-import { ARENA_R, STREAK_WINDOW, fwdOf } from './game.js';
+import { ACE_NAMES, ARENA_R, PERKS, STREAK_WINDOW, fwdOf } from './game.js';
 import { add, scale } from './math.js';
 
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
 const GOLD = '#ffd54a';
+const ALLY = '#5eead4';
+const PICK = { repair: ['#4ade80', '+'], missile: ['#fbbf24', 'TL'], flare: ['#f472b6', 'MN'], overdrive: ['#60a5fa', '⚡'] };
 const enemyColor = (e) => (e.boss ? GOLD : e.kind === 'drone' || e.kind === 'cruise' ? '#ffb24d' : RED);
 const LABEL = { drone: 'UAV', bomber: 'OANH TẠC', awacs: '★ CẢNH BÁO SỚM', carrier: '★ TÀU SÂN BAY', destroyer: 'KHU TRỤC', cruise: 'TL HÀNH TRÌNH' };
 const enemyLabel = (e) => (e.ace ? `★ ${e.callsign}` : LABEL[e.kind] ?? e.name.split(' ')[0]);
@@ -126,6 +128,37 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
       }
     }
   }
+  // Đồng đội: khung tròn xanh ngọc và tên.
+  for (const a of g.allies) {
+    const s = project(a.pos, w, h);
+    if (s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h) continue;
+    ctx.strokeStyle = ALLY;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 9 * k, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = ALLY;
+    ctx.font = `600 ${10 * k}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(a.name, s.x, s.y + 19 * k);
+  }
+  // Vật phẩm: hình thoi màu theo loại, chỉ hướng ở mép nếu ngoài màn hình.
+  for (const it of g.pickups) {
+    const s = project(it.pos, w, h);
+    const [col, sym] = PICK[it.kind];
+    if (s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h) {
+      if (Math.hypot(it.pos.x - p.pos.x, it.pos.z - p.pos.z) < 2500) edgeArrow(ctx, s, w, h, col, k);
+      continue;
+    }
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    diamond(ctx, s.x, s.y, 10 * k);
+    ctx.fillStyle = col;
+    ctx.font = `800 ${9 * k}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(sym, s.x, s.y + 0.5);
+  }
+
   // Tên lửa địch đang bám.
   for (const m of g.missiles) {
     if (!m.enemy) continue;
@@ -177,6 +210,8 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
     ctx.globalAlpha = 1;
   });
 
+  drawRadio(ctx, g, w, h, k);
+
   // Cần lái ảo.
   if (mode === 'touch' && stick.id != null) {
     ctx.strokeStyle = 'rgba(255,255,255,0.45)';
@@ -208,6 +243,36 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
     ctx.fillText(hint[1], w / 2, h * 0.62 + 40 * k);
     ctx.globalAlpha = 1;
   }
+}
+
+/** Phụ đề bộ đàm: tên người nói và câu thoại, góc dưới bên trái, chữ hiện dần như đang nói. */
+function drawRadio(ctx, g, w, h, k) {
+  const r = g.radio;
+  if (!r || g.t > r.until) return;
+  const age = g.t - r.at;
+  const alpha = Math.min(1, age * 5, (r.until - g.t) * 2.5);
+  const shown = r.text.slice(0, Math.ceil(age * 45));
+  const enemy = ACE_NAMES.includes(r.who);
+  ctx.globalAlpha = alpha;
+  ctx.font = `600 ${12 * k}px ${FONT}`;
+  const tw = Math.min(w * 0.5, Math.max(ctx.measureText(r.text).width, 120) + 24);
+  const x = 14;
+  const y = h - 66 * k;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(8,14,26,0.72)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, tw, 44 * k, 8);
+  ctx.fill();
+  ctx.fillStyle = enemy ? '#f87171' : r.who === 'Chỉ huy' ? '#fde68a' : ALLY;
+  ctx.fillRect(x, y, 3, 44 * k);
+  ctx.shadowBlur = 4;
+  ctx.textAlign = 'left';
+  ctx.font = `800 ${10.5 * k}px ${FONT}`;
+  ctx.fillText(`📻 ${r.who.toUpperCase()}`, x + 12, y + 13 * k);
+  ctx.fillStyle = '#f1f5f9';
+  ctx.font = `600 ${12 * k}px ${FONT}`;
+  ctx.fillText(shown, x + 12, y + 31 * k, tw - 20);
+  ctx.globalAlpha = 1;
 }
 
 /** Khung điện ảnh cho cảnh cất/hạ cánh thẳng đứng: hai dải đen, tên máy bay, giai đoạn, độ cao. */
@@ -266,6 +331,17 @@ function drawTopBar(ctx, g, w, k) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
   ctx.fillText(`Tên lửa ${p.missiles}   Mồi nhiệt ${p.flares}`, 20, 18 + 28 * k);
+  // Nâng cấp đã có (biểu tượng + cấp) và pháo quá tải còn bao lâu.
+  const icons = Object.entries(g.perks).filter(([, l]) => l > 0).map(([id, l]) => PERKS[id].icon + (l > 1 ? l : '')).join(' ');
+  if (icons) {
+    ctx.font = `${11 * k}px ${FONT}`;
+    ctx.fillText(icons, 20, 18 + 52 * k);
+  }
+  if (g.t < p.overUntil) {
+    ctx.fillStyle = '#60a5fa';
+    ctx.font = `800 ${11 * k}px ${FONT}`;
+    ctx.fillText(`⚡ PHÁO QUÁ TẢI ${Math.ceil(p.overUntil - g.t)}s`, 20, 18 + (icons ? 68 : 52) * k);
+  }
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f8fafc';
@@ -384,6 +460,8 @@ function drawRadar(ctx, g, cx, cy, r) {
   const DOT = { bomber: 8, awacs: 8, carrier: 11, destroyer: 8, cruise: 4 };
   for (const e of g.enemies) dot(e.pos.x, e.pos.z, enemyColor(e), e.ace ? 8 : DOT[e.kind] ?? 5);
   for (const m of g.missiles) if (m.enemy) dot(m.pos.x, m.pos.z, '#fff', 3);
+  for (const a of g.allies) dot(a.pos.x, a.pos.z, ALLY, 5);
+  for (const it of g.pickups) dot(it.pos.x, it.pos.z, PICK[it.kind][0], 4);
   ctx.fillStyle = GREEN;
   ctx.beginPath();
   ctx.moveTo(cx, cy - 6);

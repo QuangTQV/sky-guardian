@@ -50,6 +50,7 @@
         </div>
         <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt</p>
         <p id="bestStart" class="best"></p>
+        <p id="rankStart" class="rank"></p>
       </div>
     </section>
 
@@ -74,6 +75,12 @@
       </div>
     </section>
 
+    <section id="perk" class="screen hidden">
+      <h2 id="perkTitle">Chọn nâng cấp</h2>
+      <p class="tip">Chạm một thẻ (phím 1, 2, 3). Nâng cấp giữ tới hết ván.</p>
+      <div id="perkCards" class="perk-cards"></div>
+    </section>
+
     <section id="over" class="screen hidden">
       <h2 id="overTitle">Hết nhiệm vụ</h2>
       <div class="stats">
@@ -82,6 +89,7 @@
         <div><span id="overKills">0</span><small>máy bay địch bị hạ</small></div>
       </div>
       <p id="overExtra" class="tip"></p>
+      <p id="overRank" class="rank"></p>
       <p id="overBest" class="best"></p>
       <p id="overTip" class="tip"></p>
       <div class="actions row">

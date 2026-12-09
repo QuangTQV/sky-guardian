@@ -35,6 +35,11 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
   4. *Át chủ bài* (đợt 5, 11…): phi công trùm có biệt danh (Bão Thép, Diều Hâu Đen, Sói Xám, Rắn Lục, Sấm Sét), máu dày gấp 2,5 lần, né gắt, thả mồi nhiệt giỏi.
   5. *Săn tàu sân bay* (đợt 6, 12…): cụm tàu hư cấu gồm một tàu sân bay và hai khu trục hạm đi trên biển. Tàu sân bay phóng tiêm kích từ sàn bay. Khu trục hạm có pháo phòng không, tên lửa phòng không, và phóng tên lửa hành trình bay bám địa hình vào căn cứ (bắn hạ được). Pháo gần như không xuyên vỏ tàu (40% sát thương), tên lửa gây sát thương gấp ba. Bay sát mặt biển (dưới 120 m) thì pháo phòng không bắn tản mát và tàu không phóng được tên lửa. Tàu trúng đủ đòn thì cháy, nổ dây chuyền và chìm.
   - Hết một đợt được thưởng điểm, hồi 30% máu, nạp lại tên lửa và mồi nhiệt.
+- **Nâng cấp sau mỗi đợt:** trận dừng lại, chọn 1 trong 3 thẻ ngẫu nhiên (phím 1, 2, 3). Có 11 loại, nhiều loại lên được nhiều cấp: khoang tên lửa mở rộng, radar khoá nhanh, đạn xuyên giáp, giáp gia cường, mồi nhiệt tự nạp, loạt kép (thêm một quả miễn phí vào mục tiêu thứ hai), đồng đội yểm trợ, tự sửa chữa, động cơ cải tiến, chiến lợi phẩm (hạ địch hồi máu), thu hồi tầm xa. Mỗi ván ra một bộ khác nhau.
+- **Đồng đội:** tiêm kích phe ta bay ngang cánh khi vắng địch, tự chọn mục tiêu, bắn pháo và tên lửa. Địch đôi khi quay sang đánh đồng đội; đồng đội bị hạ được bổ sung ở đợt sau.
+- **Vật phẩm:** địch bị hạ có thể rơi quả cầu sáng: xanh lá sửa chữa, vàng +2 tên lửa, hồng +2 mồi nhiệt, xanh dương pháo quá tải 10 giây (bắn nhanh, sát thương gấp đôi). Bay qua để nhặt, vật phẩm tự hút về khi tới gần.
+- **Bộ đàm:** chỉ huy giao nhiệm vụ, khen liên hoàn, cảnh báo khi hư hại; đồng đội và át chủ bài cũng lên tiếng (phụ đề góc dưới bên trái).
+- **Quân hàm:** điểm mọi ván cộng dồn thành kinh nghiệm, thăng từ Học viên tới Đại tá, hiện ở nhà chứa máy bay và màn kết thúc.
 - **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.
 - **Né tên lửa:** tên lửa địch bám bạn mà hụt thì được cộng 150 điểm.
 - **Địa hình thật:** đâm vào núi là rơi. Có cảnh báo "KÉO LÊN" trước 2,5 giây. Tên lửa cũng nổ khi chạm núi, nên lượn sát sườn đồi là một cách cắt đuôi tên lửa.
@@ -84,6 +89,7 @@ Game không dùng logo, phù hiệu quốc gia hay thương hiệu của hãng c
 index.html, style.css   Khung trang và các màn hình (nhà chứa máy bay, hiệu chỉnh, tạm dừng, kết thúc)
 src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên lửa, mồi nhiệt, AI địch, nhiệm vụ theo đợt, liên hoàn (không đụng DOM)
 src/islands.js          Hàm độ cao địa hình dùng chung cho va chạm và đồ hoạ
+src/career.js           Quân hàm phi công từ điểm tích luỹ (hàm thuần)
 src/vtol.js             Đường bay cảnh cất / hạ cánh thẳng đứng của F-35B (hàm thuần theo thời gian)
 src/math.js             Vector 3D, góc, số ngẫu nhiên có seed
 src/aircraft.js         Thông tin và chỉ số các máy bay, tên phe địch

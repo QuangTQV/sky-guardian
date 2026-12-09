@@ -203,6 +203,20 @@ export function createWorld(canvas) {
       fog: false,
     });
   const playerFlame = makeFlameMat();
+  const allyFlame = makeFlameMat();
+  const PICK_COL = { repair: [0.4, 3, 0.8], missile: [3, 2.2, 0.5], flare: [3, 1, 2.6], overdrive: [0.6, 1.8, 3.4] };
+  const ringGeo = new THREE.TorusGeometry(9, 0.7, 8, 40);
+  function makePickup(it) {
+    const g = new THREE.Group();
+    const c = new THREE.Color(...PICK_COL[it.kind]);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
+    glow.scale.setScalar(26);
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    g.add(glow, ring);
+    g.userData.glow = glow;
+    g.userData.ring = ring;
+    return g;
+  }
   const enemyFlame = makeFlameMat();
   const glowTex = glowTexture();
   function addFlames(model, material) {
@@ -455,6 +469,21 @@ export function createWorld(canvas) {
     alive.clear();
     sync(g.enemies, makeEnemy, (o, e) => placePlane(o, e, g.t), alive);
     shipFx(g, dt);
+    // Đồng đội: sơn phe ta, có lửa động cơ.
+    sync(g.allies, (a) => {
+      const m = Mo.aircraftModel(a.type, AIRCRAFT[a.type].color);
+      m.userData.flames = addFlames(m, allyFlame);
+      return m;
+    }, (o, a) => placePlane(o, a, g.t), alive);
+    allyFlame.uniforms.uPower.value = 0.4;
+    // Vật phẩm: quả cầu sáng màu theo loại và vòng xoay quanh.
+    sync(g.pickups, makePickup, (o, it) => {
+      o.position.set(it.pos.x, it.pos.y + Math.sin(it.t * 2.2) * 2, it.pos.z);
+      o.userData.ring.rotation.set(it.t * 1.3, it.t * 2.1, 0);
+      const fade = Math.min(1, (30 - it.t) / 3) * (it.t > 26 ? 0.5 + 0.5 * Math.sin(it.t * 18) : 1);
+      o.userData.glow.material.opacity = fade;
+      o.userData.ring.material.opacity = fade * 0.9;
+    }, alive);
     // Xác tàu: nghiêng dần, chìm xuống, cháy và bốc khói.
     sync(g.wrecks, (w) => Mo.shipModel(w.type), (o, w) => {
       const aimY = w.type === 'carrier' ? 12 : 8;

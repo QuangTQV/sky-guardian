@@ -1,6 +1,7 @@
 // Ghép logic, hiển thị, điều khiển, âm thanh và các màn hình.
 
-import { createGame, step } from './game.js';
+import { PERKS, choosePerk, createGame, step } from './game.js';
+import { EMPTY_CAREER, addRun, rankOf } from './career.js';
 import { createWorld } from './world.js';
 import { drawHud } from './hud.js';
 import { createAudio } from './audio.js';
@@ -9,6 +10,14 @@ import { AIRCRAFT, AIRCRAFT_ORDER } from './aircraft.js';
 
 const BEST_KEY = 'sky-guardian:best';
 const PLANE_KEY = 'sky-guardian:plane';
+const CAREER_KEY = 'sky-guardian:career';
+const getCareer = () => {
+  try {
+    return { ...EMPTY_CAREER, ...JSON.parse(localStorage.getItem(CAREER_KEY) ?? '{}') };
+  } catch {
+    return { ...EMPTY_CAREER };
+  }
+};
 const $ = (id) => document.getElementById(id);
 
 const world = createWorld($('game'));
@@ -79,6 +88,9 @@ function renderCard() {
   localStorage.setItem(PLANE_KEY, planeId());
   const best = getBest();
   $('bestStart').textContent = best ? `Điểm cao nhất: ${best}` : '';
+  const c = getCareer();
+  const r = rankOf(c.xp);
+  $('rankStart').textContent = `Quân hàm: ${r.name}${r.next ? ` · còn ${r.next.xp - c.xp} điểm tới ${r.next.name}` : ''}${c.games ? ` · ${c.games} ván, hạ ${c.kills} máy bay` : ''}`;
 }
 renderCard();
 setInterval(() => {
@@ -100,6 +112,7 @@ function start(selected) {
   input.setMode(mode);
   input.reset();
   game = createGame({ plane: planeId() });
+  perkShown = false;
   running = true;
   paused = false;
   show(null);
@@ -156,9 +169,46 @@ function tuneQuality(raw) {
 }
 
 let slowUntil = 0;
+// ---------- chọn nâng cấp giữa các đợt ----------
+let perkShown = false;
+function showPerks() {
+  perkShown = true;
+  input.reset();
+  $('perkTitle').textContent = `Hoàn thành đợt ${game.wave} · Chọn nâng cấp`;
+  $('perkCards').replaceChildren(
+    ...game.choice.options.map((id, i) => {
+      const P = PERKS[id];
+      const b = document.createElement('button');
+      b.className = 'perk-card';
+      const cur = game.perks[id] ?? 0;
+      b.innerHTML = `<span class="icon"></span><b></b><small></small><span class="lvl"></span>`;
+      b.querySelector('.icon').textContent = P.icon;
+      b.querySelector('b').textContent = `${i + 1}. ${P.name}`;
+      b.querySelector('small').textContent = P.desc;
+      b.querySelector('.lvl').textContent = P.max > 1 ? `Cấp ${cur + 1}/${P.max}` : 'Một lần';
+      b.addEventListener('click', () => pickPerk(id));
+      return b;
+    }),
+  );
+  $('controls').classList.add('hidden');
+  show('perk');
+}
+function pickPerk(id) {
+  if (!game?.choice || !choosePerk(game, id)) return;
+  perkShown = false;
+  show(null);
+  $('controls').classList.remove('hidden');
+  handleEvents();
+  last = performance.now();
+}
+addEventListener('keydown', (e) => {
+  if (!perkShown || !game?.choice) return;
+  const i = Number(e.key) - 1;
+  if (i >= 0 && i < game.choice.options.length) pickPerk(game.choice.options[i]);
+});
 // Chạm hoặc bấm phím bất kỳ để bỏ qua cảnh cất/hạ cánh (trừ khi bấm vào nút như tạm dừng).
 const skipCine = (e) => {
-  if (running && !paused && game?.cine && !e.target?.closest?.('button')) game.cine.skip = true;
+  if (running && !paused && !perkShown && game?.cine && !e.target?.closest?.('button')) game.cine.skip = true;
 };
 addEventListener('pointerdown', skipCine);
 addEventListener('keydown', skipCine);
@@ -174,6 +224,7 @@ function loop(now) {
     step(game, input.state, dt);
     input.consume();
     handleEvents();
+    if (game.choice && !perkShown) showPerks();
     if (game.over) {
       running = false;
       $('controls').classList.add('hidden');
@@ -199,6 +250,7 @@ function handleEvents() {
     if (e.type === 'kill' && e.slow) slowUntil = performance.now() + 650;
     if (e.type === 'hit') navigator.vibrate?.(60);
     else if (e.type === 'baseHit') navigator.vibrate?.([100, 50, 100]);
+    else if (e.type === 'pickup') navigator.vibrate?.(30);
     else if (e.type === 'explode' && e.big) navigator.vibrate?.(120);
     else if (e.type === 'missile' && e.enemy) navigator.vibrate?.([60, 40, 60]);
   }
@@ -216,6 +268,9 @@ const TIPS = [
   'Tiếp cận oanh tạc cơ từ bên sườn hoặc phía trước để tránh xạ thủ đuôi.',
   'Hạ địch liên tiếp trong 7 giây để nhân điểm tới x5.',
   'Né được tên lửa địch (để nó hụt) được cộng điểm thưởng.',
+  'Địch bị hạ hay rơi vật phẩm phát sáng: bay qua để nhặt sửa chữa, tên lửa, mồi nhiệt hoặc pháo quá tải.',
+  'Nâng cấp "Đồng đội yểm trợ" cho thêm một tiêm kích phe ta; đồng đội bị hạ sẽ được bổ sung ở đợt sau.',
+  'Kết hợp "Loạt kép" với "Khoang tên lửa mở rộng" để hạ hai mục tiêu một lúc.',
   'Săn tàu sân bay: bay sát mặt biển (dưới 120 m) thì pháo phòng không bắn tản mát và tàu không phóng được tên lửa.',
   'Pháo gần như không xuyên được vỏ tàu: dùng tên lửa, mỗi quả gây sát thương gấp ba lên tàu.',
   'Máy bay cảnh báo sớm thấy bạn là tháo chạy: giữ tăng tốc để đuổi kịp rồi khoá tên lửa.',
@@ -237,6 +292,12 @@ function gameOver() {
   $('overWave').textContent = game.wave;
   $('overKills').textContent = game.kills;
   $('overBest').textContent = isBest ? '' : `Điểm cao nhất: ${best}`;
+  const run = addRun(getCareer(), { score, kills: game.kills, wave: game.wave });
+  localStorage.setItem(CAREER_KEY, JSON.stringify(run.career));
+  const r = run.after;
+  $('overRank').textContent = r.index > run.before.index
+    ? `🎖️ Thăng cấp: ${r.name}!`
+    : `Quân hàm: ${r.name}${r.next ? ` · còn ${r.next.xp - run.career.xp} điểm tới ${r.next.name}` : ''}`;
   $('overTip').textContent = `Mẹo: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
   show('over');
 }
@@ -272,7 +333,7 @@ function pause() {
 function resume() {
   paused = false;
   audio.resume();
-  show(null);
+  show(perkShown ? 'perk' : null);
   last = performance.now();
 }
 

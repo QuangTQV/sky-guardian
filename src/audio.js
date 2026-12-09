@@ -114,6 +114,15 @@ export function createAudio() {
     wave_clear() {
       [523, 659, 784, 1047].forEach((f, i) => tone(f, { dur: 0.22, vol: 0.14, type: 'triangle', at: i * 0.1 }));
     },
+    pickup() {
+      [880, 1320].forEach((f, i) => tone(f, { dur: 0.1, vol: 0.1, type: 'triangle', at: i * 0.06 }));
+    },
+    perk() {
+      [523, 784, 1047].forEach((f, i) => tone(f, { dur: 0.16, vol: 0.12, type: 'triangle', at: i * 0.08 }));
+    },
+    radio() {
+      noise({ dur: 0.12, vol: 0.06, freq: 2500, type: 'bandpass' });
+    },
     flak() {
       noise({ dur: 0.25, vol: 0.18, freq: 600, sweep: -300 });
     },

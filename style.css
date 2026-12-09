@@ -217,3 +217,37 @@ h2 { margin: 0; font-size: 22px; }
   border-radius: 4px;
   pointer-events: none;
 }
+
+/* Thẻ nâng cấp giữa các đợt */
+#perk { background: rgba(5, 12, 24, 0.55); }
+.perk-cards { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.perk-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 190px;
+  min-height: 150px;
+  padding: 14px 12px;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+  color: #f8fafc;
+  font: inherit;
+  cursor: pointer;
+  animation: perk-in 0.25s ease-out both;
+}
+.perk-card:nth-child(2) { animation-delay: 0.06s; }
+.perk-card:nth-child(3) { animation-delay: 0.12s; }
+.perk-card:hover, .perk-card:focus-visible { border-color: #facc15; transform: translateY(-2px); }
+.perk-card:active { transform: scale(0.97); }
+.perk-card .icon { font-size: 30px; }
+.perk-card b { font-size: 15px; }
+.perk-card small { font-size: 12px; color: #cbd5e1; line-height: 1.4; }
+.perk-card .lvl { font-size: 11px; color: #fde68a; }
+@keyframes perk-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.rank { color: #93c5fd; font-weight: 700; font-size: 13px; }
+@media (max-height: 430px) {
+  .perk-card { width: 160px; min-height: 120px; padding: 10px; }
+  .perk-card .icon { font-size: 24px; }
+}
