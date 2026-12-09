@@ -1,0 +1,66 @@
+# Sky Guardian – Bảo vệ bầu trời
+
+Game không chiến 3D chạy trên trình duyệt điện thoại. Cầm ngang máy như tay cầm chơi game, nghiêng để lái các tiêm kích có thật (F-5E Tiger II, MiG-21bis, F-16C, Su-30MK2) và bảo vệ bầu trời trước các đợt tấn công của **Liên minh Thép**, một phe hư cấu không gắn với quốc gia nào.
+
+Không cần cài đặt: HTML, CSS, JavaScript thuần và Three.js để sẵn trong `vendor/`.
+
+## Chơi thử
+
+```bash
+npm run dev     # http://localhost:5190, in thêm địa chỉ LAN để mở trên điện thoại
+npm test        # test logic bằng node --test
+```
+
+Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử trên điện thoại qua mạng LAN, dùng chế độ cần lái ảo, hoặc đăng lên GitHub Pages (xem bên dưới).
+
+## Cách chơi
+
+| Thao tác | Nghiêng máy | Cần lái ảo | Bàn phím |
+|---|---|---|---|
+| Lượn trái / phải | Xoay máy như vô lăng | Kéo nửa trái màn hình sang trái / phải | ← → hoặc A D |
+| Ngóc lên / chúi xuống | Kéo mép trên màn hình về phía mình / đẩy ra | Kéo lên / xuống | ↑ ↓ hoặc W S |
+| Tăng tốc | Giữ nút TĂNG TỐC | Giữ nút TĂNG TỐC | Shift |
+| Phóng tên lửa | Nút TÊN LỬA | Nút TÊN LỬA | Space |
+| Thả mồi nhiệt | Nút MỒI NHIỆT | Nút MỒI NHIỆT | F |
+| Tạm dừng | Nút ❚❚ | Nút ❚❚ | Esc hoặc P |
+
+- **Pháo tự bắn** khi máy bay địch lọt vào vòng ngắm, vì trên điện thoại không đủ tay để vừa lái vừa giữ cò.
+- **Tên lửa** chỉ dẫn đường khi đã **KHOÁ**: giữ địch trong tầm nhìn phía trước khoảng 1 giây. Phóng khi chưa khoá thì tên lửa bay thẳng.
+- **Mồi nhiệt** đánh lừa tên lửa địch đang bám (còi báo kêu dồn dập, màn hình hiện "TÊN LỬA ĐANG BÁM"). Rẽ gắt cũng giúp né.
+- Thả cần thì mũi máy bay tự về ngang. Bay ra ngoài vùng tác chiến thì máy bay tự vòng về.
+- **Các đợt:** đợt 1 chỉ có UAV tuần tra, từ đợt 2 có tiêm kích địch, từ đợt 3 địch có tên lửa. Hết một đợt được thưởng điểm, hồi 30% máu, nạp lại tên lửa và mồi nhiệt.
+
+Có thể đổi độ nhạy, đảo chiều lên/xuống và bật/tắt âm thanh ở màn hình chính hoặc màn tạm dừng.
+
+## Về máy bay có thật
+
+Tên, nước sản xuất, hãng, năm bay lần đầu và tốc độ tối đa lấy theo số liệu công khai, làm tròn ([src/aircraft.js](src/aircraft.js)). Mô hình 3D dựng bằng code, giữ đặc điểm nhận dạng nhưng đơn giản hoá. Chỉ số trong game (tốc độ, độ cơ động, độ bền) đã nén lại cho lối chơi arcade, không phải mô phỏng.
+
+Game không dùng logo, phù hiệu quốc gia hay thương hiệu của hãng chế tạo. Tên và hình dáng máy bay có thật ổn cho bản miễn phí và học tập; **nếu bán game hoặc gắn quảng cáo lớn, nên xin phép hãng chế tạo hoặc đổi sang tên hư cấu**, vì một số hãng từng kiện các hãng game về việc này.
+
+## Cấu trúc
+
+```
+index.html, style.css   Khung trang và các màn hình (nhà chứa máy bay, hiệu chỉnh, tạm dừng, kết thúc)
+src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên lửa, mồi nhiệt, AI địch, các đợt (không đụng DOM)
+src/math.js             Vector 3D, góc, số ngẫu nhiên có seed
+src/aircraft.js         Thông tin và chỉ số các máy bay, tên phe địch
+src/models.js           Mô hình 3D dựng bằng code: máy bay, UAV, tên lửa, đảo, mây, biển
+src/world.js            Dựng cảnh 3D từ trạng thái game, camera bám đuôi, hiệu ứng, chiếu toạ độ cho HUD
+src/hud.js              Tâm ngắm, khung đánh dấu địch, radar, cảnh báo (canvas 2D)
+src/input.js            Nghiêng máy khi cầm ngang, cần lái ảo, bàn phím
+src/audio.js            Âm thanh tổng hợp bằng WebAudio
+src/main.js             Vòng lặp, màn hình, lưu điểm cao
+test/                   Test logic và phép tính nghiêng máy
+```
+
+## Phát hành
+
+Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên GitHub Pages. Bật một lần: **Settings → Pages → Source: GitHub Actions**.
+
+## Hướng phát triển
+
+- Nhiệm vụ đa dạng: hộ tống máy bay vận tải, bảo vệ căn cứ, đánh chặn tên lửa hành trình.
+- Mở khoá máy bay theo tiến độ, thêm MiG-29, Su-27, F-4, A-4.
+- Chế độ huấn luyện: bay qua vòng, cất hạ cánh trên đường băng của đảo căn cứ.
+- Thời tiết và giờ trong ngày: hoàng hôn, ban đêm, mây dày.

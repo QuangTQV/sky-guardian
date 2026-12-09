@@ -1,0 +1,287 @@
+// Ghép logic, hiển thị, điều khiển, âm thanh và các màn hình.
+
+import { createGame, step } from './game.js';
+import { createWorld } from './world.js';
+import { drawHud } from './hud.js';
+import { createAudio } from './audio.js';
+import { bindTouch, createInput, requestTiltPermission } from './input.js';
+import { AIRCRAFT, AIRCRAFT_ORDER } from './aircraft.js';
+
+const BEST_KEY = 'sky-guardian:best';
+const PLANE_KEY = 'sky-guardian:plane';
+const $ = (id) => document.getElementById(id);
+
+const world = createWorld($('game'));
+const hudCanvas = $('hud');
+const hud = hudCanvas.getContext('2d');
+let W = 0;
+let H = 0;
+const input = createInput();
+bindTouch($('frame'), { fire: $('fireBtn'), flare: $('flareBtn'), boost: $('boostBtn') }, input);
+const audio = createAudio();
+window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+window.addEventListener('keydown', () => audio.unlock(), { capture: true });
+
+let game = null;
+let mode = 'touch';
+let running = false;
+let paused = false;
+let last = performance.now();
+let planeIdx = Math.max(0, AIRCRAFT_ORDER.indexOf(localStorage.getItem(PLANE_KEY)));
+let factIdx = 0;
+let hangarT = 0;
+
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  world.resize(W, H);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  hudCanvas.width = Math.round(W * dpr);
+  hudCanvas.height = Math.round(H * dpr);
+  hud.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('hidden', s.id !== id);
+}
+
+// ---------- nhà chứa máy bay ----------
+const getBest = () => Number(localStorage.getItem(BEST_KEY) ?? 0);
+const planeId = () => AIRCRAFT_ORDER[planeIdx];
+
+function renderCard() {
+  const a = AIRCRAFT[planeId()];
+  $('planeName').textContent = a.name;
+  $('planeMeta').textContent = `${a.origin} · ${a.maker} · bay lần đầu ${a.firstFlight} · ${a.role} · tối đa ${a.topSpeed}`;
+  const all = AIRCRAFT_ORDER.map((id) => AIRCRAFT[id].stats);
+  const rel = (k) => a.stats[k] / Math.max(...all.map((s) => s[k]));
+  const rows = [
+    ['Tốc độ', rel('max')],
+    ['Cơ động', rel('turn')],
+    ['Độ bền', rel('hp')],
+    ['Tên lửa', rel('missiles')],
+  ];
+  $('planeStats').replaceChildren(
+    ...rows.flatMap(([label, v]) => {
+      const l = document.createElement('span');
+      l.textContent = label;
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      const fill = document.createElement('i');
+      fill.style.width = `${Math.round(v * 100)}%`;
+      bar.append(fill);
+      return [l, bar];
+    }),
+  );
+  $('planeFact').textContent = a.facts[factIdx % a.facts.length];
+  localStorage.setItem(PLANE_KEY, planeId());
+  const best = getBest();
+  $('bestStart').textContent = best ? `Điểm cao nhất: ${best}` : '';
+}
+renderCard();
+setInterval(() => {
+  factIdx++;
+  if (!running) $('planeFact').textContent = AIRCRAFT[planeId()].facts[factIdx % AIRCRAFT[planeId()].facts.length];
+}, 5000);
+$('prevPlane').addEventListener('click', () => {
+  planeIdx = (planeIdx + AIRCRAFT_ORDER.length - 1) % AIRCRAFT_ORDER.length;
+  renderCard();
+});
+$('nextPlane').addEventListener('click', () => {
+  planeIdx = (planeIdx + 1) % AIRCRAFT_ORDER.length;
+  renderCard();
+});
+
+// ---------- ván chơi ----------
+function start(selected) {
+  mode = selected;
+  input.setMode(mode);
+  input.reset();
+  game = createGame({ plane: planeId() });
+  running = true;
+  paused = false;
+  show(null);
+  $('pauseBtn').classList.remove('hidden');
+  $('controls').classList.remove('hidden');
+  last = performance.now();
+}
+
+const HINTS = {
+  tilt: ['Xoay máy như vô lăng để lượn, kéo mép trên về phía mình để ngóc lên', 'Pháo tự bắn khi địch vào vòng ngắm. Đợi KHOÁ rồi bấm TÊN LỬA'],
+  touch: ['Kéo nửa trái màn hình để lái', 'Pháo tự bắn khi địch vào vòng ngắm. Đợi KHOÁ rồi bấm TÊN LỬA'],
+};
+
+let perfFrames = 0;
+let perfTime = 0;
+let lowered = false;
+
+function loop(now) {
+  const raw = (now - last) / 1000;
+  const dt = Math.min(raw, 0.05);
+  last = now;
+  if (!lowered && !document.hidden && raw < 0.5) {
+    perfFrames++;
+    perfTime += raw;
+    if (perfFrames === 120) {
+      if (perfTime / perfFrames > 1 / 40) {
+        world.lowerQuality();
+        lowered = true;
+      }
+      perfFrames = 0;
+      perfTime = 0;
+    }
+  }
+  if (running && !paused) {
+    input.poll(dt);
+    step(game, input.state, dt);
+    input.consume();
+    handleEvents();
+    if (game.over) {
+      running = false;
+      $('controls').classList.add('hidden');
+      setTimeout(gameOver, 1400);
+    }
+  }
+  if (game) {
+    world.render(game, running && !paused ? dt : game.over ? dt : 0);
+  } else {
+    hangarT += dt;
+    world.renderHangar(planeId(), hangarT);
+  }
+  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[mode] });
+  audio.update(running && !paused ? game : null, dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+function handleEvents() {
+  for (const e of game.events) {
+    world.fx(e);
+    audio.fx(e);
+    if (e.type === 'hit') navigator.vibrate?.(60);
+    else if (e.type === 'explode' && e.big) navigator.vibrate?.(120);
+    else if (e.type === 'missile' && e.enemy) navigator.vibrate?.([60, 40, 60]);
+  }
+  game.events.length = 0;
+}
+
+const TIPS = [
+  'Rẽ gắt kết hợp thả mồi nhiệt là cách né tên lửa hiệu quả nhất.',
+  'Tăng tốc để đuổi kịp địch, thả tăng tốc để rẽ vòng hẹp hơn.',
+  'Tiêm kích địch hay vòng ra sau lưng bạn: xem mũi tên đỏ ở mép màn hình và radar.',
+  'Tên lửa chỉ dẫn đường khi đã KHOÁ mục tiêu. Bắn khi chưa khoá thì tên lửa bay thẳng.',
+  'Bay quá thấp rất nguy hiểm: thả cần thì mũi máy bay tự về ngang.',
+];
+
+function gameOver() {
+  $('pauseBtn').classList.add('hidden');
+  const score = game.score;
+  const best = getBest();
+  const isBest = score > best;
+  if (isBest) localStorage.setItem(BEST_KEY, String(score));
+  $('overTitle').textContent = isBest ? 'Kỷ lục mới!' : 'Máy bay bị bắn hạ';
+  $('overScore').textContent = score;
+  $('overWave').textContent = game.wave;
+  $('overKills').textContent = game.kills;
+  $('overBest').textContent = isBest ? '' : `Điểm cao nhất: ${best}`;
+  $('overTip').textContent = `Mẹo: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
+  show('over');
+}
+
+async function playTilt() {
+  const ok = await requestTiltPermission();
+  if (!ok) return fallbackToTouch();
+  show('calibrate');
+  for (let n = 3; n > 0; n--) {
+    $('countdown').textContent = n;
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  if (!input.hasTiltData()) return fallbackToTouch();
+  input.calibrate();
+  start('tilt');
+}
+
+function fallbackToTouch() {
+  alert('Không đọc được cảm biến nghiêng (máy không hỗ trợ, chưa cho phép, hoặc trang không chạy HTTPS). Chuyển sang cần lái ảo.');
+  start('touch');
+}
+
+function pause() {
+  if (!running || paused) return;
+  paused = true;
+  input.reset();
+  audio.pause();
+  $('sensPause').classList.toggle('hidden', mode !== 'tilt');
+  $('recenterBtn').classList.toggle('hidden', mode !== 'tilt');
+  show('pause');
+}
+
+function resume() {
+  paused = false;
+  audio.resume();
+  show(null);
+  last = performance.now();
+}
+
+function home() {
+  running = false;
+  paused = false;
+  game = null;
+  audio.resume();
+  $('pauseBtn').classList.add('hidden');
+  $('controls').classList.add('hidden');
+  renderCard();
+  show('start');
+}
+
+// ---------- cài đặt ----------
+function syncSettings() {
+  const level = input.getSensitivity();
+  for (const b of document.querySelectorAll('[data-sens]')) b.setAttribute('aria-pressed', String(b.dataset.sens === level));
+  for (const b of document.querySelectorAll('[data-invert]')) {
+    b.setAttribute('aria-pressed', String(input.getInvert()));
+    b.textContent = `Đảo lên/xuống: ${input.getInvert() ? 'Bật' : 'Tắt'}`;
+  }
+  for (const b of document.querySelectorAll('[data-sound]')) {
+    b.setAttribute('aria-pressed', String(!audio.muted));
+    b.textContent = `Âm thanh: ${audio.muted ? 'Tắt' : 'Bật'}`;
+  }
+}
+for (const b of document.querySelectorAll('[data-sens]')) b.addEventListener('click', () => (input.setSensitivity(b.dataset.sens), syncSettings()));
+for (const b of document.querySelectorAll('[data-invert]')) b.addEventListener('click', () => (input.setInvert(!input.getInvert()), syncSettings()));
+for (const b of document.querySelectorAll('[data-sound]')) b.addEventListener('click', () => (audio.setMuted(!audio.muted), syncSettings()));
+syncSettings();
+
+$('recenterBtn').addEventListener('click', () => {
+  input.calibrate();
+  $('recenterBtn').textContent = 'Đã lấy tư thế hiện tại làm giữa';
+  setTimeout(() => ($('recenterBtn').textContent = 'Đặt lại tư thế giữa'), 1500);
+});
+$('playTilt').addEventListener('click', playTilt);
+$('playTouch').addEventListener('click', () => start('touch'));
+$('pauseBtn').addEventListener('click', pause);
+$('resumeBtn').addEventListener('click', resume);
+$('quitBtn').addEventListener('click', home);
+$('againBtn').addEventListener('click', () => (mode === 'tilt' ? playTilt() : start('touch')));
+$('homeBtn').addEventListener('click', home);
+document.addEventListener('visibilitychange', () => document.hidden && pause());
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' || e.code === 'KeyP') paused ? resume() : pause();
+  if (!running && !game && e.code === 'ArrowRight') $('nextPlane').click();
+  if (!running && !game && e.code === 'ArrowLeft') $('prevPlane').click();
+});
+
+// Máy tính: ẩn nút nghiêng máy và các nút chạm.
+const touchDevice = matchMedia('(pointer: coarse)').matches;
+if (!('DeviceOrientationEvent' in window) || !touchDevice) {
+  $('playTilt').classList.add('hidden');
+  $('playTouch').classList.add('primary');
+  $('playTouch').textContent = 'Bắt đầu bay';
+  $('sensStart').classList.add('hidden');
+}
+if (!touchDevice) $('controls').style.display = 'none';
+
+// ?debug: cho script kiểm thử truy cập trạng thái game.
+if (new URLSearchParams(location.search).has('debug')) window.__sg = { get game() { return game; }, start };

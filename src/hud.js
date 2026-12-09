@@ -1,0 +1,317 @@
+// HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
+
+import { ARENA_R, fwdOf } from './game.js';
+import { add, scale } from './math.js';
+
+const GREEN = '#7dffb4';
+const RED = '#ff4d4d';
+const FONT = 'system-ui, -apple-system, sans-serif';
+
+export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
+  ctx.clearRect(0, 0, w, h);
+  if (!g) return;
+  const p = g.player;
+  const k = Math.min(w, h) / 400; // tỉ lệ chữ theo màn hình
+  ctx.lineCap = 'round';
+  ctx.textBaseline = 'middle';
+  // Bóng tối nhẹ sau mọi nét vẽ để đọc được cả trên nền trời sáng.
+  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = 4;
+
+  // Bị trúng đạn: viền đỏ loé.
+  const hitAge = g.lastHitT != null ? g.t - g.lastHitT : 9;
+  if (hitAge < 0.4) {
+    const v = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, h * 0.8);
+    v.addColorStop(0, 'rgba(255,0,0,0)');
+    v.addColorStop(1, `rgba(255,0,0,${0.45 * (1 - hitAge / 0.4)})`);
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (g.over) return;
+
+  // Tâm ngắm: nơi mũi máy bay chỉ tới ở cự ly 600 m.
+  const aim = project(add(p.pos, scale(fwdOf(p), 600)), w, h);
+  ctx.strokeStyle = p.firing ? '#ffe27a' : GREEN;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(aim.x, aim.y, 16 * k, 0, Math.PI * 2);
+  ctx.moveTo(aim.x - 26 * k, aim.y);
+  ctx.lineTo(aim.x - 18 * k, aim.y);
+  ctx.moveTo(aim.x + 18 * k, aim.y);
+  ctx.lineTo(aim.x + 26 * k, aim.y);
+  ctx.stroke();
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.fillRect(aim.x - 1.5, aim.y - 1.5, 3, 3);
+
+  // Tốc độ và độ cao hai bên tâm ngắm.
+  ctx.font = `700 ${13 * k}px ${FONT}`;
+  ctx.fillStyle = GREEN;
+  ctx.textAlign = 'right';
+  ctx.fillText(`${Math.round(p.speed * 3.6)} km/h`, aim.x - 46 * k, aim.y);
+  ctx.textAlign = 'left';
+  ctx.fillText(`${Math.round(p.pos.y)} m`, aim.x + 46 * k, aim.y);
+
+  // Đánh dấu địch.
+  const v = fwdOf(p);
+  for (const e of g.enemies) {
+    const s = project(e.pos, w, h);
+    const d = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y, e.pos.z - p.pos.z);
+    const on = !s.behind && s.x > 0 && s.x < w && s.y > 0 && s.y < h;
+    const lockT = p.lock.target === e;
+    const col = e.kind === 'drone' ? '#ffb24d' : RED;
+    if (!on) {
+      edgeArrow(ctx, s, w, h, col, k);
+      continue;
+    }
+    const r = Math.max(10 * k, Math.min(40 * k, 9000 / d));
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.8;
+    bracket(ctx, s.x, s.y, r);
+    ctx.font = `600 ${10.5 * k}px ${FONT}`;
+    ctx.fillStyle = col;
+    ctx.textAlign = 'center';
+    ctx.fillText(`${e.kind === 'drone' ? 'UAV' : e.name.split(' ')[0]} ${(d / 1000).toFixed(1)} km`, s.x, s.y + r + 10 * k);
+    if (e.hitT != null && g.t - e.hitT < 0.15) {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(s.x - 3, s.y - 3, 6, 6);
+    }
+    if (lockT) {
+      if (p.lock.locked) {
+        ctx.strokeStyle = RED;
+        ctx.lineWidth = 2.5;
+        diamond(ctx, s.x, s.y, r + 8 * k);
+        ctx.fillStyle = RED;
+        ctx.font = `800 ${11 * k}px ${FONT}`;
+        ctx.fillText('KHOÁ', s.x, s.y - r - 14 * k);
+      } else {
+        // Vòng thu nhỏ dần trong lúc đang khoá.
+        const prog = Math.min(1, p.lock.t / 1.0);
+        ctx.strokeStyle = '#ffe27a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, r + 8 * k + (1 - prog) * 50 * k, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+  // Tên lửa địch đang bám.
+  for (const m of g.missiles) {
+    if (!m.enemy) continue;
+    const s = project(m.pos, w, h);
+    if (s.behind) {
+      edgeArrow(ctx, s, w, h, RED, k, true);
+      continue;
+    }
+    ctx.strokeStyle = RED;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y - 8 * k);
+    ctx.lineTo(s.x + 7 * k, s.y + 6 * k);
+    ctx.lineTo(s.x - 7 * k, s.y + 6 * k);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  drawTopBar(ctx, g, w, k);
+  drawRadar(ctx, g, w - 62 * k, 108 * k, 50 * k);
+
+  // Cảnh báo.
+  const blink = Math.floor(g.t * 4) % 2 === 0;
+  const warns = [];
+  if (g.warn.missile) warns.push('TÊN LỬA ĐANG BÁM! THẢ MỒI NHIỆT');
+  if (g.warn.low) warns.push('ĐỘ CAO THẤP, KÉO LÊN!');
+  if (g.warn.out) warns.push('NGOÀI VÙNG TÁC CHIẾN, ĐANG QUAY VỀ');
+  ctx.textAlign = 'center';
+  warns.forEach((txt, i) => {
+    if (!blink && i === 0 && g.warn.missile) return;
+    ctx.font = `800 ${15 * k}px ${FONT}`;
+    ctx.fillStyle = RED;
+    ctx.fillText(txt, w / 2, h * 0.24 + i * 22 * k);
+  });
+
+  // Thông báo.
+  ctx.font = `600 ${13 * k}px ${FONT}`;
+  const colors = { bad: 'rgba(185,28,28,0.85)', good: 'rgba(21,128,61,0.85)', warn: 'rgba(194,65,12,0.85)', info: 'rgba(15,23,42,0.75)' };
+  g.toasts.forEach((tt, i) => {
+    const tw = ctx.measureText(tt.text).width + 26;
+    const y = h * 0.34 + warns.length * 22 * k + i * 30 * k;
+    ctx.globalAlpha = Math.min(1, (tt.until - g.t) * 3);
+    ctx.fillStyle = colors[tt.kind] ?? colors.info;
+    ctx.beginPath();
+    ctx.roundRect(w / 2 - tw / 2, y - 12 * k, tw, 24 * k, 12 * k);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(tt.text, w / 2, y);
+    ctx.globalAlpha = 1;
+  });
+
+  // Cần lái ảo.
+  if (mode === 'touch' && stick.id != null) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(stick.x0, stick.y0, 60, 0, Math.PI * 2);
+    ctx.stroke();
+    const dx = Math.max(-60, Math.min(60, stick.x - stick.x0));
+    const dy = Math.max(-60, Math.min(60, stick.y - stick.y0));
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(stick.x0 + dx, stick.y0 + dy, 24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (hint && g.t < 6) {
+    ctx.globalAlpha = Math.min(1, (6 - g.t) / 1.5);
+    ctx.fillStyle = 'rgba(15,23,42,0.8)';
+    ctx.beginPath();
+    ctx.roundRect(w / 2 - 190 * k, h * 0.62, 380 * k, 58 * k, 12 * k);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.font = `700 ${14 * k}px ${FONT}`;
+    ctx.fillText(hint[0], w / 2, h * 0.62 + 20 * k);
+    ctx.font = `${12 * k}px ${FONT}`;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(hint[1], w / 2, h * 0.62 + 40 * k);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawTopBar(ctx, g, w, k) {
+  const p = g.player;
+  // Máu
+  const bw = 150 * k;
+  ctx.fillStyle = 'rgba(10,15,30,0.6)';
+  ctx.beginPath();
+  ctx.roundRect(12, 10, bw + 16, 52 * k, 10);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(20, 18, bw, 8 * k);
+  const hp = p.hp / p.maxHp;
+  ctx.fillStyle = hp > 0.5 ? '#4ade80' : hp > 0.25 ? '#facc15' : '#ef4444';
+  ctx.fillRect(20, 18, bw * hp, 8 * k);
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(20, 18 + 12 * k, bw, 4 * k);
+  ctx.fillStyle = '#60a5fa';
+  ctx.fillRect(20, 18 + 12 * k, bw * p.boost, 4 * k);
+  ctx.font = `700 ${11 * k}px ${FONT}`;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(`Tên lửa ${p.missiles}   Mồi nhiệt ${p.flares}`, 20, 18 + 28 * k);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `800 ${20 * k}px ${FONT}`;
+  ctx.fillText(String(g.score), w / 2, 22 * k);
+  ctx.font = `600 ${11 * k}px ${FONT}`;
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillText(`Đợt ${g.wave || 1} · Hạ ${g.kills} · Còn ${g.enemies.length} địch`, w / 2, 42 * k);
+}
+
+/** Radar xoay theo hướng bay: mũi máy bay luôn chỉ lên trên. */
+function drawRadar(ctx, g, cx, cy, r) {
+  const p = g.player;
+  const range = 5000;
+  ctx.fillStyle = 'rgba(10,25,20,0.6)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(125,255,180,0.4)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx, cy + r);
+  ctx.moveTo(cx - r, cy);
+  ctx.lineTo(cx + r, cy);
+  ctx.stroke();
+  const c = Math.cos(p.yaw);
+  const s = Math.sin(p.yaw);
+  const dot = (x, z, col, size) => {
+    const dx = x - p.pos.x;
+    const dz = z - p.pos.z;
+    // xoay để hướng bay thành "lên trên"
+    let rx = dx * c + dz * s;
+    let ry = dz * c - dx * s;
+    const dd = Math.hypot(rx, ry);
+    if (dd > range) {
+      rx *= range / dd;
+      ry *= range / dd;
+    }
+    ctx.fillStyle = col;
+    ctx.fillRect(cx + (rx / range) * r - size / 2, cy + (ry / range) * r - size / 2, size, size);
+  };
+  // vùng tác chiến
+  ctx.strokeStyle = 'rgba(125,255,180,0.25)';
+  ctx.beginPath();
+  for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.2) {
+    const x = Math.sin(a) * ARENA_R - p.pos.x;
+    const z = -Math.cos(a) * ARENA_R - p.pos.z;
+    let rx = (x * c + z * s) / range;
+    let ry = (z * c - x * s) / range;
+    const dd = Math.hypot(rx, ry);
+    if (dd > 1) {
+      rx /= dd;
+      ry /= dd;
+    }
+    a === 0 ? ctx.moveTo(cx + rx * r, cy + ry * r) : ctx.lineTo(cx + rx * r, cy + ry * r);
+  }
+  ctx.stroke();
+  dot(0, 0, '#4ade80', 6);
+  for (const e of g.enemies) dot(e.pos.x, e.pos.z, e.kind === 'drone' ? '#ffb24d' : RED, 5);
+  for (const m of g.missiles) if (m.enemy) dot(m.pos.x, m.pos.z, '#fff', 3);
+  ctx.fillStyle = GREEN;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 6);
+  ctx.lineTo(cx + 4, cy + 4);
+  ctx.lineTo(cx - 4, cy + 4);
+  ctx.fill();
+}
+
+function bracket(ctx, x, y, r) {
+  const L = r * 0.45;
+  ctx.beginPath();
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    ctx.moveTo(x + sx * r, y + sy * (r - L));
+    ctx.lineTo(x + sx * r, y + sy * r);
+    ctx.lineTo(x + sx * (r - L), y + sy * r);
+  }
+  ctx.stroke();
+}
+
+function diamond(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.lineTo(x + r, y);
+  ctx.lineTo(x, y + r);
+  ctx.lineTo(x - r, y);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+/** Mũi tên ở mép màn hình chỉ về phía địch nằm ngoài tầm nhìn. */
+function edgeArrow(ctx, s, w, h, col, k, big = false) {
+  const cx = w / 2;
+  const cy = h / 2;
+  let dx = s.x - cx;
+  let dy = s.y - cy;
+  if (s.behind && Math.hypot(dx, dy) < 1) dy = 1;
+  const a = Math.atan2(dy, dx);
+  const rx = w / 2 - 30 * k;
+  const ry = h / 2 - 30 * k;
+  const t = 1 / Math.max(Math.abs(Math.cos(a)) / rx, Math.abs(Math.sin(a)) / ry);
+  const x = cx + Math.cos(a) * t;
+  const y = cy + Math.sin(a) * t;
+  const size = (big ? 13 : 9) * k;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(size, 0);
+  ctx.lineTo(-size * 0.7, size * 0.7);
+  ctx.lineTo(-size * 0.7, -size * 0.7);
+  ctx.fill();
+  ctx.restore();
+}
+

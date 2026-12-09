@@ -1,0 +1,206 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0b1e33;
+  color: #f8fafc;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#frame { position: fixed; inset: 0; touch-action: none; }
+canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.hidden { display: none !important; }
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
+  text-align: center;
+  background: linear-gradient(180deg, rgba(8, 20, 38, 0.55), rgba(8, 20, 38, 0.85));
+  overflow-y: auto;
+}
+.screen p { margin: 0; max-width: 460px; line-height: 1.5; }
+h1 { margin: 0; font-size: 30px; letter-spacing: 1px; }
+h2 { margin: 0; font-size: 22px; }
+
+/* Màn chính: bảng bên phải, bên trái để lộ máy bay 3D đang bay. */
+.screen.start {
+  align-items: flex-end;
+  background: linear-gradient(90deg, rgba(8, 20, 38, 0) 30%, rgba(8, 20, 38, 0.85) 60%);
+}
+.panel {
+  width: min(470px, 62vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.tagline { color: #bcd3e8; margin: 0; }
+.hangar { display: flex; align-items: center; gap: 8px; width: 100%; }
+.arrow {
+  flex: none;
+  width: 40px;
+  height: 64px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 30px;
+  cursor: pointer;
+}
+.card {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  text-align: left;
+}
+.card h2 { font-size: 19px; }
+.meta { font-size: 12px; color: #9fb7cc; margin: 2px 0 6px !important; }
+.fact { font-size: 12px; color: #dbe7f2; margin-top: 6px !important; min-height: 36px; }
+.bars { display: grid; grid-template-columns: 74px 1fr; gap: 3px 8px; font-size: 11px; align-items: center; color: #bcd3e8; }
+.bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #a7f3d0); }
+
+.actions { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 320px; }
+.actions.row { flex-direction: row; max-width: 420px; }
+.actions.row .btn { flex: 1; }
+.btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #e2e8f0;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+.btn.primary { background: #facc15; }
+.btn.ghost { background: transparent; color: #cbd5e1; }
+.btn:active { transform: scale(0.98); }
+
+.settings { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.sens { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #cbd5e1; }
+.sens span { margin-right: 2px; }
+.sens button, .toggle {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 9px;
+  background: transparent;
+  color: #f8fafc;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sens button[aria-pressed="true"] { background: #facc15; border-color: #facc15; color: #0f172a; }
+.keys { font-size: 11px; color: #8aa3b8; }
+.best { color: #fde68a; font-weight: 700; font-size: 14px; }
+.tip { font-size: 13px; color: #cbd5e1; }
+
+.countdown { font-size: 64px; font-weight: 800; }
+
+.stats { display: flex; gap: 10px; }
+.stats div {
+  display: flex;
+  flex-direction: column;
+  min-width: 96px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.stats span { font-size: 24px; font-weight: 800; }
+.stats small { font-size: 12px; color: #cbd5e1; }
+
+.hud-btn {
+  position: absolute;
+  top: 8px;
+  right: max(10px, env(safe-area-inset-right));
+  width: 44px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* Nút điều khiển góc phải dưới, dễ bấm bằng ngón cái. */
+.controls {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: 14px;
+  width: 210px;
+  height: 170px;
+  pointer-events: none;
+}
+.ctl {
+  position: absolute;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  touch-action: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.ctl:active { filter: brightness(1.3); transform: scale(0.96); }
+.fire { right: 0; bottom: 0; width: 92px; height: 92px; background: rgba(220, 38, 38, 0.6); font-size: 13px; }
+.flare { right: 22px; bottom: 104px; width: 62px; height: 62px; background: rgba(234, 179, 8, 0.45); }
+.boost { right: 104px; bottom: 6px; width: 70px; height: 70px; background: rgba(37, 99, 235, 0.5); }
+
+.rotate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  background: #0b1e33;
+  font-size: 18px;
+  font-weight: 700;
+  z-index: 10;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate { display: flex; }
+}
+
+/* Điện thoại cầm ngang (màn thấp): thu gọn màn chính cho vừa một màn hình. */
+@media (max-height: 480px) {
+  .screen { gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+  .panel { gap: 5px; }
+  h1 { font-size: 22px; }
+  .tagline { font-size: 12px; }
+  .card { padding: 6px 10px; }
+  .card h2 { font-size: 16px; }
+  .meta { margin: 0 0 3px !important; font-size: 11px; }
+  .fact { min-height: 0; font-size: 11px; }
+  .bars { gap: 2px 8px; }
+  .btn { min-height: 38px; font-size: 14px; }
+  .actions { gap: 6px; }
+  .actions:not(.row) { flex-direction: row; max-width: 460px; }
+  .actions:not(.row) .btn { flex: 1; }
+  .keys { display: none; }
+  .sens button, .toggle { min-height: 28px; }
+  #pause .actions { flex-wrap: wrap; }
+  #pause .actions .btn { flex: 1 1 40%; }
+}

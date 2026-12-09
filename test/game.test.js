@@ -1,0 +1,165 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ARENA_R, createGame, fwdOf, spawnEnemy, step, waveSpec } from '../src/game.js';
+import { AIRCRAFT, AIRCRAFT_ORDER } from '../src/aircraft.js';
+import { DEG, add, forwardOf, scale, v3, wrapAngle, yawPitchOf, rotateToward, angleBetween } from '../src/math.js';
+
+const idle = { stickX: 0, stickY: 0, boost: false, fire: false, flare: false };
+
+function run(g, seconds, input = idle, dt = 1 / 60) {
+  for (let t = 0; t < seconds; t += dt) step(g, input, dt);
+}
+
+/** Game "sạch": không sinh đợt địch tự động. */
+function quietGame(plane = 'f16') {
+  const g = createGame({ plane, seed: 42 });
+  g.nextWaveAt = Infinity;
+  return g;
+}
+
+/** Đặt một máy bay địch ngay trước mũi người chơi. */
+function enemyAhead(g, d, kind = 'drone', props = {}) {
+  const p = g.player;
+  const pos = add(p.pos, scale(fwdOf(p), d));
+  return spawnEnemy(g, kind, { pos, yaw: p.yaw, pitch: 0, ...props });
+}
+
+test('toán hướng bay: yaw/pitch ↔ vector', () => {
+  const f = forwardOf(30 * DEG, 10 * DEG);
+  const back = yawPitchOf(f);
+  assert.ok(Math.abs(back.yaw - 30 * DEG) < 1e-9);
+  assert.ok(Math.abs(back.pitch - 10 * DEG) < 1e-9);
+  assert.ok(Math.abs(wrapAngle(3 * Math.PI) - Math.PI) < 1e-9);
+  const r = rotateToward(v3(0, 0, -1), v3(1, 0, 0), 10 * DEG);
+  assert.ok(Math.abs(angleBetween(r, v3(0, 0, -1)) - 10 * DEG) < 1 * DEG);
+});
+
+test('nghiêng cánh sang phải thì máy bay rẽ phải; kéo cần thì lên cao', () => {
+  const g = quietGame();
+  run(g, 2, { ...idle, stickX: 1 });
+  assert.ok(g.player.yaw > 20 * DEG, `yaw ${g.player.yaw}`);
+  assert.ok(g.player.bank > 60 * DEG);
+  const y0 = g.player.pos.y;
+  run(g, 2, { ...idle, stickY: 1 });
+  assert.ok(g.player.pos.y > y0 + 50);
+});
+
+test('thả cần thì mũi tự về ngang', () => {
+  const g = quietGame();
+  run(g, 1, { ...idle, stickY: 1 });
+  const p0 = g.player.pitch;
+  run(g, 4);
+  assert.ok(Math.abs(g.player.pitch) < p0 * 0.3);
+});
+
+test('tăng tốc làm nhanh hơn và hao bình tăng tốc', () => {
+  const g = quietGame();
+  const v0 = g.player.speed;
+  run(g, 3, { ...idle, boost: true });
+  assert.ok(g.player.speed > v0 + 40);
+  assert.ok(g.player.boost < 0.6);
+});
+
+test('chúi xuống biển là rơi máy bay, hết ván', () => {
+  const g = quietGame();
+  g.player.pos.y = 100;
+  g.player.pitch = -60 * DEG;
+  run(g, 3, { ...idle, stickY: -1 });
+  assert.equal(g.over, true);
+  assert.ok(g.events.some((e) => e.type === 'over'));
+});
+
+test('pháo tự bắn và hạ UAV ngay trước mũi', () => {
+  const g = quietGame();
+  const e = enemyAhead(g, 400);
+  run(g, 1.5);
+  assert.ok(e.hp <= 0);
+  assert.equal(g.kills, 1);
+  assert.ok(g.score >= 100);
+});
+
+test('khoá mục tiêu sau 1 giây rồi tên lửa dẫn đường bắn hạ tiêm kích', () => {
+  const g = quietGame();
+  const e = enemyAhead(g, 2000, 'fighter');
+  e.stats.turn = 0; // đứng yên hướng, để test chắc chắn
+  e.missileCd = 1e9;
+  e.gunCd = 1e9;
+  run(g, 1.2);
+  assert.equal(g.player.lock.locked, true);
+  assert.equal(g.player.lock.target, e);
+  const before = g.player.missiles;
+  // Tránh việc máy bay địch thả mồi nhiệt làm test thất thường.
+  g.rng = () => 0.99;
+  step(g, { ...idle, fire: true }, 1 / 60);
+  assert.equal(g.player.missiles, before - 1);
+  run(g, 9);
+  assert.ok(e.hp <= 0, `hp ${e.hp}`);
+});
+
+test('tên lửa địch bám người chơi; thả mồi nhiệt thì bị đánh lừa', () => {
+  const g = quietGame();
+  const p = g.player;
+  g.missiles.push({ id: 99, enemy: true, pos: add(p.pos, v3(0, 0, 1500)), dir: v3(0, 0, -1), speed: 400, target: p, life: 7 });
+  step(g, idle, 1 / 60);
+  assert.equal(g.warn.missile, true);
+  g.rng = () => 0.1; // mồi nhiệt chắc chắn hiệu quả
+  step(g, { ...idle, flare: true }, 1 / 60);
+  assert.equal(p.flares, 5);
+  assert.equal(g.warn.missile, false);
+  run(g, 6);
+  assert.equal(p.hp, p.maxHp);
+});
+
+test('tên lửa địch không bị lừa thì trúng và trừ máu', () => {
+  const g = quietGame();
+  const p = g.player;
+  g.missiles.push({ id: 99, enemy: true, pos: add(p.pos, scale(fwdOf(p), 600)), dir: scale(fwdOf(p), -1), speed: 430, target: p, life: 7 });
+  run(g, 3);
+  assert.ok(p.hp < p.maxHp);
+});
+
+test('bay ra ngoài vùng tác chiến thì tự quay về', () => {
+  const g = quietGame();
+  g.player.pos = v3(0, 900, -(ARENA_R + 300));
+  g.player.yaw = 0; // đang bay ra xa
+  run(g, 8);
+  assert.ok(Math.hypot(g.player.pos.x, g.player.pos.z) < ARENA_R + 300);
+});
+
+test('các đợt: đợt 1 chỉ có UAV, hết địch thì sang đợt mới và nạp lại vũ khí', () => {
+  assert.deepEqual(waveSpec(1), { drones: 4, fighters: 0 });
+  assert.ok(waveSpec(4).fighters >= 3);
+  const g = createGame({ plane: 'mig21', seed: 1 });
+  run(g, 2.5);
+  assert.equal(g.wave, 1);
+  assert.equal(g.enemies.length, 4);
+  assert.ok(g.enemies.every((e) => e.kind === 'drone'));
+  g.player.missiles = 0;
+  for (const e of g.enemies) e.hp = 0;
+  run(g, 5);
+  assert.equal(g.wave, 2);
+  assert.equal(g.player.missiles, AIRCRAFT.mig21.stats.missiles);
+  assert.ok(g.enemies.some((e) => e.kind === 'fighter'));
+});
+
+test('dữ liệu máy bay đủ thông tin', () => {
+  for (const id of AIRCRAFT_ORDER) {
+    const a = AIRCRAFT[id];
+    assert.ok(a.name && a.origin && a.maker && a.firstFlight && a.facts.length >= 2, id);
+    for (const k of ['cruise', 'max', 'turn', 'roll', 'hp', 'missiles', 'gun']) assert.ok(a.stats[k] > 0, `${id}.${k}`);
+  }
+});
+
+test('tự chơi ngẫu nhiên 3 phút ở đợt cao không lỗi chương trình', () => {
+  for (const plane of AIRCRAFT_ORDER) {
+    const g = createGame({ plane, seed: 7 });
+    g.wave = 4;
+    for (let i = 0; i < 60 * 180 && !g.over; i++) {
+      const t = i / 60;
+      step(g, { stickX: Math.sin(t * 0.7), stickY: Math.sin(t * 0.31) * 0.6 + (g.player.pos.y < 400 ? 1 : 0), boost: Math.sin(t) > 0.6, fire: i % 300 === 0, flare: i % 500 === 0 }, 1 / 60);
+      const p = g.player.pos;
+      assert.ok(Number.isFinite(p.x + p.y + p.z));
+      for (const e of g.enemies) assert.ok(Number.isFinite(e.pos.x + e.pos.y + e.pos.z));
+    }
+  }
+});

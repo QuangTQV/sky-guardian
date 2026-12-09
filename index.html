@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1e33" />
+  <meta name="description" content="Game không chiến 3D trên điện thoại: nghiêng máy để lái các tiêm kích có thật như MiG-21, F-5E, F-16, Su-30 và bảo vệ bầu trời." />
+  <title>Sky Guardian – Bảo vệ bầu trời</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="frame">
+    <canvas id="game" aria-label="Màn chơi Sky Guardian"></canvas>
+    <canvas id="hud" aria-hidden="true"></canvas>
+
+    <button id="pauseBtn" class="hud-btn hidden" aria-label="Tạm dừng">❚❚</button>
+    <div id="controls" class="controls hidden">
+      <button id="boostBtn" class="ctl boost" aria-label="Tăng tốc">TĂNG<br />TỐC</button>
+      <button id="flareBtn" class="ctl flare" aria-label="Thả mồi nhiệt">MỒI<br />NHIỆT</button>
+      <button id="fireBtn" class="ctl fire" aria-label="Phóng tên lửa">TÊN<br />LỬA</button>
+    </div>
+
+    <section id="start" class="screen start">
+      <div class="panel">
+        <h1>Sky Guardian</h1>
+        <p class="tagline">Bảo vệ bầu trời trước phe Liên minh Thép</p>
+        <div class="hangar">
+          <button id="prevPlane" class="arrow" aria-label="Máy bay trước">‹</button>
+          <div class="card">
+            <h2 id="planeName"></h2>
+            <p id="planeMeta" class="meta"></p>
+            <div id="planeStats" class="bars"></div>
+            <p id="planeFact" class="fact"></p>
+          </div>
+          <button id="nextPlane" class="arrow" aria-label="Máy bay sau">›</button>
+        </div>
+        <div class="actions">
+          <button id="playTilt" class="btn primary">Bay bằng nghiêng máy</button>
+          <button id="playTouch" class="btn">Bay bằng cần lái ảo</button>
+        </div>
+        <div class="settings">
+          <div class="sens" id="sensStart" role="group" aria-label="Độ nhạy nghiêng máy">
+            <span>Độ nhạy</span>
+            <button data-sens="low">Thấp</button><button data-sens="mid">Vừa</button><button data-sens="high">Cao</button>
+          </div>
+          <button class="toggle" data-invert aria-pressed="false">Đảo lên/xuống: Tắt</button>
+          <button class="toggle" data-sound aria-pressed="true">Âm thanh: Bật</button>
+        </div>
+        <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt</p>
+        <p id="bestStart" class="best"></p>
+      </div>
+    </section>
+
+    <section id="calibrate" class="screen hidden">
+      <h2>Cầm ngang máy như tay cầm chơi game</h2>
+      <p>Giữ máy ở tư thế thoải mái và yên tay. Xoay như vô lăng để nghiêng cánh, kéo mép trên về phía mình để ngóc mũi lên.</p>
+      <div id="countdown" class="countdown">3</div>
+    </section>
+
+    <section id="pause" class="screen hidden">
+      <h2>Tạm dừng</h2>
+      <div class="sens" id="sensPause" role="group" aria-label="Độ nhạy nghiêng máy">
+        <span>Độ nhạy</span>
+        <button data-sens="low">Thấp</button><button data-sens="mid">Vừa</button><button data-sens="high">Cao</button>
+      </div>
+      <div class="actions">
+        <button id="resumeBtn" class="btn primary">Bay tiếp</button>
+        <button id="recenterBtn" class="btn">Đặt lại tư thế giữa</button>
+        <button class="btn" data-invert aria-pressed="false">Đảo lên/xuống: Tắt</button>
+        <button class="btn" data-sound aria-pressed="true">Âm thanh: Bật</button>
+        <button id="quitBtn" class="btn ghost">Về nhà chứa máy bay</button>
+      </div>
+    </section>
+
+    <section id="over" class="screen hidden">
+      <h2 id="overTitle">Hết nhiệm vụ</h2>
+      <div class="stats">
+        <div><span id="overScore">0</span><small>điểm</small></div>
+        <div><span id="overWave">0</span><small>đợt</small></div>
+        <div><span id="overKills">0</span><small>máy bay địch bị hạ</small></div>
+      </div>
+      <p id="overBest" class="best"></p>
+      <p id="overTip" class="tip"></p>
+      <div class="actions row">
+        <button id="againBtn" class="btn primary">Bay lại</button>
+        <button id="homeBtn" class="btn">Đổi máy bay</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="rotate" class="rotate">Xoay ngang điện thoại để bay</div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
