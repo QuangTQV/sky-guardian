@@ -19,7 +19,7 @@ const NOZZLE = () => mat('#4a4744', { roughness: 0.45, metalness: 0.85 });
 function fuselage(profile, color, sx = 1, sy = 1) {
   // LatheGeometry quay quanh trục y; điểm (r, y). Đặt y = -z rồi xoay để mũi về -z.
   const pts = profile.map(([z, r]) => new THREE.Vector2(Math.max(0.001, r), -z)).reverse();
-  const geo = new THREE.LatheGeometry(pts, 16);
+  const geo = new THREE.LatheGeometry(pts, 28);
   geo.rotateX(-Math.PI / 2);
   geo.scale(sx, sy, 1);
   return new THREE.Mesh(geo, mat(color));
@@ -42,10 +42,10 @@ function wings(half, color, y = 0, thick = 0.18, mirror = true) {
 /** Đuôi đứng từ các điểm [z dọc thân, chiều cao y], đặt tại x, nghiêng ra ngoài cant (rad). */
 function fin(pts, color, x = 0, y = 0, cant = 0, thick = 0.16) {
   const shape = new THREE.Shape();
-  pts.forEach(([z, h], i) => (i ? shape.lineTo(-z, h) : shape.moveTo(-z, h)));
+  pts.forEach(([z, h], i) => (i ? shape.lineTo(z, h) : shape.moveTo(z, h)));
   const geo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false });
   geo.translate(0, 0, -thick / 2);
-  geo.rotateY(-Math.PI / 2); // hình x (= -z) → trục -z thật, độ dày theo x
+  geo.rotateY(-Math.PI / 2); // xoay -90° quanh y: trục x của hình → trục z thật (đuôi nằm ở z dương), độ dày theo x
   const m = new THREE.Mesh(geo, mat(color));
   m.position.set(x, y, 0);
   m.rotation.z = -cant;
@@ -272,7 +272,7 @@ function skin(scheme) {
   }
   return skinCache.get(scheme);
 }
-const glass = (gold) => mat(gold ? '#6b5626' : '#16212c', { roughness: 0.06, metalness: 1, envMapIntensity: 1.6 });
+const glass = (gold) => mat(gold ? '#2e2a1c' : '#121a24', { roughness: 0.05, metalness: 1, envMapIntensity: 1.8 });
 const light = (r, g, b) => {
   const key = `light${r},${g},${b}`;
   if (!matCache.has(key)) matCache.set(key, new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: false }));

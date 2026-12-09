@@ -48,7 +48,7 @@ function heightToNormal(hc, strength = 2) {
   return out;
 }
 
-// Lưới tấm vỏ dùng chung: mỗi ô hoạ tiết ứng với 4 m trên thân máy bay.
+// Lưới tấm vỏ dùng chung: mỗi ô hoạ tiết ứng với 6 m trên thân máy bay.
 const SIZE = 512;
 let panelLayout = null;
 function panels() {
@@ -80,8 +80,8 @@ export function panelNormal() {
   const x = hc.getContext('2d');
   x.fillStyle = '#fff';
   x.fillRect(0, 0, SIZE, SIZE);
-  x.strokeStyle = '#555';
-  x.lineWidth = 2;
+  x.strokeStyle = '#8a8a8a';
+  x.lineWidth = 1.5;
   for (const p of panels()) x.strokeRect(p.x + 0.5, p.y + 0.5, p.w, p.h);
   x.fillStyle = '#9a9a9a';
   for (const p of panels()) {
@@ -166,8 +166,8 @@ export function schemeMap(name) {
     x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${0.03 + r() * 0.04})`;
     x.fillRect(r() * SIZE, r() * SIZE, 1 + r() * 3, 1 + r() * 3);
   }
-  x.strokeStyle = 'rgba(20,24,28,0.45)';
-  x.lineWidth = 1.2;
+  x.strokeStyle = 'rgba(20,24,28,0.22)';
+  x.lineWidth = 1;
   for (const p of panels()) x.strokeRect(p.x + 0.5, p.y + 0.5, p.w, p.h);
   const t = tex(c, true);
   mapCache.set(name, t);

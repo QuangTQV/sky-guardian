@@ -1,9 +1,9 @@
 // Gộp các mảnh của một mô hình thành vài khối, mỗi vật liệu một khối, để mỗi máy bay chỉ tốn vài lần vẽ.
-// Đồng thời gán toạ độ hoạ tiết chiếu theo hộp (mỗi 4 m một ô) để sơn và rãnh tấm phủ đều mọi mặt.
+// Đồng thời gán toạ độ hoạ tiết chiếu theo hộp (mỗi 6 m một ô) để sơn và rãnh tấm phủ đều mọi mặt.
 
 import * as THREE from '../../vendor/three/three.module.js';
 
-const TILE = 4;
+const TILE = 6;
 
 function boxUV(pos, nor) {
   const uv = new Float32Array((pos.length / 3) * 2);
