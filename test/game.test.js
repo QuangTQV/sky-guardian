@@ -266,3 +266,63 @@ test('đâm vào núi thì rơi; địa hình khớp giữa logic và đồ ho�
   assert.equal(g.overReason, 'crash');
   assert.equal(groundHeight(9000, 9000), 0, 'ngoài đảo là mặt biển');
 });
+
+// ---------- F-35B cất / hạ cánh thẳng đứng ----------
+import { CINE, PAD, GEAR_H, padGround, vtolPose } from '../src/vtol.js';
+
+test('F-35B bắt đầu bằng cảnh cất cánh thẳng đứng trên sân đỗ, xong thì tự lái và đợt 1 tới', () => {
+  const g = createGame({ plane: 'f35b', seed: 1 });
+  assert.equal(g.cine.kind, 'takeoff');
+  assert.ok(Math.abs(g.player.pos.y - (padGround() + GEAR_H)) < 0.01, 'đứng trên càng');
+  assert.equal(g.player.pos.x, PAD.x);
+  run(g, 4);
+  assert.ok(g.player.stovl > 0.99 && g.player.pos.y > padGround() + 10, 'cửa mở, đang bốc lên thẳng');
+  assert.ok(Math.abs(g.player.pos.z - PAD.z) < 0.01, 'chưa tiến về trước');
+  run(g, CINE.takeoff);
+  assert.equal(g.cine, null);
+  assert.equal(g.player.stovl, 0);
+  assert.equal(g.player.gear, 0);
+  assert.ok(g.player.speed >= g.spec.stats.cruise * 0.8);
+  run(g, 2.5);
+  assert.equal(g.wave, 1);
+  assert.ok(!g.over);
+});
+
+test('máy bay khác không có cảnh cất cánh; F-35B có thể chạm để bỏ qua', () => {
+  assert.equal(createGame({ plane: 'f35', seed: 1 }).cine, null);
+  const g = createGame({ plane: 'f35b', seed: 1 });
+  g.cine.skip = true;
+  step(g, idle, 1 / 60);
+  assert.equal(g.cine, null);
+  assert.ok(g.player.pos.y > 200);
+});
+
+test('F-35B về căn cứ hạ cánh thẳng đứng sau nhiệm vụ đánh chặn và được hồi đầy', () => {
+  const g = createGame({ plane: 'f35b', seed: 1, cine: false });
+  g.wave = 3;
+  g.mission = 'intercept';
+  g.nextWaveAt = null;
+  g.enemies = [];
+  g.player.hp = 20;
+  g.player.missiles = 0;
+  step(g, idle, 1 / 60);
+  assert.equal(g.cine.kind, 'land');
+  run(g, CINE.land - 1.5);
+  assert.ok(Math.abs(g.player.pos.y - (padGround() + GEAR_H)) < 0.5, 'đã chạm đất');
+  run(g, 1.6);
+  assert.equal(g.cine.kind, 'takeoff');
+  assert.equal(g.player.hp, g.player.maxHp);
+  assert.equal(g.player.missiles, g.spec.stats.missiles);
+});
+
+test('đường bay cất/hạ cánh liền mạch, không giật', () => {
+  for (const kind of ['takeoff', 'land']) {
+    let prev = vtolPose(kind, 0);
+    for (let t = 0.02; t <= CINE[kind]; t += 0.02) {
+      const q = vtolPose(kind, t);
+      const d = Math.hypot(q.pos.x - prev.pos.x, q.pos.y - prev.pos.y, q.pos.z - prev.pos.z);
+      assert.ok(d < 4, `${kind} t=${t.toFixed(2)} nhảy ${d.toFixed(2)} m`);
+      prev = q;
+    }
+  }
+});

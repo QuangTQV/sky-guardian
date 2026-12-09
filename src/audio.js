@@ -168,7 +168,8 @@ export function createAudio() {
       const now = ctx.currentTime;
       const playing = g && !g.over;
       const p = g?.player;
-      const k = playing ? (p.speed - g.spec.stats.cruise * 0.55) / g.spec.stats.max : 0;
+      // F-35B bay treo: tốc độ gần 0 nhưng động cơ và quạt nâng chạy gần hết công suất.
+      const k = playing ? Math.max((p.speed - g.spec.stats.cruise * 0.55) / g.spec.stats.max, (p.fan ?? 0) * 0.75) : 0;
       jet.out.gain.setTargetAtTime(playing ? 0.18 + k * 0.25 + (p.boosting ? 0.12 : 0) : 0, now, 0.15);
       jet.lp.frequency.setTargetAtTime(400 + k * 900 + (playing && p.boosting ? 900 : 0), now, 0.15);
       jet.hum.frequency.setTargetAtTime(60 + k * 60, now, 0.2);

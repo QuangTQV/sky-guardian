@@ -6,6 +6,7 @@ import {
   DEG, add, angleBetween, clamp, dist, forwardOf, len, makeRng, norm, rotateToward, scale, sub, v3, wrapAngle, yawPitchOf,
 } from './math.js';
 import { groundHeight } from './islands.js';
+import { CINE, vtolPose } from './vtol.js';
 
 /** Bán kính vùng tác chiến tính từ căn cứ (gốc toạ độ). */
 export const ARENA_R = 4500;
@@ -33,10 +34,10 @@ export const ACE_NAMES = ['Bão Thép', 'Diều Hâu Đen', 'Sói Xám', 'Rắn 
 export const STREAK_WINDOW = 7;
 const DODGE_BONUS = 150;
 
-export function createGame({ plane = 'f16', seed = Date.now() } = {}) {
+export function createGame({ plane = 'f16', seed = Date.now(), cine = true } = {}) {
   const spec = AIRCRAFT[plane] ?? AIRCRAFT.f16;
   const s = spec.stats;
-  return {
+  const g = {
     rng: makeRng(seed),
     t: 0,
     spec,
@@ -56,6 +57,9 @@ export function createGame({ plane = 'f16', seed = Date.now() } = {}) {
       missileCd: 0,
       lock: { target: null, t: 0, locked: false },
       firing: false,
+      stovl: 0,
+      gear: 0,
+      fan: 0,
     },
     enemies: [],
     missiles: [],
@@ -83,7 +87,68 @@ export function createGame({ plane = 'f16', seed = Date.now() } = {}) {
     killT: -9,
     killMult: 1,
     overReason: null,
+    /** Cảnh dàn dựng đang chạy (F-35B cất/hạ cánh thẳng đứng): { kind, t, skip }. */
+    cine: null,
+    /** Thời điểm người chơi bắt đầu tự lái (sau cảnh cất cánh). */
+    playT: 0,
   };
+  if (spec.stovl && cine) startCine(g, 'takeoff');
+  return g;
+}
+
+// ---------- cảnh cất / hạ cánh thẳng đứng ----------
+
+function startCine(g, kind) {
+  g.cine = { kind, t: 0, skip: false };
+  g.nextWaveAt = null;
+  g.missiles = [];
+  g.flares = [];
+  g.tracers = [];
+  g.player.lock = { target: null, t: 0, locked: false };
+  g.player.firing = false;
+  applyPose(g);
+  if (kind === 'land') toast(g, 'Về căn cứ hạ cánh thẳng đứng, tiếp đạn', 'good');
+}
+
+function applyPose(g) {
+  const p = g.player;
+  const q = vtolPose(g.cine.kind, g.cine.t, g.spec.stats.cruise);
+  p.pos = { ...q.pos };
+  p.yaw = q.yaw;
+  p.pitch = q.pitch;
+  p.bank = q.bank;
+  p.speed = q.speed;
+  p.stovl = q.stovl;
+  p.gear = q.gear;
+  p.fan = q.fan;
+  g.cine.phase = q.phase;
+}
+
+function updateCine(g, dt) {
+  const c = g.cine;
+  c.t += c.skip ? 99 : dt;
+  c.skip = false;
+  g.warn = { missile: false, low: false, out: false };
+  if (c.t < CINE[c.kind]) return applyPose(g);
+  if (c.kind === 'land') {
+    // Đứng trên sân đỗ: hồi đầy máu, nạp đủ tên lửa và mồi nhiệt, rồi cất cánh lại.
+    const p = g.player;
+    p.hp = p.maxHp;
+    p.missiles = g.spec.stats.missiles;
+    p.flares = FLARES;
+    p.boost = 1;
+    toast(g, 'Đã tiếp đạn, hồi đầy máu', 'good');
+    startCine(g, 'takeoff');
+    return;
+  }
+  c.t = CINE.takeoff;
+  applyPose(g);
+  const p = g.player;
+  p.speed = Math.max(p.speed, g.spec.stats.cruise * 0.8);
+  p.stovl = p.gear = p.fan = 0;
+  g.cine = null;
+  g.playT = g.t;
+  g.nextWaveAt = g.t + 2;
 }
 
 const rand = (g, lo, hi) => lo + g.rng() * (hi - lo);
@@ -105,6 +170,10 @@ export function step(g, input, dtRaw) {
   const dt = Math.min(dtRaw, 0.05);
   g.t += dt;
   g.toasts = g.toasts.filter((t) => t.until > g.t);
+  if (g.cine) {
+    updateCine(g, dt);
+    return g;
+  }
   updatePlayer(g, input, dt);
   updateLock(g, dt);
   updateGun(g, dt);
@@ -631,6 +700,8 @@ function updateWaves(g) {
     toast(g, `Hoàn thành đợt ${g.wave} +${bonus}`, 'good');
     g.events.push({ type: 'wave_clear', wave: g.wave });
     g.nextWaveAt = g.t + 4;
+    // F-35B về căn cứ hạ cánh thẳng đứng sau mỗi nhiệm vụ đánh chặn hoặc hạ át chủ bài.
+    if (g.spec.stovl && g.mission !== 'dogfight') startCine(g, 'land');
   }
   if (g.nextWaveAt != null && g.t >= g.nextWaveAt) {
     g.nextWaveAt = null;

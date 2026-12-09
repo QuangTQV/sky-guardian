@@ -341,7 +341,7 @@ const f22 = () => jet({
 });
 
 /** F-35A (dài 15,7 m, sải 10,7 m): thân bầu, một động cơ, cửa hút gió hai bên có gờ DSI, hai đuôi chếch. */
-const f35 = () => jet({
+const F35 = {
   body: [[-7.8, 0.02, 0.02, 0.02, 0, 1.8], [-7, 0.3, 0.25, 0.2, 0, 1.7], [-5.5, 0.7, 0.5, 0.38, 0, 1.8], [-3.5, 1.15, 0.64, 0.5, 0, 2], [0, 1.4, 0.74, 0.56, 0, 2.3], [3.5, 1.35, 0.74, 0.56, 0, 2.4], [6, 1.0, 0.64, 0.55, 0, 2.2], [7.3, 0.68, 0.6, 0.6], [7.6, 0.62, 0.6, 0.6]],
   pods: [{ st: [[-3.9, 0.42, 0.45, 0.45, 0, 1.4], [-1.5, 0.5, 0.52, 0.52, 0, 1.7], [1.5, 0.42, 0.45, 0.45, 0, 2], [3.5, 0.15, 0.2, 0.2, 0.05]], mirror: true, open: true, x: 1.2 }],
   canopy: [[-6.0, 0.02, 0.02, 0.02, 0.5], [-5.3, 0.42, 0.46, 0.05, 0.5], [-4.3, 0.48, 0.6, 0.05, 0.5], [-3.1, 0.42, 0.52, 0.05, 0.5], [-2.2, 0.25, 0.26, 0.05, 0.52], [-1.0, 0.1, 0.1, 0.05, 0.56]],
@@ -352,8 +352,10 @@ const f35 = () => jet({
     [[1.0, 5.0, 7.6, -0.05, 0.035], [3.4, 6.5, 7.5, -0.05, 0.03]],
   ],
   fins: [{ sec: [[-0.6, 3.0, 6.9, 0.04], [2.7, 5.3, 6.4, 0.035]], x: 1.15, y: 0.42, cant: 0.42, mirror: true }],
-  nozzles: [{ x: 0, y: 0, z: 7.5, r: 0.62, len: 0.9, petals: 16 }],
-});
+};
+const f35 = () => jet({ ...F35, nozzles: [{ x: 0, y: 0, z: 7.5, r: 0.62, len: 0.9, petals: 16 }] });
+/** F-35B: cùng khung F-35A nhưng miệng phụt xoay và các cửa quạt nâng là phần động, dựng riêng trong stovlRig(). */
+const f35b = () => jet(F35);
 
 /** Su-57 (dài 20,1 m, sải 14,1 m): thân dẹt rộng, hai động cơ cách xa, gờ gốc cánh di động, đuôi nhỏ chếch. */
 const su57 = () => jet({
@@ -421,11 +423,11 @@ const bomber = () => jet({
   nozzles: [{ x: 5.5, y: -0.35, z: 1.5, r: 0.44, len: 0.5, petals: 0 }, { x: 10, y: 0.05, z: 3.8, r: 0.44, len: 0.5, petals: 0 }],
 });
 
-const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, su57, rafale, drone, bomber };
+const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, drone, bomber };
 
 // Sơn theo từng loại (không có phù hiệu quốc gia). Kính phủ vàng cho các loại có lớp phủ thật.
-const PAINT = { bomber: 'enemy', mig21: 'metal', f5e: 'gray2', f16: 'gray2', su30: 'splinter', su35: 'splinter', f22: 'ghost', f35: 'dark', su57: 'pixel', rafale: 'rafale', drone: 'drone' };
-const GOLD_GLASS = new Set(['f16', 'f22', 'f35']);
+const PAINT = { bomber: 'enemy', mig21: 'metal', f5e: 'gray2', f16: 'gray2', su30: 'splinter', su35: 'splinter', f22: 'ghost', f35: 'dark', f35b: 'dark', su57: 'pixel', rafale: 'rafale', drone: 'drone' };
+const GOLD_GLASS = new Set(['f16', 'f22', 'f35', 'f35b']);
 
 /** Dựng máy bay hoàn chỉnh: gom hình theo vật liệu (vài lượt vẽ), thêm đèn hàng hải và đèn đuôi địch. */
 export function aircraftModel(type, color, enemy = false) {
@@ -486,9 +488,118 @@ export function aircraftModel(type, color, enemy = false) {
     g.userData.prop = prop;
   }
   g.userData.nozzles = nozzles;
+  if (type === 'f35b') stovlRig(g, matFor.paint);
   g.userData.tips = [right.clone(), right.clone().setX(-right.x)];
   g.userData.lights = lights;
   return g;
+}
+
+/** Tô một màu cho vật liệu dùng màu theo đỉnh (vật liệu miệng phụt). */
+function tint(geo, hex) {
+  const c = new THREE.Color(hex);
+  const n = geo.attributes.position.count;
+  const a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return geo;
+}
+
+/**
+ * Phần động của F-35B (STOVL): cửa quạt nâng lớn sau buồng lái (bản lề phía sau, mở lên),
+ * cánh quạt nâng, hai cửa hút gió phụ, hai cửa bụng mở sang hai bên, miệng phụt xoay ba khớp
+ * (3BSM, xoay xuống khoảng 95°) và càng đáp. userData.stovl(k, t) đặt cấu hình, k: 0 → 1.
+ */
+function stovlRig(g, paint) {
+  const add = (mesh, parent = g) => {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const pivot = (x, y, z, parent = g) => {
+    const p = new THREE.Group();
+    p.position.set(x, y, z);
+    parent.add(p);
+    return p;
+  };
+  const dark = MATS.dark();
+  const frame = mat('#9aa0a6', { roughness: 0.5, metalness: 0.4 });
+
+  // Cửa quạt nâng: tấm cong dài 2,6 m, bản lề ở mép sau (z = 1,6).
+  const doorGeo = loft([[0, 0.05, 0.012, 0.012, 0, 2], [0.18, 0.46, 0.035, 0.02, 0, 4], [2.4, 0.5, 0.035, 0.02, 0, 4], [2.6, 0.42, 0.02, 0.02, 0, 4]], { seg: 24, sub: 2 });
+  doorGeo.translate(0, 0, -2.6);
+  const door = pivot(0, 0.78, 1.6);
+  add(new THREE.Mesh(doorGeo, paint), door);
+  // Hốc quạt và cánh quạt (chỉ hiện khi cửa mở).
+  const well = add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.02, 28).scale(1, 1, 2.3), dark));
+  well.position.set(0, 0.752, 0.3);
+  const fan = pivot(0, 0.762, 0.3);
+  const blade = new THREE.BoxGeometry(0.06, 0.012, 0.44).translate(0, 0, 0.27);
+  const blades = [];
+  for (let i = 0; i < 18; i++) blades.push(blade.clone().rotateY((i / 18) * Math.PI * 2));
+  blades.push(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16));
+  add(new THREE.Mesh(mergeGeos(blades), mat('#6c7076', { roughness: 0.35, metalness: 0.85 })), fan);
+
+  // Hai cửa hút gió phụ sau cửa lớn.
+  const aux = [-1, 1].map((sx) => {
+    const p = pivot(sx * 0.27, 0.77, 2.75);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.025, 0.8).translate(0, 0, -0.4), paint), p);
+    return p;
+  });
+  // Cửa bụng của luồng quạt: bản lề ở mép ngoài, mở xuống hai bên.
+  const bellyWell = add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 1.9), dark));
+  bellyWell.position.set(0, -0.575, 0.35);
+  const belly = [-1, 1].map((sx) => {
+    const p = pivot(sx * 0.6, -0.59, 0.35);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.03, 2.0).translate(-sx * 0.29, 0, 0), paint), p);
+    return p;
+  });
+
+  // Miệng phụt xoay ba khớp: mỗi khớp một khối cầu che khe hở khi gập.
+  const NZ = '#6f6c68';
+  const segGeo = tint(new THREE.CylinderGeometry(0.6, 0.6, 0.42, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.21), NZ);
+  const ball = tint(new THREE.SphereGeometry(0.6, 24, 12), NZ);
+  const nozMat = MATS.nozzle();
+  const segs = [];
+  let parent = g;
+  let z = 7.5;
+  for (let i = 0; i < 3; i++) {
+    const s = pivot(0, 0, z, parent);
+    add(new THREE.Mesh(ball, nozMat), s);
+    if (i < 2) add(new THREE.Mesh(segGeo, nozMat), s);
+    segs.push(s);
+    parent = s;
+    z = 0.4;
+  }
+  const tip = roundNozzle(0, 0, 0, 0.6, 0.85, 16);
+  add(new THREE.Mesh(tip.shell, nozMat), segs[2]);
+  add(new THREE.Mesh(tip.inner, MATS.inner()), segs[2]);
+  g.userData.nozzles = [{ x: 0, y: 0, z: 0.85, r: 0.52, parent: segs[2] }];
+
+  // Càng đáp: càng mũi và hai càng chính, bánh chạm đất ở y = -1,75.
+  const gear = pivot(0, 0, 0);
+  const gearParts = { strut: [], tire: [] };
+  for (const [x, zc, r, top] of [[0, -4.6, 0.25, -0.45], [1.3, 1.6, 0.33, -0.5], [-1.3, 1.6, 0.33, -0.5]]) {
+    const cy = -1.75 + r;
+    gearParts.strut.push(new THREE.CylinderGeometry(0.07, 0.07, top - cy, 8).translate(x, (top + cy) / 2, zc));
+    gearParts.tire.push(new THREE.CylinderGeometry(r, r, r * 0.65, 18).rotateZ(Math.PI / 2).translate(x, cy, zc));
+  }
+  add(new THREE.Mesh(mergeGeos(gearParts.strut), frame), gear);
+  add(new THREE.Mesh(mergeGeos(gearParts.tire), dark), gear);
+  g.userData.gear = gear;
+
+  g.userData.stovl = (k, t) => {
+    const e = k * k * (3 - 2 * k);
+    door.rotation.x = 1.15 * e;
+    for (const a of aux) a.rotation.x = 0.75 * e;
+    belly[0].rotation.z = -1.35 * e;
+    belly[1].rotation.z = 1.35 * e;
+    for (const s of segs) s.rotation.x = 0.553 * e; // 3 × 0,553 ≈ 95°
+    const open = k > 0.02;
+    fan.visible = well.visible = bellyWell.visible = open;
+    fan.rotation.y = t * 40 * k;
+  };
+  g.userData.stovl(0, 0);
 }
 
 // ---------- vũ khí, hiệu ứng ----------

@@ -31,6 +31,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
     ctx.fillRect(0, 0, w, h);
   }
   if (g.over) return;
+  if (g.cine) return drawCine(ctx, g, w, h, k);
 
   // Tâm ngắm: nơi mũi máy bay chỉ tới ở cự ly 600 m.
   const aim = project(add(p.pos, scale(fwdOf(p), 600)), w, h);
@@ -188,8 +189,9 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
     ctx.fill();
   }
 
-  if (hint && g.t < 6) {
-    ctx.globalAlpha = Math.min(1, (6 - g.t) / 1.5);
+  const ht = g.t - g.playT;
+  if (hint && ht < 6) {
+    ctx.globalAlpha = Math.min(1, (6 - ht) / 1.5);
     ctx.fillStyle = 'rgba(15,23,42,0.8)';
     ctx.beginPath();
     ctx.roundRect(w / 2 - 190 * k, h * 0.62, 380 * k, 58 * k, 12 * k);
@@ -203,6 +205,41 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
     ctx.fillText(hint[1], w / 2, h * 0.62 + 40 * k);
     ctx.globalAlpha = 1;
   }
+}
+
+/** Khung điện ảnh cho cảnh cất/hạ cánh thẳng đứng: hai dải đen, tên máy bay, giai đoạn, độ cao. */
+function drawCine(ctx, g, w, h, k) {
+  const bar = h * 0.1;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, bar);
+  ctx.fillRect(0, h - bar, w, bar);
+  ctx.shadowBlur = 4;
+  const x = 28 * k;
+  const y = h - bar - 46 * k;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `800 ${17 * k}px ${FONT}`;
+  ctx.fillText(g.spec.name, x, y);
+  ctx.fillStyle = GOLD;
+  ctx.font = `700 ${12 * k}px ${FONT}`;
+  ctx.fillText(g.cine.kind === 'land' ? 'HẠ CÁNH THẲNG ĐỨNG' : 'CẤT CÁNH THẲNG ĐỨNG', x, y + 20 * k);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = `${11.5 * k}px ${FONT}`;
+  const agl = Math.max(0, Math.round(g.player.pos.y - 20));
+  ctx.fillText(`${g.cine.phase ?? ''} · ${agl} m · ${Math.round(g.player.speed * 3.6)} km/h`, x, y + 38 * k);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.font = `600 ${11 * k}px ${FONT}`;
+  ctx.fillText('Chạm màn hình để bỏ qua ›', w - 24 * k, h - bar / 2);
+  ctx.textAlign = 'center';
+  ctx.font = `600 ${13 * k}px ${FONT}`;
+  g.toasts.forEach((tt, i) => {
+    ctx.globalAlpha = Math.min(1, (tt.until - g.t) * 3);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(tt.text, w / 2, bar + 26 * k + i * 22 * k);
+    ctx.globalAlpha = 1;
+  });
 }
 
 function drawTopBar(ctx, g, w, k) {

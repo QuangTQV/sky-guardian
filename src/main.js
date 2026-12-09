@@ -156,6 +156,12 @@ function tuneQuality(raw) {
 }
 
 let slowUntil = 0;
+// Chạm hoặc bấm phím bất kỳ để bỏ qua cảnh cất/hạ cánh (trừ khi bấm vào nút như tạm dừng).
+const skipCine = (e) => {
+  if (running && !paused && game?.cine && !e.target?.closest?.('button')) game.cine.skip = true;
+};
+addEventListener('pointerdown', skipCine);
+addEventListener('keydown', skipCine);
 function loop(now) {
   const raw = (now - last) / 1000;
   const dtReal = Math.min(raw, 0.05);

@@ -17,6 +17,7 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 |---|---|---|
 | `src/game.js` | Logic và trạng thái | Không dùng `window`, `document`, Three.js. Ngẫu nhiên đi qua `g.rng` (có seed). Hiệu ứng một lần đẩy vào `g.events`. |
 | `src/islands.js` | Địa hình | Hàm thuần: `ISLANDS` và `groundHeight(x, z)`. Logic va chạm và `gfx/terrain.js` cùng đọc từ đây, nên đổi đảo ở một chỗ là cả hai khớp. |
+| `src/vtol.js` | Cảnh F-35B | `vtolPose(kind, t)` trả tư thế và ba hệ số `stovl` (cửa, miệng phụt), `gear`, `fan` (bụi, lửa). game.js chép vào `g.player` khi `g.cine` đang chạy; khi đó step bỏ qua điều khiển, vũ khí, địch. Phần động của mô hình ở `stovlRig()` trong models.js (`userData.stovl(k, t)`, `userData.gear`; lửa gắn vào khớp cuối qua `nozzles[].parent`). |
 | `src/math.js` | Vector 3D thuần | Hệ trục như Three.js: y lên, máy bay hướng -z; yaw tăng = rẽ phải, pitch dương = ngóc lên. |
 | `src/aircraft.js` | Dữ liệu máy bay | `stats` là chỉ số game (m/s, độ/giây), không phải số liệu thật. |
 | `src/models.js` | Mô hình 3D | Mũi máy bay về -z, đơn vị mét. Mỗi máy bay là một bảng thông số cho `jet()`: `body` (trạm mặt cắt `[z, nửa rộng, cao trên, sâu dưới, y, n]`), `pods` (cửa hút gió, khoang động cơ), `canopy`, `wings` (`[x, z mép trước, z mép sau, y, tỉ lệ dày]`), `fins` (h âm = chân cắm vào thân), `nozzles`, `missiles`. Hình được gom theo vật liệu; sơn chiếu triplanar nên không cần UV. Máy bay tàng hình không mang tên lửa ngoài. |

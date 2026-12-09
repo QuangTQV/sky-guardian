@@ -116,6 +116,25 @@ export const AIRCRAFT = {
     stats: { cruise: 165, max: 250, turn: 48, roll: 220, hp: 110, missiles: 4, gun: 10 },
     color: '#7d858c',
   },
+  f35b: {
+    id: 'f35b',
+    name: 'F-35B Lightning II',
+    origin: 'Mỹ',
+    maker: 'Lockheed Martin',
+    firstFlight: 2008,
+    role: 'Tiêm kích tàng hình cất cánh ngắn, hạ cánh thẳng đứng (STOVL)',
+    topSpeed: 'Mach 1,6',
+    length: 15.6,
+    stealth: true,
+    stovl: true,
+    facts: [
+      'Động cơ F135 dẫn động quạt nâng sau buồng lái qua một trục; miệng phụt phía sau xoay xuống khoảng 95° để máy bay bay treo.',
+      'Lần hạ cánh thẳng đứng đầu tiên diễn ra vào tháng 3 năm 2010.',
+      'Dùng trên tàu đổ bộ và tàu sân bay cỡ nhỏ không có máy phóng.',
+    ],
+    stats: { cruise: 160, max: 240, turn: 46, roll: 210, hp: 110, missiles: 4, gun: 10 },
+    color: '#7d858c',
+  },
   su57: {
     id: 'su57',
     name: 'Su-57',
@@ -153,7 +172,7 @@ export const AIRCRAFT = {
 };
 
 /** Thứ tự trong nhà chứa: từ thế hệ cũ đến mới. */
-export const AIRCRAFT_ORDER = ['f5e', 'mig21', 'f16', 'su30', 'rafale', 'su35', 'f35', 'su57', 'f22'];
+export const AIRCRAFT_ORDER = ['f5e', 'mig21', 'f16', 'su30', 'rafale', 'su35', 'f35', 'f35b', 'su57', 'f22'];
 
 /** Phe địch hư cấu, không gắn với quốc gia có thật. */
 export const ENEMY_FACTION = 'Liên minh Thép';

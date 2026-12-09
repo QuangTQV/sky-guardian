@@ -51,8 +51,11 @@ Có thể đổi độ nhạy, đảo chiều lên/xuống và bật/tắt âm t
 | Rafale | Pháp | 1986 | Linh hoạt, nhiều tên lửa |
 | Su-35S | Nga | 2008 | Nhanh, bền, rẽ gắt |
 | F-35A Lightning II | Mỹ | 2006 | Tàng hình |
+| F-35B Lightning II | Mỹ | 2008 | Tàng hình, cất cánh và hạ cánh thẳng đứng |
 | Su-57 | Nga | 2010 | Tàng hình, nhanh, rẽ gắt |
 | F-22A Raptor | Mỹ | 1997 | Tàng hình, nhanh nhất |
+
+**F-35B:** ván chơi mở đầu bằng cảnh cất cánh thẳng đứng từ sân đỗ của đảo căn cứ. Cửa quạt nâng sau buồng lái và hai cửa bụng mở ra, miệng phụt xoay ba khớp gập xuống khoảng 95°, máy bay bốc thẳng lên, bay treo, rồi tăng tốc chuyển sang bay bằng, thu càng, đóng cửa. Sau mỗi nhiệm vụ đánh chặn hoặc hạ át chủ bài, F-35B về căn cứ hạ cánh thẳng đứng để tiếp đạn và hồi đầy máu, rồi cất cánh lại. Chạm màn hình để bỏ qua cảnh.
 
 **Tàng hình:** lái máy bay tàng hình thì tiêm kích địch chỉ phóng tên lửa được ở cự ly gần hơn (1,5 km thay vì 2,6 km). Ngược lại, khoá tiêm kích tàng hình của địch mất khoảng 1,7 giây thay vì 1 giây. Phe địch dùng cùng các kiểu máy bay nhưng sơn xám đen, mép đuôi đỏ.
 
@@ -78,6 +81,7 @@ Game không dùng logo, phù hiệu quốc gia hay thương hiệu của hãng c
 index.html, style.css   Khung trang và các màn hình (nhà chứa máy bay, hiệu chỉnh, tạm dừng, kết thúc)
 src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên lửa, mồi nhiệt, AI địch, nhiệm vụ theo đợt, liên hoàn (không đụng DOM)
 src/islands.js          Hàm độ cao địa hình dùng chung cho va chạm và đồ hoạ
+src/vtol.js             Đường bay cảnh cất / hạ cánh thẳng đứng của F-35B (hàm thuần theo thời gian)
 src/math.js             Vector 3D, góc, số ngẫu nhiên có seed
 src/aircraft.js         Thông tin và chỉ số các máy bay, tên phe địch
 src/models.js           Mô hình 3D dựng bằng code theo kích thước thật: thân theo mặt cắt, cánh có biên dạng, buồng lái có phi công
@@ -97,6 +101,6 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 ## Hướng phát triển
 
 - Nhiệm vụ thêm: hộ tống máy bay vận tải, đánh chặn tên lửa hành trình.
-- Mở khoá máy bay theo tiến độ (hiện cả 9 chiếc đều chọn được ngay), thêm MiG-29, Su-27, F-15, Eurofighter Typhoon, J-20.
+- Mở khoá máy bay theo tiến độ (hiện cả 10 chiếc đều chọn được ngay), thêm MiG-29, Su-27, F-15, Eurofighter Typhoon, J-20.
 - Chế độ huấn luyện: bay qua vòng, cất hạ cánh trên đường băng của đảo căn cứ.
 - Thời tiết: ban đêm, mây dày, mưa.

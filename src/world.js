@@ -13,6 +13,7 @@ import { createPost } from './gfx/post.js';
 import { glowTexture, puffTexture } from './gfx/textures.js';
 import { baseIsland, forest, islandTerrain } from './gfx/terrain.js';
 import { ISLANDS } from './islands.js';
+import { padGround } from './vtol.js';
 
 const PRESET_NAMES = Object.keys(PRESETS);
 
@@ -213,12 +214,13 @@ export function createWorld(canvas) {
       f.rotation.x = -Math.PI / 2;
       f.position.set(n.x, n.y, n.z);
       f.renderOrder = 4;
-      model.add(f);
+      const host = n.parent ?? model; // F-35B: lửa gắn vào khớp cuối của miệng phụt xoay
+      host.add(f);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(3, 1.6, 0.7), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       glow.position.set(n.x, n.y, n.z + 0.3);
       glow.scale.setScalar(n.r * 5);
       glow.renderOrder = 4;
-      model.add(glow);
+      host.add(glow);
       list.push({ f, glow, r: n.r });
     }
     return list;
@@ -359,6 +361,28 @@ export function createWorld(canvas) {
     o.position.set(a.pos.x, a.pos.y, a.pos.z);
     o.rotation.set(a.pitch, -a.yaw, -a.bank, 'YXZ');
     if (o.userData.prop) o.userData.prop.rotation.z = t * 40;
+    o.userData.stovl?.(a.stovl ?? 0, t);
+    const gear = o.userData.gear;
+    if (gear) {
+      gear.visible = (a.gear ?? 0) > 0.02;
+      gear.scale.set(1, Math.max(0.02, a.gear ?? 0), 1);
+    }
+  }
+
+  /** Luồng phụt của F-35B quét mặt đất: bụi và hơi nóng toả tròn dưới bụng máy bay. */
+  const DUST = [0.62, 0.58, 0.52];
+  function vtolDust(p, ground, dt) {
+    const h = p.pos.y - ground;
+    if (p.fan < 0.2 || h > 55) return;
+    const k = p.fan * (1 - h / 55);
+    const n = Math.min(12, Math.round(k * 160 * dt) + (rnd() < k ? 1 : 0));
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2;
+      const sp = 18 + rnd() * 26;
+      smoke.emit({ x: p.pos.x + Math.sin(a) * 3, y: ground + 0.8, z: p.pos.z + Math.cos(a) * 3, vx: Math.sin(a) * sp, vy: 1 + rnd() * 3, vz: Math.cos(a) * sp, drag: 1.4, life: 1.4 + rnd() * 1.4, size: 3 + rnd() * 3, grow: 9, color: DUST, alpha: 0.42 * k });
+    }
+    // lửa phụt chạm mặt bê tông khi còn sát đất
+    if (h < 14 && rnd() < k) fire.emit({ x: p.pos.x + (rnd() - 0.5) * 2, y: ground + 0.5, z: p.pos.z + 7.5 + (rnd() - 0.5) * 2, vx: (rnd() - 0.5) * 30, vz: (rnd() - 0.5) * 30, drag: 3, life: 0.25, size: 2.5, grow: 6, fire: true, alpha: 0.5 * k });
   }
 
   function setFlames(list, power, mat) {
@@ -385,7 +409,8 @@ export function createWorld(canvas) {
     setPlayer(g.spec.id);
     placePlane(playerModel, p, g.t);
     playerModel.visible = !g.over;
-    setFlames(flames, p.boosting ? 1 : 0.25, playerFlame);
+    setFlames(flames, p.boosting ? 1 : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
+    if (g.cine) vtolDust(p, padY, dt);
 
     alive.clear();
     sync(g.enemies, makeEnemy, (o, e) => placePlane(o, e, g.t), alive);
@@ -453,6 +478,11 @@ export function createWorld(canvas) {
     tracerGeo.attributes.position.needsUpdate = true;
     tracerGeo.attributes.color.needsUpdate = true;
 
+    if (g.cine) {
+      cineCamera(g, dt);
+      finishFrame();
+      return;
+    }
     // Camera bám đuôi: phía sau, hơi cao, nghiêng theo cánh một nửa cho cảm giác lượn mà không chóng mặt.
     const v = fwdOf(p);
     const fwd = new THREE.Vector3(v.x, v.y, v.z);
@@ -477,6 +507,33 @@ export function createWorld(canvas) {
 
     finishFrame();
   }
+
+  /**
+   * Camera điện ảnh cho cảnh cất/hạ cánh thẳng đứng: quay chậm quanh máy bay từ thấp,
+   * lùi xa dần khi máy bay tăng tốc; cuối cảnh cất cánh trượt về vị trí bám đuôi để nối mượt.
+   */
+  function cineCamera(g, dt) {
+    const p = g.player;
+    const c = g.cine;
+    const take = c.kind === 'takeoff';
+    const a = (take ? 2.4 : 0.9) + c.t * 0.16;
+    const dist = 26 + p.speed * 0.12;
+    const want = tmp.set(p.pos.x + Math.sin(a) * dist, Math.max(padY + 2.5, p.pos.y + (take ? 2 : 6)), p.pos.z + Math.cos(a) * dist);
+    if (take) {
+      // 2 giây cuối: trộn dần sang camera bám đuôi
+      const k = Math.max(0, Math.min(1, (c.t - 10) / 2));
+      const v = fwdOf(p);
+      const chase = new THREE.Vector3(p.pos.x - v.x * (21 + p.speed * 0.03), p.pos.y - v.y * 21 + 5, p.pos.z - v.z * (21 + p.speed * 0.03));
+      want.lerp(chase, k * k);
+    }
+    camPos.lerp(want, dt === 0 || c.t < 0.05 ? 1 : 1 - Math.exp(-dt * 4));
+    camera.position.copy(camPos);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(p.pos.x, p.pos.y + 0.5, p.pos.z);
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+  }
+  const padY = padGround();
 
   const sunP = new THREE.Vector3();
   function finishFrame() {
