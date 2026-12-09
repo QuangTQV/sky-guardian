@@ -39,10 +39,16 @@ function wings(half, color, y = 0, thick = 0.18, mirror = true) {
   return g;
 }
 
-/** Đuôi đứng từ các điểm [z dọc thân, chiều cao y], đặt tại x, nghiêng ra ngoài cant (rad). */
-function fin(pts, color, x = 0, y = 0, cant = 0, thick = 0.16) {
+/**
+ * Đuôi đứng từ các điểm [z dọc thân, chiều cao y], điểm đầu và cuối là chân đuôi. Chân được kéo dài
+ * xuống thêm `root` mét để cắm ngập vào thân (thân thon dần về sau nên không để hở khe).
+ */
+function fin(pts, color, x = 0, y = 0, cant = 0, thick = 0.16, root = 0.8) {
   const shape = new THREE.Shape();
-  pts.forEach(([z, h], i) => (i ? shape.lineTo(z, h) : shape.moveTo(z, h)));
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const outline = [...pts, [last[0], last[1] - root], [first[0], first[1] - root]];
+  outline.forEach(([z, h], i) => (i ? shape.lineTo(z, h) : shape.moveTo(z, h)));
   const geo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false });
   geo.translate(0, 0, -thick / 2);
   geo.rotateY(-Math.PI / 2); // xoay -90° quanh y: trục x của hình → trục z thật (đuôi nằm ở z dương), độ dày theo x
@@ -243,7 +249,7 @@ function drone(c) {
   g.add(fuselage([[-4.2, 0.1], [-3.5, 0.45], [-1, 0.55], [2.5, 0.4], [3.6, 0.15]], c));
   g.add(wings([[0.4, -0.6], [7.5, 0.1], [7.5, 0.7], [0.4, 0.9]], c, 0.35, 0.12));
   for (const s of [1, -1]) {
-    const v = fin([[2.4, 0.2], [3.2, 1.6], [3.6, 1.6], [3.6, 0.2]], c, 0, 0.1, s * 0.75, 0.1);
+    const v = fin([[2.4, 0.2], [3.2, 1.6], [3.6, 1.6], [3.6, 0.2]], c, 0, 0.1, s * 0.75, 0.1, 0.3);
     g.add(v);
   }
   const prop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.05), DARK());
