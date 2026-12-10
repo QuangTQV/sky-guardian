@@ -54,7 +54,7 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 - **Vật phẩm:** địch bị hạ có thể rơi quả cầu sáng: xanh lá sửa chữa, vàng +2 tên lửa, xanh dương pháo quá tải 10 giây (bắn nhanh, sát thương gấp đôi). Bay qua để nhặt, vật phẩm tự hút về khi tới gần.
 - **Bộ đàm:** chỉ huy giao nhiệm vụ, khen liên hoàn, cảnh báo khi hư hại; đồng đội và át chủ bài cũng lên tiếng (phụ đề góc dưới bên trái).
 - **Âm thanh:** tổng hợp hoàn toàn bằng code. Động cơ nhiều lớp (gầm, hú tua-bin, buồng đốt tăng lực lách tách), vòng tua có quán tính; gió và rung khung theo tốc độ, lực G; trong buồng lái tiếng ngoài nghẹt lại, nghe tiếng thở qua mặt nạ. Tiếng nổ to nhỏ, trái phải theo vị trí và tới trễ theo tốc độ âm thanh, có tiếng vang ngoài trời; máy bay vụt qua và tên lửa lao tới có hiệu ứng Doppler.
-- **Quân hàm và mở khoá máy bay:** điểm mọi ván cộng dồn thành kinh nghiệm, thăng từ Học viên tới Đại tá. Học viên lái được F-5E, MiG-21, JF-17, F-16; mỗi quân hàm mở thêm vài chiếc, đời mới dần (Thiếu uý: Gripen, J-10C; Trung uý: MiG-29, F/A-18E; Thượng uý: F-14, F-15C, Su-27; Đại uý: Su-30, Typhoon, Rafale; Thiếu tá: KF-21, Su-35; Trung tá: F-35A/B; Thượng tá: J-20, Su-57; Đại tá: F-22). Máy bay chưa mở vẫn xem được hình và thông tin ở nhà chứa. Màn kết thúc báo máy bay vừa mở hoặc còn bao nhiêu điểm tới đợt mở kế tiếp.
+- **Quân hàm và mở khoá máy bay:** điểm mọi ván cộng dồn thành kinh nghiệm, thăng từ Học viên tới Đại tá. Học viên lái được F-5E, MiG-21, JF-17, F-16; mỗi quân hàm mở thêm vài chiếc, đời mới dần (Thiếu uý: Gripen, J-10C; Trung uý: MiG-29, Mirage 2000, F/A-18E; Thượng uý: F-14, F-15C, Su-27; Đại uý: Su-30, MiG-31, Typhoon, Rafale; Thiếu tá: KF-21, Su-34, Su-35; Trung tá: F-117, F-35A/B; Thượng tá: J-20, Su-57, Su-47; Đại tá: F-22). Máy bay chưa mở vẫn xem được hình và thông tin ở nhà chứa. Màn kết thúc báo máy bay vừa mở hoặc còn bao nhiêu điểm tới đợt mở kế tiếp.
 - **Nhiệm vụ hôm nay:** mỗi ngày 3 nhiệm vụ (dễ, vừa, khó) giống nhau cho mọi người, ví dụ hạ 12 mục tiêu, né 6 tên lửa, hạ một át chủ bài, đạt liên hoàn x5. Tiến độ cộng dồn qua các ván trong ngày; xong được thưởng 1.000 / 2.000 / 3.500 điểm kinh nghiệm.
 - **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.
 - **Né tên lửa:** tên lửa địch bám bạn mà hụt thì được cộng 150 điểm.
@@ -95,19 +95,24 @@ Mô hình bay lúc hạ cánh khác lúc không chiến: thả cần thì máy b
 | JAS 39C Gripen | Thuỵ Điển | 1988 | Nhỏ, lăn nhanh, rẽ gắt |
 | J-10C | Trung Quốc | 1998 (dòng J-10) | Cân bằng, rẽ gắt |
 | MiG-29 | Liên Xô | 1977 | Nhanh, rẽ gắt |
+| Mirage 2000-5 | Pháp | 1978 | Cánh tam giác không đuôi ngang, lăn nhanh, rẽ gắt |
 | F/A-18E Super Hornet | Mỹ | 1995 | Bền, nhiều tên lửa |
 | F-14D Tomcat | Mỹ | 1970 | **Cánh cụp xoè** tự đổi góc theo tốc độ, bền, 8 tên lửa, rẽ chậm |
 | F-15C Eagle | Mỹ | 1972 | Rất nhanh, bền, nhiều tên lửa, rẽ kém hơn |
 | Su-27 | Liên Xô | 1977 | Nhanh, bền, né bằng rắn hổ mang |
 | Su-30MK2 | Nga | 1989 | Bền nhất, nhiều tên lửa |
+| MiG-31BM Foxhound | Liên Xô | 1975 | Nhanh nhất game, bền, rẽ rất kém |
+| Su-34 | Nga | 1990 | Hai ghế ngồi cạnh nhau, bọc giáp nên bền nhất, 10 tên lửa, chậm |
 | Eurofighter Typhoon | Anh, Đức, Ý, Tây Ban Nha | 1994 | Rẽ gắt nhất nhóm tiêm kích thường, nhiều tên lửa |
 | Rafale | Pháp | 1986 | Linh hoạt, nhiều tên lửa |
 | KF-21 Boramae | Hàn Quốc | 2022 | Hình dáng giảm phản xạ radar (tàng hình hạn chế) |
 | Su-35S | Nga | 2008 | Nhanh, bền, rẽ gắt |
+| F-117A Nighthawk | Mỹ | 1981 | Tàng hình tốt, chậm (dưới tốc độ âm thanh), **không có pháo** |
 | F-35A Lightning II | Mỹ | 2006 | Tàng hình tốt |
 | F-35B Lightning II | Mỹ | 2008 | Tàng hình tốt, cất cánh và hạ cánh thẳng đứng |
 | J-20 | Trung Quốc | 2011 | Tàng hình khá, **không có pháo** (đúng như thật), 8 tên lửa |
 | Su-57 | Nga | 2010 | Tàng hình hạn chế, nhanh, rẽ gắt |
+| Su-47 Berkut | Nga | 1997 | Mẫu thử nghiệm cánh xuôi ngược, rẽ gắt nhất |
 | F-22A Raptor | Mỹ | 1997 | Tàng hình rất tốt, nhanh nhất |
 
 **J-20:** không có pháo nên pháo không tự bắn; thay vào đó mang 10 tên lửa, vật phẩm pháo quá tải đổi thành tên lửa, không có nâng cấp hay thử thách phụ dính tới pháo. Át chủ bài địch lái J-20 cũng chỉ bắn tên lửa.
@@ -175,7 +180,7 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 ## Hướng phát triển
 
 - Nhiệm vụ thêm: hộ tống máy bay vận tải, phá trận địa tên lửa trên đảo.
-- Thêm MiG-31, Mirage 2000, Tejas.
+- Thêm Tejas, KAAN.
 - Huân chương thành tích, sơn riêng mở theo số giờ bay từng máy bay.
 - Huấn luyện thêm: bay qua vòng, cất cánh bằng máy phóng trên tàu sân bay, hạ cánh ban đêm.
 - Thời tiết: ban đêm, mây dày, mưa.

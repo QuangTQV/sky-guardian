@@ -39,6 +39,16 @@ export const LIVERY = {
   j10c: { pattern: 0, c: ['#7c858d'], under: '#a2aab0', rough: 0.55 },
   // MiG-29: hai tông xám
   mig29: { pattern: 1, c: ['#a3acb3', '#7c868e'], under: '#c4cad0', scale: 2.8, rough: 0.5 },
+  // MiG-31: xám nhạt hai tông kiểu Không quân Nga
+  mig31: { pattern: 1, c: ['#9aa3a9', '#848e95'], under: '#b0b8bd', scale: 4, rough: 0.55, soft: 1 },
+  // Mirage 2000-5: xám xanh hai tông ưu thế trên không
+  mirage2000: { pattern: 1, c: ['#8693a0', '#717e8b'], under: '#a3adb7', scale: 3, rough: 0.55, soft: 1 },
+  // Su-34: xám xanh hai tông kiểu mới, bụng xanh nhạt
+  su34: { pattern: 1, c: ['#6d7d8c', '#8a99a6'], under: '#a9b6c0', scale: 4.5, rough: 0.55, soft: 1 },
+  // F-117: đen mờ, lớp phủ hấp thụ radar loang mảng, vẽ phẳng từng mặt gãy
+  f117: { pattern: 0, c: ['#26292d'], under: '#26292d', rough: 0.55, ram: 1, flat: true },
+  // Su-47: xám xanh đậm loang kiểu mẫu thử nghiệm
+  su47: { pattern: 1, c: ['#3c4650', '#5a646e'], under: '#4b545d', scale: 3, rough: 0.55, soft: 1 },
   // F-14D: sơn chiến thuật hải quân, lưng xám tối hơn bụng
   f14: { pattern: 0, c: ['#717a82'], under: '#8f989f', rough: 0.55 },
   // F-15C: hai tông xám "Mod Eagle", mép mềm
@@ -232,6 +242,8 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null, ow
     // sơn quân sự mờ: nhám hơn giá trị trong bảng một chút, không phủ bóng (trừ lớp phủ tàng hình)
     metalness: liv.metal ?? 0.04, roughness: Math.min(0.9, (liv.rough ?? 0.55) + (liv.metal > 0.5 ? 0 : 0.12)),
     clearcoat: liv.coat ?? 0, clearcoatRoughness: 0.4, envMapIntensity: 1.0, vertexColors: true,
+    // máy bay mặt gãy (F-117): mỗi tam giác một pháp tuyến, cạnh giữa các mặt hiện rõ
+    flatShading: !!liv.flat,
   });
   const U = {
     uC0: { value: col(liv.c[0]) }, uC1: { value: col(liv.c[1]) }, uC2: { value: col(liv.c[2]) }, uC3: { value: col(liv.c[3]) },

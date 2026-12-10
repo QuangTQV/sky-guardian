@@ -41,12 +41,12 @@ export const EMPTY_CAREER = { xp: 0, kills: 0, games: 0, bestWave: 0 };
 export const UNLOCKS = [
   ['f5e', 'mig21', 'jf17', 'f16'],
   ['gripen', 'j10c'],
-  ['mig29', 'fa18e'],
+  ['mig29', 'mirage2000', 'fa18e'],
   ['f14', 'f15c', 'su27'],
-  ['su30', 'typhoon', 'rafale'],
-  ['kf21', 'su35'],
-  ['f35', 'f35b'],
-  ['j20', 'su57'],
+  ['su30', 'mig31', 'typhoon', 'rafale'],
+  ['kf21', 'su34', 'su35'],
+  ['f117', 'f35', 'f35b'],
+  ['j20', 'su57', 'su47'],
   ['f22'],
 ];
 

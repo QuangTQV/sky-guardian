@@ -659,4 +659,29 @@ export const EN = {
   '✈️ Mở khoá máy bay mới: {names}': '✈️ New aircraft unlocked: {names}',
   'Còn {n} điểm nữa mở khoá {names}': '{n} more points to unlock {names}',
   'Nhiệm vụ hôm nay': "Today's contracts",
+  'Tiêm kích đánh chặn tầm xa, hai chỗ ngồi': 'Two-seat long-range interceptor',
+  'Tiêm kích đánh chặn nhanh nhất đang hoạt động; tốc độ tối đa Mach 2,83 bị giới hạn bởi nhiệt độ động cơ.':
+    'The fastest interceptor in service; its Mach 2.83 top speed is limited by engine temperature.',
+  'Radar Zaslon là radar mạng pha quét điện tử thụ động đầu tiên lắp trên tiêm kích.': 'Its Zaslon radar was the first passive electronically scanned array fitted to a fighter.',
+  'Rất nhanh trên đường thẳng nhưng nặng nề khi không chiến quần vòng.': 'Very fast in a straight line but heavy in a turning dogfight.',
+  'Tiêm kích đa năng hạng nhẹ, một động cơ': 'Light single-engine multirole fighter',
+  'Cánh tam giác không đuôi ngang như các đời Mirage trước, nhưng có điều khiển bay bằng điện (fly-by-wire) nên cơ động hơn nhiều.':
+    'A tailless delta like earlier Mirages, but fly-by-wire controls make it far more agile.',
+  'Cửa hút gió nửa tròn hai bên thân có nón chống sốc điều chỉnh luồng khí khi bay siêu âm.': 'The half-round side intakes have shock cones that manage the airflow at supersonic speed.',
+  'Cường kích – tiêm kích bom, hai chỗ ngồi cạnh nhau': 'Strike fighter-bomber, two seats side by side',
+  'Hai phi công ngồi cạnh nhau trong buồng lái bọc giáp titan; khoang đủ rộng để đứng dậy duỗi người trong chuyến bay dài.':
+    'The two crew sit side by side in a titanium-armoured cockpit, roomy enough to stand up and stretch on long flights.',
+  'Mũi dẹt rộng khiến máy bay có biệt danh "thú mỏ vịt"; đuôi giữa kéo dài chứa radar nhìn về phía sau.':
+    'Its wide flat nose earned it the nickname "Platypus"; the long tail stinger houses a rear-facing radar.',
+  'Máy bay cường kích tàng hình': 'Stealth attack aircraft',
+  'Máy bay tàng hình đầu tiên được đưa vào hoạt động; vỏ ghép từ các mặt phẳng gãy góc vì máy tính thời đó chỉ tính được phản xạ radar của mặt phẳng.':
+    'The first operational stealth aircraft; its skin is made of flat facets because computers of the time could only calculate radar reflections from flat surfaces.',
+  'Bay chậm hơn tốc độ âm thanh, không có pháo và không có radar; vũ khí thật là bom dẫn đường laser trong khoang (trong game mang tên lửa để chơi được).':
+    'Subsonic, with no gun and no radar; its real weapons are laser-guided bombs in an internal bay (in the game it carries missiles so it stays playable).',
+  'Không quân Mỹ cho nghỉ hưu chính thức năm 2008.': 'Officially retired by the US Air Force in 2008.',
+  'Máy bay thử nghiệm công nghệ (chỉ chế tạo một chiếc)': 'Technology demonstrator (only one built)',
+  'Cánh xuôi ngược: mép trước chĩa về phía trước, giúp cơ động rất tốt ở góc tấn lớn, nhưng cánh phải làm bằng vật liệu composite để không bị xoắn gãy.':
+    'Forward-swept wings give superb agility at high angles of attack, but they had to be built from composites so they would not twist apart.',
+  'Chỉ có một chiếc được chế tạo, lúc đầu mang tên S-37; kinh nghiệm từ nó được dùng khi phát triển Su-57.':
+    'Only one was built, first named S-37; lessons from it fed into the Su-57.',
 };

@@ -183,28 +183,22 @@ function jet(spec) {
       const [, w, ht, hb, y, n] = sectionAt(st, z);
       P.frame.push(loft([[z - 0.05, w * 1.04 + 0.01, ht * 1.04 + 0.01, hb, y, n], [z + 0.05, w * 1.04 + 0.01, ht * 1.04 + 0.01, hb, y, n]], { seg: 28, sub: 1 }));
     }
-    for (const z of spec.seats ?? []) {
-      const [, , ht, , y] = sectionAt(st, z);
-      const head = y + ht * 0.62;
-      const helmet = loft([[z - 0.15, 0.01], [z - 0.12, 0.09], [z, 0.135], [z + 0.12, 0.11], [z + 0.15, 0.02]], { seg: 12, sub: 2 });
-      helmet.translate(0, head, 0);
-      P.pilot.push(helmet);
-      const visor = loft([[z - 0.16, 0.06, 0.05, 0.05], [z - 0.1, 0.12, 0.07, 0.07]], { seg: 12, sub: 1 });
-      visor.translate(0, head - 0.01, 0);
-      P.visor.push(visor);
-      const torso = loft([[z - 0.05, 0.2, 0.16, 0.16], [z + 0.25, 0.22, 0.18, 0.18]], { seg: 10, sub: 1 });
-      torso.translate(0, head - 0.38, 0);
-      P.pilot.push(torso);
-      const rest = loft([[z + 0.22, 0.17, 0.25, 0.25], [z + 0.36, 0.17, 0.25, 0.25, 0, 5]], { seg: 12, sub: 1 });
-      rest.translate(0, head - 0.05, 0);
-      P.frame.push(rest);
+    // seatX: lệch ngang từng ghế (Su-34 hai ghế ngồi cạnh nhau); mặc định giữa thân
+    for (const [i, z] of (spec.seats ?? []).entries()) {
+      const sx = spec.seatX?.[i] ?? 0;
+      const [, cwid, ht, , y] = sectionAt(st, z);
+      const head = y + ht * 0.62 * (sx ? 0.9 : 1);
+      const put = (list, g) => list.push(g.translate(sx, 0, 0));
+      put(P.pilot, loft([[z - 0.15, 0.01], [z - 0.12, 0.09], [z, 0.135], [z + 0.12, 0.11], [z + 0.15, 0.02]], { seg: 12, sub: 2 }).translate(0, head, 0));
+      put(P.visor, loft([[z - 0.16, 0.06, 0.05, 0.05], [z - 0.1, 0.12, 0.07, 0.07]], { seg: 12, sub: 1 }).translate(0, head - 0.01, 0));
+      put(P.pilot, loft([[z - 0.05, 0.2, 0.16, 0.16], [z + 0.25, 0.22, 0.18, 0.18]], { seg: 10, sub: 1 }).translate(0, head - 0.38, 0));
+      put(P.frame, loft([[z + 0.22, 0.17, 0.25, 0.25], [z + 0.36, 0.17, 0.25, 0.25, 0, 5]], { seg: 12, sub: 1 }).translate(0, head - 0.05, 0));
       // ghế phóng: lưng ghế, hộp dù trên đỉnh, tay kéo phóng vàng đen phía trên đầu; bệ điều khiển hai bên hông
-      const [, cwid] = sectionAt(st, z);
-      P.frame.push(new THREE.BoxGeometry(0.46, 0.78, 0.12).translate(0, head - 0.36, z + 0.42));
-      P.frame.push(new THREE.BoxGeometry(0.4, 0.2, 0.26).translate(0, head + 0.1, z + 0.36));
-      P.warn.push(new THREE.TorusGeometry(0.075, 0.014, 6, 14, Math.PI).translate(0, head + 0.2, z + 0.26));
-      if (cwid > 0.3) {
-        for (const sx of [1, -1]) P.frame.push(new THREE.BoxGeometry(0.1, 0.07, 0.7).translate(sx * (cwid * 0.78), head - 0.52, z + 0.05));
+      put(P.frame, new THREE.BoxGeometry(0.46, 0.78, 0.12).translate(0, head - 0.36, z + 0.42));
+      put(P.frame, new THREE.BoxGeometry(0.4, 0.2, 0.26).translate(0, head + 0.1, z + 0.36));
+      put(P.warn, new THREE.TorusGeometry(0.075, 0.014, 6, 14, Math.PI).translate(0, head + 0.2, z + 0.26));
+      if (cwid > 0.3 && !sx) {
+        for (const k of [1, -1]) P.frame.push(new THREE.BoxGeometry(0.1, 0.07, 0.7).translate(k * (cwid * 0.78), head - 0.52, z + 0.05));
       }
     }
   }
@@ -239,7 +233,7 @@ function jet(spec) {
   if (spec.canopy && spec.seats?.length) {
     const z = spec.seats[0];
     const [, , ht, , y] = sectionAt(spec.canopy, z);
-    eye = new THREE.Vector3(0, y + ht * 0.62 + 0.04, z - 0.08);
+    eye = new THREE.Vector3(spec.seatX?.[0] ?? 0, y + ht * 0.62 + 0.04, z - 0.08);
   }
 
   const nozzles = [];
@@ -1027,6 +1021,143 @@ const f14 = () => jet({
   pitot: [-9.5, 0, 0.6],
 });
 
+/**
+ * MiG-31 (dài 22,7 m, sải 13,5 m): thân dài, cửa hút gió hình hộp rất lớn hai bên, cánh vai có gờ gốc cánh,
+ * hai đuôi đứng, hai vây bụng, buồng lái hai chỗ nối tiếp. Bốn tên lửa tầm xa R-33 nửa chìm dưới bụng.
+ */
+const mig31 = () => jet({
+  body: [[-11.3, 0.02], [-10.4, 0.3, 0.3, 0.26], [-8.8, 0.6, 0.62, 0.52], [-7, 0.7, 0.74, 0.6, 0, 2.2], [-5, 0.72, 0.74, 0.6, 0, 2.4], [-2, 0.74, 0.62, 0.5, 0, 2.8], [2, 0.74, 0.56, 0.46, 0, 3], [6, 0.7, 0.5, 0.45, 0, 3], [9.4, 0.55, 0.42, 0.4, 0, 3], [10.4, 0.4, 0.35, 0.35]],
+  radome: 3,
+  pods: [{
+    st: [[-5.6, 0.5, 0.74, 0.74, -0.05, 7], [-3.5, 0.56, 0.76, 0.76, -0.05, 5], [1, 0.6, 0.7, 0.7, -0.05, 3], [6, 0.6, 0.64, 0.64, -0.05, 2.4], [10.5, 0.6, 0.6, 0.6, -0.05, 2]],
+    mirror: true, open: true, x: 1.1,
+  }],
+  canopy: [[-8.6, 0.02, 0.02, 0.02, 0.62], [-7.9, 0.42, 0.4, 0.05, 0.62], [-6.9, 0.48, 0.55, 0.05, 0.62], [-5.2, 0.46, 0.5, 0.05, 0.63], [-4.0, 0.36, 0.36, 0.05, 0.64], [-2.6, 0.15, 0.15, 0.05, 0.68]],
+  frames: [-7.85, -6.1, -4.5],
+  seats: [-6.8, -5.0],
+  wings: [
+    [[0.9, -4.4, 4.6, 0.3, 0.03], [1.9, -1.0, 4.5, 0.3, 0.035]],
+    [[1.8, -1.0, 4.9, 0.3, 0.04], [6.73, 3.4, 4.9, 0.2, 0.035]],
+    [[1.6, 7.6, 10.6, 0.0, 0.04], [4.4, 9.6, 10.9, 0.0, 0.035]],
+  ],
+  fins: [
+    { sec: [[-0.4, 5.6, 10.6, 0.045], [3.6, 9.0, 10.6, 0.04]], x: 1.4, y: 0.55, cant: 0.08, mirror: true },
+    { sec: [[0.2, 8.0, 10.2, 0.05], [-0.9, 9.0, 10.3, 0.05]], x: 1.3, y: -0.62, cant: -0.3, mirror: true },
+  ],
+  nozzles: [{ x: 1.1, y: -0.05, z: 10.5, r: 0.58, len: 1.0, petals: 18 }],
+  missiles: [
+    { x: 0.5, y: -0.78, z: -1.6, pylon: -0.48, len: 4.15, r: 0.19 },
+    { x: 0.5, y: -0.78, z: 4.0, pylon: -0.48, len: 4.15, r: 0.19 },
+    { x: 3.7, y: -0.05, z: 2.2, pylon: 0.26, len: 3.6, r: 0.12 },
+  ],
+  pitot: [-11.3, 0, 1.0],
+});
+
+/**
+ * Mirage 2000-5 (dài 14,4 m, sải 9,1 m): cánh tam giác không đuôi ngang, cửa hút gió nửa tròn hai bên có nón chống
+ * sốc, gờ nhỏ trên cửa hút gió, đuôi đứng cao, ống tiếp dầu cố định trước kính bên phải.
+ */
+const mirage2000 = () => jet({
+  body: [[-7.2, 0.02], [-6.4, 0.22, 0.22, 0.2], [-5.0, 0.44, 0.46, 0.4], [-3.6, 0.55, 0.58, 0.48, 0, 2.2], [-1.5, 0.62, 0.6, 0.5, 0, 2.4], [1.5, 0.66, 0.56, 0.5, 0, 2.4], [4.5, 0.6, 0.5, 0.48, 0, 2.2], [6.3, 0.5, 0.46, 0.46], [6.7, 0.48, 0.45, 0.45]],
+  radome: 3,
+  pods: [{ st: [[-2.8, 0.32, 0.42, 0.42, -0.05, 1.8], [-1.2, 0.38, 0.46, 0.46, -0.05, 2], [2, 0.3, 0.36, 0.36, 0, 2], [3.6, 0.06, 0.08, 0.08, 0]], mirror: true, open: true, x: 0.8 }],
+  canopy: [[-5.0, 0.02, 0.02, 0.02, 0.44], [-4.5, 0.34, 0.38, 0.05, 0.44], [-3.7, 0.38, 0.5, 0.05, 0.44], [-2.8, 0.33, 0.42, 0.05, 0.44], [-1.7, 0.14, 0.16, 0.05, 0.48]],
+  frames: [-4.45],
+  seats: [-3.6],
+  wings: [
+    [[0.95, -2.4, -1.3, 0.14, 0.04], [1.4, -2.0, -1.3, 0.14, 0.04]],
+    [[0.55, -2.0, 5.9, -0.12, 0.04], [4.56, 4.4, 5.6, -0.15, 0.03]],
+  ],
+  fins: [{ sec: [[-0.5, 2.4, 6.4, 0.045], [2.9, 5.2, 6.3, 0.04]], y: 0.45 }],
+  nozzles: [{ x: 0, y: 0, z: 6.7, r: 0.42, len: 0.6, petals: 14 }],
+  missiles: [{ x: 3.4, y: -0.45, z: 3.6, pylon: -0.15 }, { x: 0.9, y: -0.85, z: 1.5, pylon: -0.5 }],
+  sensors: [{ kind: 'probe', at: [0.32, 0.5, -4.4, -6.3] }],
+  pitot: [-7.2, 0, 0.8],
+  extra(P) {
+    // nón chống sốc nửa vòng trong mỗi cửa hút gió
+    const cone = loft([[-3.3, 0.01], [-2.95, 0.12], [-2.6, 0.2]], { seg: 16, sub: 2 }).scale(1, 1.4, 1).translate(0.5, -0.05, 0);
+    P.paint.push(cone, mirrorX(cone));
+  },
+});
+
+/**
+ * Su-34 (dài 23,3 m, sải 14,7 m): khung Su-27 với mũi dẹt rộng ("thú mỏ vịt"), buồng lái bọc giáp hai ghế ngồi
+ * cạnh nhau, cánh mũi nhỏ, đuôi giữa kéo dài chứa radar nhìn sau.
+ */
+const su34 = () => jet({
+  body: [[-11.7, 0.02, 0.02, 0.02, 0, 1.6], [-10.8, 0.42, 0.18, 0.18, 0, 1.6], [-9.5, 0.78, 0.42, 0.38, 0, 1.8], [-7.5, 1.0, 0.75, 0.6, 0, 2.2], [-5.0, 1.05, 0.85, 0.65, 0, 2.4], [-2, 0.95, 0.7, 0.5, 0, 2.6], [2, 0.8, 0.55, 0.38, 0, 3], [6, 0.6, 0.42, 0.3, 0, 3], [8.5, 0.4, 0.3, 0.26], [10.5, 0.32, 0.3, 0.28], [11.6, 0.18, 0.18, 0.18]],
+  radome: 3,
+  pods: [{
+    st: [[-4.7, 0.55, 0.42, 0.42, -0.85, 6], [-2.5, 0.6, 0.55, 0.55, -0.78, 4], [1, 0.72, 0.68, 0.68, -0.62, 2.6], [5, 0.74, 0.7, 0.7, -0.52, 2.1], [8.8, 0.66, 0.66, 0.66, -0.5, 2]],
+    mirror: true, open: true, x: 1.45,
+  }],
+  canopy: [[-8.6, 0.02, 0.02, 0.02, 0.72], [-7.9, 0.7, 0.32, 0.05, 0.72], [-7.0, 0.85, 0.48, 0.05, 0.72], [-5.8, 0.8, 0.46, 0.05, 0.74], [-4.6, 0.5, 0.3, 0.05, 0.78], [-3.2, 0.2, 0.15, 0.05, 0.82]],
+  frames: [-7.8, -6.2],
+  seats: [-6.6, -6.6],
+  seatX: [0.42, -0.42],
+  wings: [
+    [[1.0, -5.6, -4.2, 0.15, 0.035], [3.0, -4.6, -4.1, 0.12, 0.03]],
+    [[0.3, -7.0, 8.2, -0.28, 0.03], [2.3, -3.0, 7.8, -0.3, 0.035]],
+    [[2.2, -1.4, 4.8, -0.28, 0.04], [7.35, 3.3, 4.7, -0.32, 0.035]],
+    [[2.0, 6.6, 9.1, -0.4, 0.04], [5.0, 8.5, 9.3, -0.42, 0.035]],
+  ],
+  fins: [
+    { sec: [[-0.6, 3.9, 9.2, 0.045], [4.2, 7.6, 8.9, 0.04]], x: 2.15, y: 0.05, cant: 0.04, mirror: true },
+    { sec: [[0.3, 6.0, 8.0, 0.05], [-1.0, 7.2, 8.0, 0.05]], x: 2.3, y: -0.6, cant: -0.15, mirror: true },
+  ],
+  nozzles: [{ x: 1.45, y: -0.5, z: 8.75, r: 0.62, len: 1.0, petals: 18 }],
+  missiles: [{ x: 7.42, y: -0.32, z: 3.8 }, { x: 4.2, y: -0.85, z: 2.0, pylon: -0.32, len: 4.2, r: 0.16 }, { x: 5.7, y: -0.78, z: 2.9, pylon: -0.32 }],
+});
+
+/**
+ * F-117 Nighthawk (dài 20,1 m, sải 13,2 m): thân hình chóp ghép từ các mặt phẳng gãy góc, cánh xuôi rất gắt,
+ * đuôi chữ V, cửa hút gió có lưới trên lưng hai bên buồng lái, miệng xả dẹt hình khe phía sau. Không có pháo,
+ * vũ khí trong khoang. Sơn đen mờ, vẽ phẳng từng mặt (liv.flat) cho thấy rõ các mặt gãy.
+ */
+const f117 = () => jet({
+  body: [[-10, 0.02, 0.02, 0.02, 0, 1], [-8, 0.55, 0.32, 0.08, 0, 1], [-5.5, 1.2, 0.72, 0.18, 0, 1], [-2.5, 1.8, 0.95, 0.24, 0, 1], [1, 2.1, 0.95, 0.24, 0, 1], [4.5, 2.0, 0.8, 0.22, 0, 1], [7.5, 1.6, 0.48, 0.18, 0, 1], [9.6, 1.3, 0.24, 0.12, 0, 1]],
+  canopy: [[-6.6, 0.02, 0.02, 0.02, 0.55, 1], [-6.0, 0.42, 0.28, 0.05, 0.58, 1], [-5.0, 0.52, 0.4, 0.05, 0.62, 1], [-4.0, 0.48, 0.38, 0.05, 0.66, 1], [-3.3, 0.28, 0.22, 0.05, 0.7, 1]],
+  frames: [-5.95, -4.6],
+  seats: [-5.0],
+  wings: [[[1.6, -3.5, 6.5, 0.0, 0.03], [6.6, 8.2, 9.5, 0.0, 0.025]]],
+  fins: [{ sec: [[-0.2, 5.6, 9.6, 0.04], [3.2, 8.6, 10.2, 0.035]], x: 0.9, y: 0.4, cant: 0.85, mirror: true }],
+  nozzles: [{ x: 1.0, y: 0.12, z: 9.35, len: 0.5, flat: [0.9, 0.08] }],
+  sensors: [{ kind: 'chin', z: -7.6 }],
+  extra(P) {
+    // lưới cửa hút gió trên lưng hai bên buồng lái: tấm tối nghiêng theo mặt thân
+    const grill = new THREE.BoxGeometry(0.04, 0.5, 1.3).rotateZ(-0.75).translate(1.35, 0.42, -2.6);
+    P.dark.push(grill, mirrorX(grill));
+  },
+});
+
+/**
+ * Su-47 Berkut (dài 22,6 m, sải 15,2 m): máy bay thử nghiệm cánh xuôi ngược (mép trước chĩa về phía trước),
+ * cánh mũi, hai đuôi đứng và đuôi ngang trên hai dầm động cơ, đuôi giữa dài kiểu Su-27. Vũ khí trong khoang.
+ */
+const su47 = () => jet({
+  body: [[-11.2, 0.02], [-10.3, 0.28, 0.28, 0.24], [-8.7, 0.62, 0.62, 0.5], [-6.7, 0.85, 0.8, 0.62, 0, 2.2], [-4.2, 1.0, 0.72, 0.55, 0, 2.4], [-1, 1.05, 0.6, 0.45, 0, 2.6], [3, 0.9, 0.5, 0.38, 0, 3], [7, 0.6, 0.4, 0.3, 0, 3], [9.5, 0.38, 0.3, 0.26], [11.3, 0.08, 0.08, 0.08]],
+  radome: 3,
+  pods: [{
+    st: [[-5.0, 0.5, 0.6, 0.6, -0.25, 2.6], [-3, 0.58, 0.66, 0.66, -0.25, 2.4], [1, 0.66, 0.66, 0.66, -0.3, 2.2], [5, 0.68, 0.66, 0.66, -0.35, 2.1], [8.9, 0.62, 0.62, 0.62, -0.4, 2]],
+    mirror: true, open: true, x: 1.5,
+  }],
+  canopy: [[-8.5, 0.02, 0.02, 0.02, 0.62], [-7.7, 0.45, 0.42, 0.05, 0.62], [-6.8, 0.5, 0.6, 0.05, 0.62], [-5.8, 0.42, 0.48, 0.05, 0.62], [-4.4, 0.24, 0.24, 0.05, 0.66]],
+  frames: [-7.6, -6.0],
+  seats: [-6.6],
+  wings: [
+    [[1.3, -5.4, -3.6, 0.15, 0.035], [3.2, -4.5, -3.5, 0.12, 0.03]],
+    [[0.9, -3.6, 4.6, -0.15, 0.03], [2.2, 0.1, 4.6, -0.15, 0.035]],
+    [[2.1, 0.2, 4.6, -0.15, 0.04], [7.58, -1.6, -0.1, -0.25, 0.03]],
+    [[1.9, 7.2, 9.6, -0.38, 0.04], [4.6, 8.8, 9.8, -0.4, 0.035]],
+  ],
+  fins: [{ sec: [[-0.5, 5.2, 9.4, 0.045], [3.6, 8.0, 9.3, 0.04]], x: 1.9, y: 0.2, cant: 0.12, mirror: true }],
+  nozzles: [{ x: 1.5, y: -0.4, z: 8.85, r: 0.6, len: 1.0, petals: 18 }],
+  pitot: [-11.2, 0, 1.0],
+  extra(P) {
+    P.glass.push(loft([[-8.75, 0.01], [-8.6, 0.12], [-8.4, 0.14], [-8.25, 0.02]], { seg: 14, sub: 2 }).translate(0.18, 0.6, 0));
+  },
+});
+
 /** Eurofighter Typhoon (dài 16 m, sải 10,95 m): cửa hút gió dưới bụng, cánh mũi phía trước buồng lái, cánh tam giác, một đuôi đứng. */
 const typhoon = () => jet({
   body: [[-8.0, 0.02], [-7.2, 0.24, 0.25, 0.2], [-5.9, 0.48, 0.5, 0.4], [-4.3, 0.62, 0.62, 0.5, 0, 2.2], [-2.3, 0.7, 0.62, 0.5, 0, 2.4], [1, 0.82, 0.6, 0.5, 0, 2.6], [4.5, 0.85, 0.56, 0.5, 0, 2.6], [7.2, 0.78, 0.5, 0.48, 0, 2.4], [7.6, 0.76, 0.48, 0.46, 0, 2.4]],
@@ -1178,7 +1309,7 @@ const b1b = () => jet({
   pitot: [-22.2, 0, 0.8],
 });
 
-const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, gripen, j10c, mig29, f15c, f14, typhoon, j20, jf17, fa18e, kf21, su27, drone, bomber, awacs, b2, b1b };
+const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, gripen, j10c, mig29, f15c, f14, mig31, mirage2000, su34, f117, su47, typhoon, j20, jf17, fa18e, kf21, su27, drone, bomber, awacs, b2, b1b };
 
 // Sơn theo từng loại (không có phù hiệu quốc gia). Kính phủ vàng cho các loại có lớp phủ thật.
 const GOLD_GLASS = new Set(['f16', 'f22', 'f35', 'f35b', 'j20', 'fa18e', 'kf21']);
