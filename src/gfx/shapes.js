@@ -102,7 +102,7 @@ export function loft(stations, { seg = 32, sub = 4, capStart = true, capEnd = tr
 }
 
 /** Độ dày nửa biên dạng NACA 00xx đối xứng tại vị trí u (0 = mép trước, 1 = mép sau). */
-const naca = (u, t) => 5 * t * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4);
+export const naca = (u, t) => 5 * t * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4);
 
 /**
  * Cánh (hoặc đuôi) có biên dạng thật. sections: [[x sải, z mép trước, z mép sau, y, tỉ lệ dày]], từ gốc ra ngọn.

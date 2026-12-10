@@ -7,7 +7,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { glowTexture } from './gfx/textures.js';
 import { LIVERY, liveryMaterial } from './gfx/livery.js';
-import { fin, flatNozzle, loft, mergeGeos, missileGeo, mirrorX, roundNozzle, wing } from './gfx/shapes.js';
+import { fin, flatNozzle, loft, mergeGeos, missileGeo, mirrorX, naca, roundNozzle, wing } from './gfx/shapes.js';
 
 const matCache = new Map();
 export function mat(color, opts = {}) {
@@ -146,6 +146,9 @@ function jet(spec) {
   }
 
   details(P, spec);
+  surfaces(P, spec);
+  sensors(P, spec);
+  if (spec.canopy) canopySill(P, spec.canopy);
 
   // Mắt phi công (ghế trước): vị trí đặt camera buồng lái.
   let eye = null;
@@ -161,6 +164,11 @@ function jet(spec) {
       const parts = n.flat ? flatNozzle(x, n.y, n.z, n.flat[0], n.flat[1], n.len) : roundNozzle(x, n.y, n.z, n.r, n.len, n.petals ?? 16);
       P.nozzle.push(parts.shell);
       P.inner.push(parts.inner);
+      if (!n.flat) {
+        // vòng giữ lửa buồng đốt tăng lực và nón đuôi tua-bin ở đáy lòng ống phụt
+        P.inner.push(new THREE.TorusGeometry(n.r * 0.52, n.r * 0.035, 6, 28).translate(x, n.y, n.z + n.len * 0.38));
+        P.inner.push(new THREE.ConeGeometry(n.r * 0.26, n.r * 0.45, 14).rotateX(Math.PI / 2).translate(x, n.y, n.z + n.len * 0.2 + n.r * 0.22));
+      }
       nozzles.push({ x, y: n.y, z: n.z + n.len, r: n.flat ? Math.min(n.flat[0], n.flat[1] * 1.4) : n.r * 0.85 });
     }
   }
@@ -268,6 +276,128 @@ function plug(P, st, depth, mirror = false, x = 0) {
   const [z, w, ht = w, hb = ht, y = 0, n = 2] = st;
   const g = loft([[z + depth, w * 0.92, ht * 0.92, hb * 0.92, y, n], [z + depth + 0.05, w * 0.92, ht * 0.92, hb * 0.92, y, n]], { seg: 24, sub: 1 }).translate(x, 0, 0);
   P.dark.push(mirror ? mirrorX(g) : g);
+}
+
+// ---------- chi tiết bề mặt dựng thêm cho mọi máy bay ----------
+
+/** Điểm trên mặt cánh (bảng [x, mép trước, mép sau, y, độ dày]) tại tỉ lệ sải s, tỉ lệ dây cung u, mặt trên (+1) hay dưới (−1). */
+function onWing(w, s, u, side, lift = 0.006) {
+  const a = w[0];
+  const b = w[w.length - 1];
+  const L = (k) => a[k] + (b[k] - a[k]) * s;
+  const c = L(2) - L(1);
+  return new THREE.Vector3(L(0), L(3) + side * (naca(u, L(4)) * c + lift), L(1) + u * c);
+}
+
+/**
+ * Dải mảnh nằm áp trên mặt cánh nối các điểm pts (khe bản lề cánh lái, rãnh cánh tà).
+ * Mặt tam giác quay về phía `side` (+y hoặc −y) để không bị cắt mặt sau.
+ */
+function ribbon(pts, side, width = 0.022) {
+  const pos = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const off = new THREE.Vector3();
+  const ring = pts.map((p, i) => {
+    const d = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)]);
+    off.crossVectors(d, up).normalize().multiplyScalar(width / 2);
+    return [p.clone().add(off), p.clone().sub(off)];
+  });
+  const tri = (p, q, r) => {
+    const n = q.clone().sub(p).cross(r.clone().sub(p));
+    for (const v of n.y * side >= 0 ? [p, q, r] : [p, r, q]) pos.push(v.x, v.y, v.z);
+  };
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [a, b] = ring[i];
+    const [c, d] = ring[i + 1];
+    tri(a, b, c);
+    tri(b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? side : 0)), 3));
+  return g;
+}
+
+/** Đường trên cánh theo sải (u cố định, s từ s0 đến s1) hoặc theo dây cung (s cố định, u từ u0 đến u1). */
+const spanLine = (w, u, s0, s1, side) => ribbon([0, 0.25, 0.5, 0.75, 1].map((k) => onWing(w, s0 + (s1 - s0) * k, u, side)), side);
+const chordLine = (w, s, u0, u1, side) => ribbon([0, 0.33, 0.66, 1].map((k) => onWing(w, s, u0 + (u1 - u0) * k, side)), side);
+
+/** Cần xả tĩnh điện: que mảnh chĩa về sau ở mép sau gần đầu cánh. */
+function wick(w, s) {
+  const p = onWing(w, s, 1, 0, 0);
+  return new THREE.CylinderGeometry(0.006, 0.01, 0.26, 5).rotateX(Math.PI / 2).translate(p.x, p.y, p.z + 0.1);
+}
+
+/**
+ * Khe bản lề của bề mặt điều khiển (cánh liệng, cánh tà, cánh tà mép trước trên cánh chính, bánh lái trên đuôi đứng)
+ * và cần xả tĩnh điện ở đầu cánh, đuôi ngang, đuôi đứng. Vẽ bằng dải tối mảnh áp sát mặt vỏ: nhìn gần thấy
+ * cánh chia thành các tấm điều khiển như máy bay thật.
+ */
+function surfaces(P, spec) {
+  const wings = spec.wings ?? [];
+  const span = (w) => w[w.length - 1][0] - w[0][0];
+  const main = wings.reduce((b, w) => (!b || span(w) > span(b) ? w : b), null);
+  if (!main) return;
+  const mainTe = main[0][2];
+  for (const w of wings) {
+    if (w === main) {
+      const parts = [];
+      for (const side of [1, -1]) parts.push(spanLine(w, 0.76, 0.05, 0.95, side), chordLine(w, 0.52, 0.76, 1, side));
+      parts.push(spanLine(w, 0.13, 0.08, 0.92, 1), chordLine(w, 0.5, 0, 0.13, 1));
+      const g = mergeGeos(parts);
+      P.dark.push(g, mirrorX(g));
+      P.frame.push(wick(w, 0.97), wick(w, 0.84), mirrorX(wick(w, 0.97)), mirrorX(wick(w, 0.84)));
+    } else if (w[0][1] > mainTe - 1.5 && span(w) > 1.2) {
+      // đuôi ngang xoay toàn bộ: không có khe bản lề, chỉ có cần xả tĩnh điện ở đầu
+      P.frame.push(wick(w, 0.95), mirrorX(wick(w, 0.95)));
+    }
+  }
+  for (const f of spec.fins ?? []) {
+    if (f.sec[1][0] < 1) continue;
+    const w = f.sec.map(([h, le, te, t]) => [h, le, te, 0, t]);
+    const s0 = Math.max(0.05, -w[0][0] / (w[1][0] - w[0][0]) + 0.08);
+    const g = mergeGeos([spanLine(w, 0.72, s0, 0.88, 1), spanLine(w, 0.72, s0, 0.88, -1), chordLine(w, 0.88, 0.72, 1, 1), chordLine(w, 0.88, 0.72, 1, -1), wick(w, 0.96)]);
+    g.rotateZ(Math.PI / 2);
+    g.rotateZ(-(f.cant ?? 0));
+    g.translate(f.x ?? 0, f.y ?? 0, 0);
+    P.dark.push(g);
+    if (f.mirror) P.dark.push(mirrorX(g));
+  }
+}
+
+/**
+ * Cảm biến đặc trưng từng loại (theo ảnh công khai): ổ hồng ngoại hình cầu trước kính, cửa sổ quang điện tử
+ * dưới cằm, ống tiếp dầu trên không cố định. sensors: [{ kind: 'ball' | 'chin' | 'probe', ... }]
+ */
+function sensors(P, spec) {
+  for (const s of spec.sensors ?? []) {
+    if (s.kind === 'ball') {
+      P.glass.push(loft([[s.z - s.r * 1.2, 0.01], [s.z - s.r * 0.6, s.r * 0.85], [s.z + s.r * 0.2, s.r], [s.z + s.r * 1.2, 0.02]], { seg: 16, sub: 2 }).translate(s.x, s.y, 0));
+      P.frame.push(loft([[s.z + s.r * 0.3, s.r * 1.05, s.r * 0.5, 0.02], [s.z + s.r * 1.6, s.r * 0.7, s.r * 0.35, 0.02]], { seg: 12, sub: 1 }).translate(s.x, s.y, 0));
+    } else if (s.kind === 'chin') {
+      // bầu nhỏ dưới cằm, mặt trước là cửa sổ kính nhiều mặt
+      const y = bodyAt(spec, s.z).bottom + 0.03;
+      P.paint.push(loft([[s.z - 0.55, 0.02, 0.01, 0.02, 0, 1.6], [s.z - 0.2, 0.2, 0.02, 0.16, 0, 1.6], [s.z + 0.3, 0.22, 0.02, 0.18, 0, 1.6], [s.z + 0.7, 0.02, 0.01, 0.02, 0, 1.6]], { seg: 16, sub: 2 }).translate(0, y, 0));
+      P.glass.push(loft([[s.z - 0.42, 0.02, 0.01, 0.02, 0, 1.3], [s.z - 0.25, 0.15, 0.01, 0.15, 0, 1.3], [s.z + 0.05, 0.16, 0.01, 0.16, 0, 1.3], [s.z + 0.2, 0.02, 0.01, 0.02, 0, 1.3]], { seg: 12, sub: 1 }).translate(0, y - 0.035, 0));
+    } else if (s.kind === 'probe') {
+      // [x, y, z gốc, z đầu]: ống thẳng chạy dọc mũi, đầu nối hình phễu
+      const [x, y, z0, z1] = s.at;
+      P.paint.push(loft([[z1 - 0.2, 0.035], [z1 - 0.1, 0.065], [z1 + 0.05, 0.06], [z1 + 0.3, 0.05], [z0 - 0.3, 0.06], [z0, 0.11, 0.08, 0.03]], { seg: 12, sub: 2 }).translate(x, y, 0));
+      P.frame.push(loft([[z1 - 0.26, 0.012], [z1 - 0.2, 0.04], [z1 - 0.14, 0.045]], { seg: 10, sub: 1 }).translate(x, y, 0));
+    }
+  }
+}
+
+/** Gờ khung đáy kính buồng lái: ống mảnh chạy dọc hai mép kính, nối kính với thân. */
+function canopySill(P, st) {
+  const pts = [];
+  for (let i = 1; i < st.length - 1; i++) {
+    const [z, w, , hb = 0.05, y = 0] = st[i];
+    pts.push(new THREE.Vector3(w * 0.99, y - hb * 0.3, z));
+  }
+  if (pts.length < 2) return;
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.026, 6);
+  P.frame.push(g, mirrorX(g));
 }
 
 // ---------- các máy bay (kích thước theo số liệu công khai, làm tròn) ----------
@@ -404,6 +534,8 @@ const F35 = {
     [[1.0, 5.0, 7.6, -0.05, 0.035], [3.4, 6.5, 7.5, -0.05, 0.03]],
   ],
   fins: [{ sec: [[-0.6, 3.0, 6.9, 0.04], [2.7, 5.3, 6.4, 0.035]], x: 1.15, y: 0.42, cant: 0.42, mirror: true }],
+  // cửa sổ nhắm quang điện tử (EOTS) dưới cằm
+  sensors: [{ kind: 'chin', z: -5.6 }],
 };
 const f35 = () => jet({ ...F35, nozzles: [{ x: 0, y: 0, z: 7.5, r: 0.62, len: 0.9, petals: 16 }] });
 /** F-35B: cùng khung F-35A nhưng miệng phụt xoay và các cửa quạt nâng là phần động, dựng riêng trong stovlRig(). */
@@ -425,6 +557,8 @@ const su57 = () => jet({
   fins: [{ sec: [[-0.6, 4.8, 9.0, 0.04], [2.8, 7.4, 8.4, 0.035]], x: 2.0, y: 0.05, cant: 0.45, mirror: true }],
   nozzles: [{ x: 1.6, y: -0.45, z: 8.7, r: 0.58, len: 0.9, petals: 18 }],
   pitot: [-10, 0, 0.7],
+  // ổ hồng ngoại hình cầu trước kính, lệch phải
+  sensors: [{ kind: 'ball', x: 0.16, y: 0.45, z: -7.95, r: 0.13 }],
 });
 
 /** Rafale (dài 15,3 m, sải 10,9 m): cánh tam giác, cánh mũi sát buồng lái, hai động cơ sát nhau, một đuôi đứng. */
@@ -443,6 +577,8 @@ const rafale = () => jet({
   nozzles: [{ x: 0.5, y: 0, z: 7.1, r: 0.4, len: 0.55, petals: 14 }],
   missiles: [{ x: 5.48, y: -0.18, z: 3.0 }, { x: 3.4, y: -0.62, z: 2.0, pylon: -0.2 }],
   pitot: [-7.6, 0, 0.7],
+  // ống tiếp dầu cố định phía phải trước kính chắn gió
+  sensors: [{ kind: 'probe', at: [0.3, 0.52, -4.9, -6.7] }],
 });
 
 /** UAV của phe địch hư cấu: thân thon, cánh thẳng dài, đuôi chữ V, cánh quạt đẩy. */
@@ -534,6 +670,7 @@ const j10c = () => jet({
   ],
   nozzles: [{ x: 0, y: 0, z: 7.1, r: 0.56, len: 0.85, petals: 16 }],
   missiles: [{ x: 3.4, y: -0.3, z: 2.4, pylon: -0.17 }, { x: 2.2, y: -0.45, z: 1.6, pylon: -0.16, len: 3.6, r: 0.09 }],
+  sensors: [{ kind: 'ball', x: 0.15, y: 0.48, z: -5.55, r: 0.1 }],
   pitot: [-7.7, 0, 0.9],
 });
 
@@ -596,6 +733,8 @@ const typhoon = () => jet({
   fins: [{ sec: [[-0.5, 2.6, 7.4, 0.045], [3.2, 5.9, 7.0, 0.04]], y: 0.48 }],
   nozzles: [{ x: 0.48, y: 0, z: 7.55, r: 0.4, len: 0.6, petals: 14 }],
   missiles: [{ x: 5.55, y: -0.3, z: 4.2 }, { x: 3.6, y: -0.7, z: 3.0, pylon: -0.24 }, { x: 0.95, y: -0.98, z: 1.0, len: 3.6, r: 0.09 }],
+  // ổ hồng ngoại PIRATE bên trái trước kính chắn gió
+  sensors: [{ kind: 'ball', x: -0.3, y: 0.43, z: -5.75, r: 0.11 }],
   pitot: [-8.0, 0, 0.6],
 });
 
@@ -614,6 +753,8 @@ const j20 = () => jet({
     { sec: [[0.2, 7.0, 9.0, 0.04], [-0.9, 7.9, 9.0, 0.04]], x: 1.6, y: -0.45, cant: -0.5, mirror: true },
   ],
   nozzles: [{ x: 0.85, y: -0.05, z: 9.7, r: 0.5, len: 0.85, petals: 18 }],
+  // cửa sổ quang điện tử dưới cằm
+  sensors: [{ kind: 'chin', z: -7.4 }],
 });
 
 /** JF-17 (dài 14,9 m, sải 9,45 m): cửa hút gió DSI hai bên, gờ gốc cánh, cánh hình thang xuôi, một đuôi đứng. */
