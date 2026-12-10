@@ -205,7 +205,7 @@ export function createWorld(canvas) {
     });
   const playerFlame = makeFlameMat();
   const allyFlame = makeFlameMat();
-  const PICK_COL = { repair: [0.4, 3, 0.8], missile: [3, 2.2, 0.5], flare: [3, 1, 2.6], overdrive: [0.6, 1.8, 3.4] };
+  const PICK_COL = { repair: [0.4, 3, 0.8], missile: [3, 2.2, 0.5], overdrive: [0.6, 1.8, 3.4] };
   const ringGeo = new THREE.TorusGeometry(9, 0.7, 8, 40);
   function makePickup(it) {
     const g = new THREE.Group();

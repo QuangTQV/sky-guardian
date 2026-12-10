@@ -20,7 +20,8 @@ const CEILING = 4000;
 const GUN = { range: 900, rate: 0.07, fireCone: 6 * DEG, hitAssist: 2.2 * DEG, size: 10 };
 const LOCK = { cone: 24 * DEG, range: 3200, time: 1.0 };
 const MISSILE = { speed: 430, life: 10, hitR: 16, turnPlayer: 60 * DEG, turnEnemy: 34 * DEG, dmgPlayer: 100, dmgEnemy: 40 };
-const FLARES = 6;
+/** Mồi nhiệt không giới hạn số lượng, chỉ cần nghỉ giữa hai lần thả (giây) và có xác suất đánh lừa tên lửa. */
+const FLARE = { gap: 0.8, decoy: 0.8 };
 const BOOST_DRAIN = 0.2;
 const BOOST_REGEN = 0.12;
 
@@ -57,7 +58,7 @@ export const PERKS = {
   lock: { name: 'Radar nâng cấp', desc: 'Khoá nhanh hơn 30%, tầm khoá xa hơn 25%', max: 2, icon: '📡' },
   gun: { name: 'Đạn xuyên giáp', desc: 'Pháo +35% sát thương', max: 3, icon: '🎯' },
   armor: { name: 'Giáp gia cường', desc: '+25% máu tối đa và hồi đầy máu', max: 3, icon: '🛡️' },
-  flares: { name: 'Mồi nhiệt tự nạp', desc: '+2 mồi nhiệt, tự nạp 1 quả mỗi 12 giây', max: 2, icon: '✨' },
+  flares: { name: 'Mồi nhiệt cải tiến', desc: 'Đánh lừa tên lửa chắc hơn (+8%) và thả nhanh hơn', max: 2, icon: '✨' },
   salvo: { name: 'Loạt kép', desc: 'Mỗi lần phóng bắn thêm một quả miễn phí vào mục tiêu thứ hai', max: 1, icon: '💥' },
   wingman: { name: 'Đồng đội yểm trợ', desc: 'Một tiêm kích phe ta bay cùng và tự đánh địch', max: 2, icon: '🤝' },
   regen: { name: 'Tự sửa chữa', desc: 'Không trúng đạn 4 giây thì tự hồi máu', max: 2, icon: '🔧' },
@@ -69,7 +70,6 @@ export const PERKS = {
 export const PICKUPS = {
   repair: { name: 'Sửa chữa', weight: 35 },
   missile: { name: '+2 tên lửa', weight: 30 },
-  flare: { name: '+2 mồi nhiệt', weight: 15 },
   overdrive: { name: 'Pháo quá tải 10 giây', weight: 20 },
 };
 const PICKUP = { life: 30, r: 45, pull: 170 };
@@ -146,9 +146,8 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
       maxHp: s.hp,
       missiles: s.missiles,
       maxMissiles: s.missiles,
-      flares: FLARES,
-      maxFlares: FLARES,
       overUntil: -1,
+      /** Lúc được thả mồi nhiệt tiếp (không giới hạn số lượng). */
       flareT: 0,
       boost: 1,
       boosting: false,
@@ -253,11 +252,10 @@ function updateCine(g, dt) {
   g.warn = { missile: false, low: false, out: false };
   if (c.t < CINE[c.kind]) return applyPose(g);
   if (c.kind === 'land') {
-    // Đứng trên sân đỗ: hồi đầy máu, nạp đủ tên lửa và mồi nhiệt, rồi cất cánh lại.
+    // Đứng trên sân đỗ: hồi đầy máu, nạp đủ tên lửa, rồi cất cánh lại.
     const p = g.player;
     p.hp = p.maxHp;
     p.missiles = p.maxMissiles;
-    p.flares = p.maxFlares;
     p.boost = 1;
     toast(g, 'Đã tiếp đạn, hồi đầy máu', 'good');
     startCine(g, 'takeoff');
@@ -521,8 +519,9 @@ function fireMissile(g) {
 
 function dropFlares(g) {
   const p = g.player;
-  if (p.flares <= 0) return;
-  p.flares -= 1;
+  if (g.t < p.flareT) return;
+  const L = lv(g, 'flares');
+  p.flareT = g.t + FLARE.gap / (1 + 0.5 * L);
   const v = fwdOf(p);
   const made = [];
   for (let i = 0; i < 3; i++) {
@@ -538,7 +537,7 @@ function dropFlares(g) {
   playerEvade(g, false);
   // Tên lửa địch đang bám có khả năng cao bị mồi nhiệt đánh lừa.
   for (const m of g.missiles) {
-    if (m.enemy && m.target === p && dist(m.pos, p.pos) < 2500 && g.rng() < 0.8) {
+    if (m.enemy && m.target === p && dist(m.pos, p.pos) < 2500 && g.rng() < FLARE.decoy + 0.08 * L) {
       m.target = pick(g, made);
     }
   }
@@ -1253,13 +1252,12 @@ function spawnAce(g) {
 function updateWaves(g) {
   if (g.over) return;
   if (g.nextWaveAt == null && g.enemies.length === 0) {
-    // Hết địch: thưởng điểm, hồi một phần máu, nạp lại tên lửa và mồi nhiệt.
+    // Hết địch: thưởng điểm, hồi một phần máu, nạp lại tên lửa.
     const p = g.player;
     const bonus = 200 * g.wave;
     g.score += bonus;
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3);
     p.missiles = p.maxMissiles;
-    p.flares = p.maxFlares;
     g.lowSaid = false;
     toast(g, `Hoàn thành đợt ${g.wave} +${bonus}`, 'good');
     const extra = bonusFinish(g);
@@ -1383,9 +1381,6 @@ export function choosePerk(g, id) {
   } else if (id === 'armor') {
     p.maxHp = Math.round(s.hp * (g.mod === 'glass' ? 0.6 : 1) * (1 + 0.25 * L));
     p.hp = p.maxHp;
-  } else if (id === 'flares') {
-    p.maxFlares = FLARES + 2 * L;
-    p.flares = p.maxFlares;
   } else if (id === 'engine') {
     g.pstats = { ...s, max: s.max * (1 + 0.08 * L) };
   } else if (id === 'wingman') ensureAllies(g);
@@ -1402,14 +1397,6 @@ function updatePerkEffects(g, dt) {
   const p = g.player;
   const regen = lv(g, 'regen');
   if (regen && g.t - (g.lastHitT ?? -99) > 4) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.02 * regen * dt);
-  const fl = lv(g, 'flares');
-  if (fl && p.flares < p.maxFlares) {
-    p.flareT += dt;
-    if (p.flareT >= 12 / fl) {
-      p.flareT = 0;
-      p.flares += 1;
-    }
-  }
 }
 
 // ---------- đồng đội ----------
@@ -1527,7 +1514,6 @@ function updatePickups(g, dt) {
       it.t = PICKUP.life;
       if (it.kind === 'repair') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
       else if (it.kind === 'missile') p.missiles = Math.min(p.maxMissiles, p.missiles + 2);
-      else if (it.kind === 'flare') p.flares = Math.min(p.maxFlares, p.flares + 2);
       else p.overUntil = g.t + 10;
       toast(g, `Nhặt: ${PICKUPS[it.kind].name}`, 'good');
       g.events.push({ type: 'pickup', kind: it.kind });

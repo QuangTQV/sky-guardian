@@ -239,7 +239,7 @@ export function createCockpit() {
     bar(S * 0.77, 'BST', p.boost, '#4ad6ff');
     ctx.fillStyle = GREEN;
     ctx.font = 'bold 20px monospace';
-    ctx.fillText(`MSL ${p.missiles}  FLR ${p.flares}`, 12, S * 0.93);
+    ctx.fillText(`MSL ${p.missiles}  FLR ∞`, 12, S * 0.93);
     ctx.textAlign = 'right';
     ctx.fillText(`${(p.gl ?? 1).toFixed(1)}G`, S - 12, 26);
     ctx.textAlign = 'left';

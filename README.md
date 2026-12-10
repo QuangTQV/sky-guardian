@@ -26,7 +26,7 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 
 - **Pháo tự bắn** khi máy bay địch lọt vào vòng ngắm, vì trên điện thoại không đủ tay để vừa lái vừa giữ cò.
 - **Tên lửa** chỉ dẫn đường khi đã **KHOÁ**: giữ địch trong tầm nhìn phía trước khoảng 1 giây. Phóng khi chưa khoá thì tên lửa bay thẳng.
-- **Mồi nhiệt** đánh lừa tên lửa địch đang bám (còi báo kêu dồn dập, màn hình hiện "TÊN LỬA ĐANG BÁM"). Rẽ gắt cũng giúp né.
+- **Mồi nhiệt** không giới hạn số lượng (nghỉ 0,8 giây giữa hai lần thả), đánh lừa tên lửa địch đang bám (còi báo kêu dồn dập, màn hình hiện "TÊN LỬA ĐANG BÁM"). Rẽ gắt cũng giúp né.
 - Thả cần thì mũi máy bay tự về ngang. Bay ra ngoài vùng tác chiến thì máy bay tự vòng về.
 - **Các đợt** lặp theo vòng 6 màn, mỗi vòng đông và khó hơn:
   1. *Không chiến* (đợt 1, 2): UAV và tiêm kích địch.
@@ -34,7 +34,7 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
   3. *Săn máy bay cảnh báo sớm* (đợt 4, 10…): máy bay radar hư cấu có đĩa radar trên lưng, bay vòng tuần tra xa căn cứ cùng tiêm kích hộ tống. Khi còn sống, nó dẫn đường cho địch (tên lửa địch phóng xa hơn 35%) và cứ 22 giây gọi thêm tiêm kích. Thấy bạn trong 3,6 km là nó tháo chạy hết tốc lực; ra khỏi vùng tác chiến là thoát.
   4. *Át chủ bài* (đợt 5, 11…): phi công trùm có biệt danh (Bão Thép, Diều Hâu Đen, Sói Xám, Rắn Lục, Sấm Sét), máu dày gấp 2,5 lần, né gắt, thả mồi nhiệt giỏi.
   5. *Săn tàu sân bay* (đợt 6, 12…): cụm tàu hư cấu gồm một tàu sân bay và hai khu trục hạm đi trên biển. Tàu sân bay phóng tiêm kích từ sàn bay. Khu trục hạm có pháo phòng không, tên lửa phòng không, và phóng tên lửa hành trình bay bám địa hình vào căn cứ (bắn hạ được). Pháo gần như không xuyên vỏ tàu (40% sát thương), tên lửa gây sát thương gấp ba. Bay sát mặt biển (dưới 120 m) thì pháo phòng không bắn tản mát và tàu không phóng được tên lửa. Tàu trúng đủ đòn thì cháy, nổ dây chuyền và chìm.
-  - Hết một đợt được thưởng điểm, hồi 30% máu, nạp lại tên lửa và mồi nhiệt.
+  - Hết một đợt được thưởng điểm, hồi 30% máu, nạp lại tên lửa.
 - **Không chiến có thao diễn:** tiêm kích địch lăn thùng hay lật Split-S để né tên lửa, thả "lá vàng rơi" (mất tốc độ, chao như chiếc lá) để kẻ bám đuôi vượt lên, lộn Immelmann để quay đầu tấn công lại; át chủ bài còn làm "rắn hổ mang" (mũi dựng quá phương thẳng đứng). Tên thao diễn hiện trên khung mục tiêu, đồng đội hoặc chỉ huy nhắc qua bộ đàm.
 - **Bị radar khoá:** địch phải giữ bạn trong vòng ngắm 1,6 giây (át chủ bài 1,1 giây) mới phóng tên lửa; trong lúc đó có cảnh báo "BỊ RADAR KHOÁ" và bíp đôi, rẽ gắt ra khỏi vòng ngắm là thoát khoá.
 - **Thao diễn né của bạn:** thả mồi nhiệt khi tên lửa địch ở gần thì máy bay tự lăn thùng (Su-35, Su-57 có động cơ đổi hướng phụt thì làm rắn hổ mang), tên lửa ở gần dễ mất dấu. Máy tính: phím Q. Nghỉ 5 giây giữa hai lần.
@@ -45,9 +45,9 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 - **Cảnh quay cận:** hạ át chủ bài, máy bay cảnh báo sớm hay tàu thì camera quay chậm quanh vụ nổ (bỏ qua nếu đang bị tên lửa bám).
 - **Thử thách phụ:** từ đợt 2, mỗi đợt có một thử thách (hạ bằng pháo, liên hoàn, hạ khi bay thấp, không trúng đòn, không dùng tên lửa, hết đợt trong thời hạn). Hoàn thành được thưởng điểm và thêm một thẻ nâng cấp (chọn 1 trong 4).
 - **Thử thách hôm nay:** bật ở nhà chứa máy bay. Mọi người chơi cùng một trận trong ngày với một biến thể (Vỏ mỏng, Bầy đàn, Tinh nhuệ), có điểm cao riêng của ngày.
-- **Nâng cấp sau mỗi đợt:** trận dừng lại, chọn 1 trong 3 thẻ ngẫu nhiên (phím số). Có 11 loại, nhiều loại lên được nhiều cấp: khoang tên lửa mở rộng, radar khoá nhanh, đạn xuyên giáp, giáp gia cường, mồi nhiệt tự nạp, loạt kép (thêm một quả miễn phí vào mục tiêu thứ hai), đồng đội yểm trợ, tự sửa chữa, động cơ cải tiến, chiến lợi phẩm (hạ địch hồi máu), thu hồi tầm xa. Mỗi ván ra một bộ khác nhau.
+- **Nâng cấp sau mỗi đợt:** trận dừng lại, chọn 1 trong 3 thẻ ngẫu nhiên (phím số). Có 11 loại, nhiều loại lên được nhiều cấp: khoang tên lửa mở rộng, radar khoá nhanh, đạn xuyên giáp, giáp gia cường, mồi nhiệt cải tiến (đánh lừa chắc hơn, thả nhanh hơn), loạt kép (thêm một quả miễn phí vào mục tiêu thứ hai), đồng đội yểm trợ, tự sửa chữa, động cơ cải tiến, chiến lợi phẩm (hạ địch hồi máu), thu hồi tầm xa. Mỗi ván ra một bộ khác nhau.
 - **Đồng đội:** tiêm kích phe ta bay ngang cánh khi vắng địch, tự chọn mục tiêu, bắn pháo và tên lửa. Địch đôi khi quay sang đánh đồng đội; đồng đội bị hạ được bổ sung ở đợt sau.
-- **Vật phẩm:** địch bị hạ có thể rơi quả cầu sáng: xanh lá sửa chữa, vàng +2 tên lửa, hồng +2 mồi nhiệt, xanh dương pháo quá tải 10 giây (bắn nhanh, sát thương gấp đôi). Bay qua để nhặt, vật phẩm tự hút về khi tới gần.
+- **Vật phẩm:** địch bị hạ có thể rơi quả cầu sáng: xanh lá sửa chữa, vàng +2 tên lửa, xanh dương pháo quá tải 10 giây (bắn nhanh, sát thương gấp đôi). Bay qua để nhặt, vật phẩm tự hút về khi tới gần.
 - **Bộ đàm:** chỉ huy giao nhiệm vụ, khen liên hoàn, cảnh báo khi hư hại; đồng đội và át chủ bài cũng lên tiếng (phụ đề góc dưới bên trái).
 - **Quân hàm:** điểm mọi ván cộng dồn thành kinh nghiệm, thăng từ Học viên tới Đại tá, hiện ở nhà chứa máy bay và màn kết thúc.
 - **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.

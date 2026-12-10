@@ -104,7 +104,6 @@ test('tên lửa địch bám người chơi; thả mồi nhiệt thì bị đá
   assert.equal(g.warn.missile, true);
   g.rng = () => 0.1; // mồi nhiệt chắc chắn hiệu quả
   step(g, { ...idle, flare: true }, 1 / 60);
-  assert.equal(p.flares, 5);
   assert.equal(g.warn.missile, false);
   run(g, 6);
   assert.equal(p.hp, p.maxHp);
@@ -730,4 +729,16 @@ test('tên lửa địch mất dấu lướt sát qua thì có sự kiện né s
     g.events.length = 0;
   }
   assert.ok(seen.includes('nearMiss'));
+});
+
+test('mồi nhiệt không giới hạn số lượng, chỉ nghỉ ngắn giữa hai lần thả', () => {
+  const g = quietGame();
+  let drops = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    step(g, { ...idle, flare: true }, 1 / 60);
+    drops += g.events.filter((e) => e.type === 'flare' && !e.enemy).length;
+    g.events.length = 0;
+  }
+  assert.ok(drops >= 45, `thả được ${drops} lần trong 40 giây`);
+  assert.ok(drops <= 52, 'vẫn có khoảng nghỉ giữa hai lần thả');
 });

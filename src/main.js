@@ -326,7 +326,7 @@ function handleEvents() {
 }
 
 const TIPS = [
-  'Rẽ gắt kết hợp thả mồi nhiệt là cách né tên lửa hiệu quả nhất.',
+  'Rẽ gắt kết hợp thả mồi nhiệt là cách né tên lửa hiệu quả nhất. Mồi nhiệt không giới hạn, cứ thả khi nghe còi báo.',
   'Tăng tốc để đuổi kịp địch, thả tăng tốc để rẽ vòng hẹp hơn.',
   'Tiêm kích địch hay vòng ra sau lưng bạn: xem mũi tên đỏ ở mép màn hình và radar.',
   'Tên lửa chỉ dẫn đường khi đã KHOÁ mục tiêu. Bắn khi chưa khoá thì tên lửa bay thẳng.',
@@ -336,7 +336,7 @@ const TIPS = [
   'Tiếp cận oanh tạc cơ từ bên sườn hoặc phía trước để tránh xạ thủ đuôi.',
   'Hạ địch liên tiếp trong 7 giây để nhân điểm tới x5.',
   'Né được tên lửa địch (để nó hụt) được cộng điểm thưởng.',
-  'Địch bị hạ hay rơi vật phẩm phát sáng: bay qua để nhặt sửa chữa, tên lửa, mồi nhiệt hoặc pháo quá tải.',
+  'Địch bị hạ hay rơi vật phẩm phát sáng: bay qua để nhặt sửa chữa, tên lửa hoặc pháo quá tải.',
   'Nâng cấp "Đồng đội yểm trợ" cho thêm một tiêm kích phe ta; đồng đội bị hạ sẽ được bổ sung ở đợt sau.',
   'Kết hợp "Loạt kép" với "Khoang tên lửa mở rộng" để hạ hai mục tiêu một lúc.',
   'Săn tàu sân bay: bay sát mặt biển (dưới 120 m) thì pháo phòng không bắn tản mát và tàu không phóng được tên lửa.',

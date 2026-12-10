@@ -8,7 +8,7 @@ const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
 const GOLD = '#ffd54a';
 const ALLY = '#5eead4';
-const PICK = { repair: ['#4ade80', '+'], missile: ['#fbbf24', 'TL'], flare: ['#f472b6', 'MN'], overdrive: ['#60a5fa', '⚡'] };
+const PICK = { repair: ['#4ade80', '+'], missile: ['#fbbf24', 'TL'], overdrive: ['#60a5fa', '⚡'] };
 const enemyColor = (e) => (e.boss ? GOLD : e.kind === 'drone' || e.kind === 'cruise' ? '#ffb24d' : RED);
 const LABEL = { drone: 'UAV', bomber: 'OANH TẠC', awacs: '★ CẢNH BÁO SỚM', carrier: '★ TÀU SÂN BAY', destroyer: 'KHU TRỤC', cruise: 'TL HÀNH TRÌNH' };
 const enemyLabel = (e) => (e.ace ? `★ ${e.callsign}` : LABEL[e.kind] ?? e.name.split(' ')[0]);
@@ -341,7 +341,7 @@ function drawTopBar(ctx, g, w, k) {
   ctx.font = `700 ${11 * k}px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
-  ctx.fillText(`Tên lửa ${p.missiles}   Mồi nhiệt ${p.flares}`, 20, 18 + 28 * k);
+  ctx.fillText(`Tên lửa ${p.missiles}   Mồi nhiệt ∞`, 20, 18 + 28 * k);
   // Nâng cấp đã có (biểu tượng + cấp) và pháo quá tải còn bao lâu.
   const icons = Object.entries(g.perks).filter(([, l]) => l > 0).map(([id, l]) => PERKS[id].icon + (l > 1 ? l : '')).join(' ');
   if (icons) {
