@@ -7,7 +7,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { glowTexture } from './gfx/textures.js';
 import { LIVERY, liveryMaterial } from './gfx/livery.js';
-import { fin, flatNozzle, loft, mergeGeos, missileGeo, mirrorX, naca, roundNozzle, wing } from './gfx/shapes.js';
+import { fin, flatNozzle, loft, mergeGeos, missileGeo, mirrorX, naca, roundNozzle, setDetail, wing } from './gfx/shapes.js';
 
 const matCache = new Map();
 export function mat(color, opts = {}) {
@@ -31,6 +31,12 @@ const MATS = {
   missile: MISSILE,
   pilot: () => mat('#3c4031', { roughness: 0.85, metalness: 0 }),
   visor: () => mat('#141414', { roughness: 0.1, metalness: 0.8 }),
+  // cánh quạt nén ở đáy cửa hút gió: kim loại xám, hơi bóng
+  fan: () => mat('#3e4347', { roughness: 0.45, metalness: 0.8 }),
+  // tay kéo ghế phóng: sọc vàng đen (vàng là phần lớn nhìn thấy)
+  warn: () => mat('#d8b021', { roughness: 0.5, metalness: 0 }),
+  // màn hình đa chức năng trong buồng lái: hơi sáng xanh, không phụ thuộc ánh sáng
+  mfd: () => mat('#1a3a30', { roughness: 0.2, metalness: 0, emissive: '#0f3a2a', emissiveIntensity: 0.8 }),
   // dải đèn đội hình đang tắt (bay tác chiến): xám xanh, không tự sáng, vì dải mảnh tự sáng sẽ lấp lánh khi ở xa
   form: () => formMat ??= new THREE.MeshStandardMaterial({ color: 0x8f9c8e, roughness: 0.55, metalness: 0 }),
   seam: () => seamMat ??= seamMaterial(),
@@ -143,7 +149,7 @@ function sectionAt(st, z) {
  * wings, fins, nozzles, missiles, pitot, extra
  */
 function jet(spec) {
-  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [], seam: [], rail: [], vapor: [] };
+  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [], seam: [], rail: [], vapor: [], fan: [], warn: [], mfd: [] };
   // cánh cụp xoè: cánh ngoài bên phải (sơn, khe bản lề, cần xả tĩnh điện), aircraftModel() gắn lên trục xoay hai bên
   if (spec.swing) P.swing = { paint: [], seam: [], frame: [] };
   const body = spec.body;
@@ -192,6 +198,14 @@ function jet(spec) {
       const rest = loft([[z + 0.22, 0.17, 0.25, 0.25], [z + 0.36, 0.17, 0.25, 0.25, 0, 5]], { seg: 12, sub: 1 });
       rest.translate(0, head - 0.05, 0);
       P.frame.push(rest);
+      // ghế phóng: lưng ghế, hộp dù trên đỉnh, tay kéo phóng vàng đen phía trên đầu; bệ điều khiển hai bên hông
+      const [, cwid] = sectionAt(st, z);
+      P.frame.push(new THREE.BoxGeometry(0.46, 0.78, 0.12).translate(0, head - 0.36, z + 0.42));
+      P.frame.push(new THREE.BoxGeometry(0.4, 0.2, 0.26).translate(0, head + 0.1, z + 0.36));
+      P.warn.push(new THREE.TorusGeometry(0.075, 0.014, 6, 14, Math.PI).translate(0, head + 0.2, z + 0.26));
+      if (cwid > 0.3) {
+        for (const sx of [1, -1]) P.frame.push(new THREE.BoxGeometry(0.1, 0.07, 0.7).translate(sx * (cwid * 0.78), head - 0.52, z + 0.05));
+      }
     }
   }
 
@@ -202,6 +216,11 @@ function jet(spec) {
     if (w > 0.15) {
       const cw = Math.min(w * 0.82, 0.36);
       P.frame.push(loft([[z - 1.05, cw * 0.9, ht * 0.28, 0.05, y, 3], [z - 0.62, cw, ht * 0.34, 0.05, y, 3]], { seg: 16, sub: 1 }));
+      // ba màn hình đa chức năng trên mặt bảng đồng hồ hướng về phi công
+      for (const sx of [-1, 0, 1]) {
+        const sw = cw * 0.42;
+        P.mfd.push(new THREE.PlaneGeometry(sw, sw * 0.8).rotateX(-0.25).translate(sx * cw * 0.55, y + ht * 0.12, z - 0.6));
+      }
       const hud = new THREE.PlaneGeometry(cw * 0.75, ht * 0.32);
       hud.rotateX(-0.35);
       hud.translate(0, y + ht * 0.34 + ht * 0.15, z - 0.72);
@@ -349,6 +368,23 @@ function plug(P, st, depth, mirror = false, x = 0) {
   const [z, w, ht = w, hb = ht, y = 0, n = 2] = st;
   const g = loft([[z + depth, w * 0.92, ht * 0.92, hb * 0.92, y, n], [z + depth + 0.05, w * 0.92, ht * 0.92, hb * 0.92, y, n]], { seg: 24, sub: 1 }).translate(x, 0, 0);
   P.dark.push(mirror ? mirrorX(g) : g);
+  // Mặt quạt nén nhìn qua cửa hút gió: đĩa cánh quạt xoắn và chóp mũi giữa (ống thật dài và cong, ở đây đặt nông
+  // ngay trước tấm chắn tối để nhìn chéo vẫn thấy).
+  const r = Math.min(w, ht, hb) * 0.82;
+  if (r < 0.12) return;
+  const zf = z + depth - 0.02;
+  const parts = [];
+  const N = 22;
+  for (let i = 0; i < N; i++) {
+    const b = new THREE.BoxGeometry(0.012, r * 0.7, r * 0.22).translate(0, r * 0.58, 0);
+    b.rotateY(0.6); // góc xoắn của cánh quạt
+    b.rotateZ((i / N) * Math.PI * 2);
+    parts.push(b);
+  }
+  parts.push(new THREE.ConeGeometry(r * 0.26, r * 0.42, 16).rotateX(-Math.PI / 2).translate(0, 0, -r * 0.21));
+  parts.push(new THREE.TorusGeometry(r * 0.94, r * 0.04, 6, 32));
+  const fan = mergeGeos(parts).translate(x, y, zf);
+  P.fan.push(mirror ? mirrorX(fan) : fan);
 }
 
 // ---------- chi tiết bề mặt dựng thêm cho mọi máy bay ----------
@@ -1149,7 +1185,9 @@ const GOLD_GLASS = new Set(['f16', 'f22', 'f35', 'f35b', 'j20', 'fa18e', 'kf21']
 
 /** Dựng máy bay hoàn chỉnh: gom hình theo vật liệu (vài lượt vẽ), thêm đèn hàng hải và đèn đuôi địch. */
 export function aircraftModel(type, color, enemy = false) {
+  setDetail(enemy ? 1 : 1.5);
   const { parts, nozzles, eye, marks, swing } = (BUILDERS[type] ?? f16)();
+  setDetail(1);
   const g = new THREE.Group();
   // Sơn: muội khói bắt đầu từ miệng phụt (hoặc đuôi thân), mép đuôi đỏ của địch ở 30% trên cùng của đuôi đứng.
   const rear = nozzles.length ? Math.min(...nozzles.map((n) => n.z)) - 0.3 : 99;
@@ -1166,7 +1204,8 @@ export function aircraftModel(type, color, enemy = false) {
   matFor.rail = matFor.paint;
   // Máy bay địch thường ở xa: gộp bớt vật liệu nhỏ để đỡ lượt vẽ.
   if (enemy) {
-    parts.frame.push(...parts.pilot.splice(0), ...parts.visor.splice(0), ...parts.radome.splice(0));
+    parts.frame.push(...parts.pilot.splice(0), ...parts.visor.splice(0), ...parts.radome.splice(0), ...parts.fan.splice(0), ...parts.warn.splice(0));
+    parts.mfd.length = 0;
     parts.hud.length = 0;
     parts.form.length = 0;
     parts.seam.length = 0;

@@ -46,7 +46,13 @@ function build(positions, index, { orient = true } = {}) {
  * Giữa các trạm được nội suy mượt. capStart/capEnd: bịt đầu/đuôi (để hở cho cửa hút gió, miệng phụt).
  * petals: số cánh điều chỉnh của miệng phụt (gợn bán kính theo góc).
  */
-export function loft(stations, { seg = 32, sub = 4, capStart = true, capEnd = true, petals = 0, petalAmp = 0.04 } = {}) {
+// Độ mịn hình: máy bay phe ta (nhìn gần suốt trận) dựng mịn hơn 1,5 lần, máy bay địch ở xa giữ mức thường.
+let DETAIL = 1;
+export function setDetail(k) { DETAIL = k; }
+
+export function loft(stations, { seg: seg0 = 32, sub: sub0 = 4, capStart = true, capEnd = true, petals = 0, petalAmp = 0.04 } = {}) {
+  const seg = Math.round(seg0 * DETAIL);
+  const sub = Math.max(1, Math.round(sub0 * (sub0 > 1 ? DETAIL : 1)));
   const S = stations.map(([z, w, ht = w, hb = ht, y = 0, n = 2]) => [z, w, ht, hb, y, n]);
   const rings = [];
   for (let i = 0; i < S.length - 1; i++) {
@@ -109,7 +115,8 @@ export const naca = (u, t) => 5 * t * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.351
  * Trả về hình nửa phải; mirror = true thì gộp thêm nửa trái đối xứng.
  */
 export function wing(sections, { mirror = true, chord = 12 } = {}) {
-  const N = chord;
+  // số đoạn dây cung phải chia hết cho 3 để bản lề cánh lái (75% dây cung) trùng một vòng đỉnh
+  const N = Math.round((chord * DETAIL) / 3) * 3 || chord;
   const ring = [];
   for (let k = 0; k <= N; k++) ring.push([(1 - Math.cos((Math.PI * k) / N)) / 2, 1]);
   for (let k = N - 1; k >= 1; k--) ring.push([(1 - Math.cos((Math.PI * k) / N)) / 2, -1]);
