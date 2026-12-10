@@ -73,6 +73,7 @@ uniform float uSpine;
 uniform float uRear;
 uniform float uTipY;
 uniform float uPanelTone;
+uniform float uPanelK;
 float lvHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float lvNoise(vec2 p) {
   vec2 i = floor(p);
@@ -147,6 +148,39 @@ vec3 lvMarks(vec3 col, vec3 p, vec3 n) {
   }
   return col;
 }
+// Đường ghép tấm vỏ theo cấu trúc máy bay thật, tính trên một mặt phẳng chiếu: q.x chạy dọc thân (z),
+// q.y theo phương còn lại. Các hàng tấm (theo q.y) lệch nhau như gạch xây, đường khung ngang bị bỏ ngẫu nhiên nên
+// tấm dài ngắn khác nhau; một số tấm có nắp kiểm tra nhỏ; đinh tán chạy dọc hai bên đường ghép.
+// Độ rộng tính bằng mét và khử răng cưa bằng fwidth; nhìn xa (một ô nhỏ hơn vài điểm ảnh) thì mờ dần.
+// Trả về (độ sâu rãnh 0..1, đinh tán 0..1).
+vec2 lvPanel(vec2 q, vec2 size, float seed) {
+  vec2 s = q / size;
+  float row = floor(s.y);
+  s.x += lvHash(vec2(row, seed)) * 0.73;
+  vec2 c = floor(s);
+  vec2 f = fract(s);
+  vec2 fw = max(fwidth(s), vec2(1e-5));
+  vec2 wid = 0.006 / size;
+  vec2 e = min(f, 1.0 - f);
+  float lRow = 1.0 - smoothstep(wid.y, wid.y + fw.y * 1.5, e.y);
+  float keep = step(0.3, lvHash(c + seed));
+  float lFrame = keep * (1.0 - smoothstep(wid.x, wid.x + fw.x * 1.5, e.x));
+  // nắp kiểm tra: khung chữ nhật nhỏ giữa tấm
+  float hatch = step(0.88, lvHash(c * 1.7 + seed + 4.0));
+  vec2 hc = (abs(f - 0.5) - vec2(0.2, 0.22)) * size;
+  float hd = abs(max(hc.x, hc.y));
+  float lHatch = hatch * (1.0 - smoothstep(0.008, 0.008 + max(fw.x * size.x, fw.y * size.y) * 1.5, hd));
+  // đinh tán: chấm nhỏ cách 12 cm, lùi 3 cm khỏi đường ghép dọc
+  float dRow = e.y * size.y;
+  float along = (fract(q.x / 0.12) - 0.5) * 0.12;
+  float riv = (1.0 - smoothstep(0.006, 0.011, length(vec2(along, dRow - 0.035))));
+  float fade = 1.0 - smoothstep(0.12, 0.35, max(fw.x, fw.y));
+  float rivFade = 1.0 - smoothstep(0.02, 0.05, max(fw.x * size.x, fw.y * size.y));
+  return vec2(max(max(lRow, lFrame), lHatch * 0.7) * fade, riv * rivFade);
+}
+vec2 lvPanels(vec3 p, vec3 w) {
+  return lvPanel(p.zy, vec2(2.1, 0.75), 1.0) * w.x + lvPanel(p.zx, vec2(1.8, 1.1), 7.0) * w.y + lvPanel(p.yx, vec2(0.7, 0.9), 13.0) * w.z;
+}
 vec3 liveryColor(vec3 p, vec3 n, vec3 w) {
   vec3 q = p / uScale;
   float e = mix(0.012, 0.05, uSoft);
@@ -186,7 +220,7 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null } =
   if (cache.has(key)) return cache.get(key);
   const col = (h) => new THREE.Color(h ?? liv.c[0]);
   const m = new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', map: panelDetail(), normalMap: panelNormal(), normalScale: new THREE.Vector2(0.38, 0.38),
+    color: '#ffffff', map: panelDetail(), normalMap: panelNormal(), normalScale: new THREE.Vector2(0.14, 0.14),
     metalness: liv.metal ?? 0.04, roughness: liv.rough ?? 0.55,
     clearcoat: liv.coat ?? (liv.metal ? 0 : 0.32), clearcoatRoughness: 0.28, envMapIntensity: 1.0, vertexColors: true,
   });
@@ -195,7 +229,9 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null } =
     uUnder: { value: col(liv.under) }, uAccent: { value: col(liv.accent ?? '#000') },
     uPattern: { value: liv.pattern ?? 0 }, uScale: { value: liv.scale ?? 3 }, uSoft: { value: liv.soft ?? 0 },
     uSpine: { value: liv.spine ?? 0 }, uRear: { value: rear }, uTipY: { value: liv.accent ? tipY : 0 },
-    uPanelTone: { value: liv.panelTone ?? 1 }, uTile: { value: 1 / TILE },
+    uPanelTone: { value: liv.panelTone ?? 1 },
+    // lớp phủ hấp thụ radar (máy bay tàng hình) che bớt đường ghép tấm
+    uPanelK: { value: liv.coat ? 0.45 : 1 }, uTile: { value: 1 / TILE },
     uMarks: { value: marks ? 1 : 0 },
     uCan: { value: new THREE.Vector4(...(marks?.can ?? [0, 0, 0, 0])) },
     uIntk: { value: new THREE.Vector4(...(marks?.intk ?? [0, 0, 0, -1])) },
@@ -223,9 +259,11 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null } =
   vec4 lvDet = texture2D(map, uvX) * triW.x + texture2D(map, uvY) * triW.y + texture2D(map, uvZ) * triW.z;
   // độ lệch tông giữa các tấm vỏ (kênh xanh lá), rãnh ghép và đinh tán (kênh đỏ)
   float lvTone = 1.0 + (lvDet.g - 0.5) * 0.12 * uPanelTone;
-  diffuseColor.rgb *= liveryColor(vTriPos, triN, triW) * lvDet.r * lvTone;`)
+  vec2 lvPg = lvPanels(vTriPos, triW);
+  float lvGroove = mix(1.0, lvDet.r, 0.25) * (1.0 - 0.28 * uPanelK * lvPg.x) * (1.0 + 0.08 * uPanelK * lvPg.y);
+  diffuseColor.rgb *= liveryColor(vTriPos, triN, triW) * lvGroove * lvTone;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  roughnessFactor = clamp(roughnessFactor + (1.0 - lvDet.r) * 0.5 + (lvDet.g - 0.5) * 0.1, 0.05, 1.0);`)
+  roughnessFactor = clamp(roughnessFactor + (1.0 - lvDet.r) * 0.15 + lvPg.x * 0.25 * uPanelK - lvPg.y * 0.1 * uPanelK + (lvDet.g - 0.5) * 0.1, 0.05, 1.0);`)
       .replace('#include <normal_fragment_maps>', `
   {
     vec3 tX = texture2D(normalMap, uvX).xyz * 2.0 - 1.0;

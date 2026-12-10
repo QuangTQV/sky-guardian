@@ -15,7 +15,7 @@ export function mat(color, opts = {}) {
   if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.35, ...opts }));
   return matCache.get(key);
 }
-const MISSILE = () => mat('#e6e8ea', { roughness: 0.4, metalness: 0.15 });
+const MISSILE = () => mat('#ffffff', { roughness: 0.4, metalness: 0.15, vertexColors: true });
 
 // ---------- vật liệu ----------
 
@@ -192,6 +192,13 @@ function jet(spec) {
     const g = missileGeo(len, m.r ?? 0.065);
     g.translate(m.x, m.y, m.z);
     P.missile.push(g, mirrorX(g));
+    if (!m.pylon) {
+      // giá phóng ở đầu cánh: thanh dẹt ôm lưng tên lửa, nối lên mép cánh
+      const r = m.r ?? 0.065;
+      const rail = new THREE.BoxGeometry(0.075, 0.16, len * 0.72).translate(m.x, m.y + r + 0.075, m.z - len * 0.04);
+      const nose = new THREE.BoxGeometry(0.075, 0.1, 0.25).rotateX(0.5).translate(m.x, m.y + r + 0.09, m.z - len * 0.4);
+      P.paint.push(rail, mirrorX(rail), nose, mirrorX(nose));
+    }
     if (m.pylon) {
       const top = m.pylon - m.y;
       const py = fin([[0, m.z - 0.6, m.z + 0.5, 0.18], [top + 0.15, m.z - 0.4, m.z + 0.6, 0.18]], { x: m.x, y: m.y + (m.r ?? 0.065) * 0.5 });
@@ -954,6 +961,13 @@ export function aircraftModel(type, color, enemy = false) {
   else if (type !== 'drone') {
     addLight(right.clone().setX(right.x + 0.06), [0.3, 5, 0.8], '#30ff70', 0.8);
     addLight(right.clone().setX(-right.x - 0.06), [6, 0.3, 0.3], '#ff3030', 0.8);
+    // đèn chớp chống va chạm trắng ở đỉnh đuôi (world.js bật tắt theo nhịp chớp đôi)
+    const strobe = glowSprite(new THREE.Color(6, 6, 6), 3.2);
+    strobe.position.copy(top).setY(top.y + 0.1);
+    strobe.visible = false;
+    g.add(strobe);
+    g.userData.strobe = strobe;
+    g.userData.strobePhase = Math.random() * 1.3;
   }
   if (type === 'drone') {
     const prop = new THREE.Mesh(loft([[-0.03, 1.1, 0.06, 0.06, 0, 2], [0.03, 1.1, 0.06, 0.06, 0, 2]], { seg: 16, sub: 1 }), MATS.dark());

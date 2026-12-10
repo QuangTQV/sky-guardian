@@ -251,5 +251,27 @@ export function missileGeo(len = 2.9, r = 0.065) {
       parts.push(f);
     }
   }
-  return mergeGeos(parts);
+  const g = mergeGeos(parts);
+  // Màu theo quy ước sơn đạn: chụp đầu dò hồng ngoại tối, vạch vàng ở đầu nổ, vạch nâu ở động cơ, cánh xám nhạt.
+  const pos = g.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const C = (h) => new THREE.Color(h);
+  const white = C('#e8eaec');
+  const seeker = C('#2c3034');
+  const yellow = C('#d6ae22');
+  const brown = C('#6e5130');
+  const finC = C('#c3c8cc');
+  const z0 = -len / 2;
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i) - z0;
+    const rr = Math.hypot(pos.getX(i), pos.getY(i));
+    let c = white;
+    if (rr > r * 1.08) c = finC;
+    else if (z < r * 1.6) c = seeker;
+    else if (z > len * 0.2 && z < len * 0.2 + r * 0.9) c = yellow;
+    else if (z > len * 0.42 && z < len * 0.42 + r * 0.9) c = brown;
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
 }
