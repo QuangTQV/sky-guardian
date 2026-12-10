@@ -32,9 +32,23 @@ const MATS = {
   pilot: () => mat('#3c4031', { roughness: 0.85, metalness: 0 }),
   visor: () => mat('#141414', { roughness: 0.1, metalness: 0.8 }),
   form: () => formMat ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.95, 0.55), fog: true }),
+  seam: () => seamMat ??= seamMaterial(),
   hud: () => hudMat ??= new THREE.MeshBasicMaterial({ color: '#4dff9a', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
 };
 let hudMat = null;
+let seamMat = null;
+/**
+ * Khe bản lề cánh lái: dải rất mảnh (vài cm), nhìn từ xa nhỏ hơn một điểm ảnh nên sẽ lấp lánh khi máy bay chuyển động.
+ * Vẽ bằng phép nhân màu (làm tối mặt vỏ bên dưới) và mờ dần theo khoảng cách tới camera: nhìn gần rõ nét, xa thì biến mất.
+ */
+function seamMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader: 'varying float vD; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying float vD; void main() { float f = 1.0 - smoothstep(4.0, 16.0, vD); gl_FragColor = vec4(vec3(1.0 - 0.6 * f), 1.0); }',
+    blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+}
 let formMat = null;
 const glassCache = new Map();
 function glass(gold) {
@@ -83,7 +97,7 @@ function sectionAt(st, z) {
  * wings, fins, nozzles, missiles, pitot, extra
  */
 function jet(spec) {
-  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [] };
+  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [], seam: [] };
   const body = spec.body;
   const r = spec.radome ?? 0;
   if (r > 1) {
@@ -345,7 +359,7 @@ function surfaces(P, spec) {
       for (const side of [1, -1]) parts.push(spanLine(w, 0.76, 0.05, 0.95, side), chordLine(w, 0.52, 0.76, 1, side));
       parts.push(spanLine(w, 0.13, 0.08, 0.92, 1), chordLine(w, 0.5, 0, 0.13, 1));
       const g = mergeGeos(parts);
-      P.dark.push(g, mirrorX(g));
+      P.seam.push(g, mirrorX(g));
       P.frame.push(wick(w, 0.97), wick(w, 0.84), mirrorX(wick(w, 0.97)), mirrorX(wick(w, 0.84)));
     } else if (w[0][1] > mainTe - 1.5 && span(w) > 1.2) {
       // đuôi ngang xoay toàn bộ: không có khe bản lề, chỉ có cần xả tĩnh điện ở đầu
@@ -356,12 +370,12 @@ function surfaces(P, spec) {
     if (f.sec[1][0] < 1) continue;
     const w = f.sec.map(([h, le, te, t]) => [h, le, te, 0, t]);
     const s0 = Math.max(0.05, -w[0][0] / (w[1][0] - w[0][0]) + 0.08);
-    const g = mergeGeos([spanLine(w, 0.72, s0, 0.88, 1), spanLine(w, 0.72, s0, 0.88, -1), chordLine(w, 0.88, 0.72, 1, 1), chordLine(w, 0.88, 0.72, 1, -1), wick(w, 0.96)]);
-    g.rotateZ(Math.PI / 2);
-    g.rotateZ(-(f.cant ?? 0));
-    g.translate(f.x ?? 0, f.y ?? 0, 0);
-    P.dark.push(g);
-    if (f.mirror) P.dark.push(mirrorX(g));
+    const place = (g) => g.rotateZ(Math.PI / 2).rotateZ(-(f.cant ?? 0)).translate(f.x ?? 0, f.y ?? 0, 0);
+    const g = place(mergeGeos([spanLine(w, 0.72, s0, 0.88, 1), spanLine(w, 0.72, s0, 0.88, -1), chordLine(w, 0.88, 0.72, 1, 1), chordLine(w, 0.88, 0.72, 1, -1)]));
+    const wk = place(wick(w, 0.96));
+    P.seam.push(g);
+    P.frame.push(wk);
+    if (f.mirror) P.seam.push(mirrorX(g)), P.frame.push(mirrorX(wk));
   }
 }
 
@@ -842,6 +856,7 @@ export function aircraftModel(type, color, enemy = false) {
     parts.frame.push(...parts.pilot.splice(0), ...parts.visor.splice(0), ...parts.radome.splice(0));
     parts.hud.length = 0;
     parts.form.length = 0;
+    parts.seam.length = 0;
     parts.dark.push(...parts.inner.splice(0));
   }
   let box = null;
@@ -849,10 +864,12 @@ export function aircraftModel(type, color, enemy = false) {
     if (!list.length) continue;
     const geo = mergeGeos(list);
     const m = new THREE.Mesh(geo, matFor[key] ?? MATS[key]());
-    m.castShadow = key !== 'glass' && key !== 'hud';
-    m.receiveShadow = key !== 'glass' && key !== 'hud';
+    const solid = key !== 'glass' && key !== 'hud' && key !== 'seam';
+    m.castShadow = solid;
+    m.receiveShadow = solid;
     if (key === 'glass') m.renderOrder = 1;
     if (key === 'hud') m.renderOrder = 2;
+    if (key === 'seam') m.renderOrder = 1;
     m.userData.part = key;
     g.add(m);
     if (key === 'paint') {

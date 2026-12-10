@@ -450,6 +450,11 @@ export function createWorld(canvas) {
 
   // ---------- camera ----------
   const camPos = new THREE.Vector3(0, 900, 640);
+  // camera bám đuôi: khoảng lệch so với máy bay (được làm mượt), có đang ở chế độ bám đuôi ở khung trước không
+  const camOff = new THREE.Vector3();
+  const tmp2 = new THREE.Vector3();
+  const Y5 = new THREE.Vector3(0, 5, 0);
+  let chaseOn = false;
   const tmp = new THREE.Vector3();
   const up = new THREE.Vector3();
   const Y = new THREE.Vector3(0, 1, 0);
@@ -714,6 +719,8 @@ export function createWorld(canvas) {
 
     const inside = view === 'cockpit' && !g.over;
     for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor' || m.userData.part === 'hud') m.visible = !inside || !!g.cine || !!kc;
+    const wasChase = chaseOn;
+    chaseOn = false;
     if (g.cine) {
       cineCamera(g, dt);
       finishFrame();
@@ -737,9 +744,16 @@ export function createWorld(canvas) {
     // Camera bám đuôi: phía sau, hơi cao, nghiêng theo cánh một nửa cho cảm giác lượn mà không chóng mặt.
     const v = fwdOf(p);
     const fwd = new THREE.Vector3(v.x, v.y, v.z);
-    const want = tmp.set(p.pos.x, p.pos.y, p.pos.z).addScaledVector(fwd, -21 - p.speed * 0.03).add(new THREE.Vector3(0, 5, 0));
-    camPos.lerp(want, 1 - Math.exp(-dt * 7));
-    if (g.t < 0.1 || dt === 0) camPos.copy(want);
+    // Làm mượt khoảng lệch so với máy bay chứ không làm mượt vị trí tuyệt đối: máy bay bay hàng trăm m/s nên nếu
+    // camera đuổi theo vị trí, độ trễ (≈ vận tốc × dt / 2) đổi theo từng khung hình và máy bay giật trên màn hình.
+    const pp = tmp2.set(p.pos.x, p.pos.y, p.pos.z);
+    // Khoảng lùi gồm cả phần tụt theo tốc độ (≈ vận tốc / 7) mà cách cũ tạo ra, để khung hình giữ như trước.
+    const wantOff = tmp.copy(fwd).multiplyScalar(-21 - p.speed * 0.173).add(Y5);
+    if (!wasChase) camOff.subVectors(camPos, pp);
+    if (g.t < 0.1 || dt === 0) camOff.copy(wantOff);
+    else camOff.lerp(wantOff, 1 - Math.exp(-dt * 7));
+    chaseOn = true;
+    camPos.copy(pp).add(camOff);
     camera.position.copy(camPos);
     if (shake > 0.01) {
       shake *= Math.exp(-dt * 5);
