@@ -30,6 +30,18 @@ export const LIVERY = {
   f35b: { pattern: 0, c: ['#5f6569'], under: '#64696d', rough: 0.62, coat: 0.15 },
   // Su-57: ngụy trang ô vuông số xanh xám
   su57: { pattern: 3, c: ['#8695a1', '#5d6c78', '#aeb9c2', '#47545f'], under: '#a9b4bd', scale: 3, rough: 0.5 },
+  // Gripen C: xám trung bình một màu, sống lưng sẫm hơn
+  gripen: { pattern: 0, c: ['#7f878d', '#676e74'], under: '#9aa1a6', spine: 0.7, rough: 0.55 },
+  // J-10C: xám nhạt pha xanh, bụng sáng
+  j10c: { pattern: 0, c: ['#7c858d'], under: '#a2aab0', rough: 0.55 },
+  // MiG-29: hai tông xám
+  mig29: { pattern: 1, c: ['#a3acb3', '#7c868e'], under: '#c4cad0', scale: 2.8, rough: 0.5 },
+  // F-15C: hai tông xám "Mod Eagle", mép mềm
+  f15c: { pattern: 1, c: ['#8b949b', '#6f787f'], under: '#8b949b', scale: 3.4, rough: 0.55, soft: 1 },
+  // Typhoon: xám nhạt một màu
+  typhoon: { pattern: 0, c: ['#8a9197'], under: '#959ca1', rough: 0.55 },
+  // J-20: xám sẫm một màu, lớp phủ hấp thụ radar
+  j20: { pattern: 0, c: ['#5c6268'], under: '#62686e', rough: 0.6, coat: 0.15 },
   // Phe địch hư cấu: xám than hai tông, mép đuôi đỏ
   enemy: { pattern: 1, c: ['#4a4f55', '#373c41'], under: '#61666b', scale: 2.6, rough: 0.5, accent: '#8f2621' },
   drone: { pattern: 0, c: ['#bfc3c7'], under: '#c9cdd0', rough: 0.55 },

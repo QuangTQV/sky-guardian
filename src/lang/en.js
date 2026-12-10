@@ -203,6 +203,44 @@ export const EN = {
   'Diện tích phản xạ radar được ước tính khoảng 0,1–1 m², lớn hơn nhiều so với F-22 và F-35: ống phụt tròn, vỏ nhiều khe ghép, nên Su-57 dựa vào cơ động nhiều hơn tàng hình.':
     'Its radar cross-section is estimated at about 0.1–1 m², much larger than the F-22 and F-35: round nozzles and many panel joints mean the Su-57 relies more on agility than on stealth.',
 
+  'Thuỵ Điển': 'Sweden',
+  'Trung Quốc': 'China',
+  'Thành Đô (Chengdu)': 'Chengdu',
+  'McDonnell Douglas, nay là Boeing': 'McDonnell Douglas, now Boeing',
+  'Anh, Đức, Ý, Tây Ban Nha': 'UK, Germany, Italy, Spain',
+  'Tiêm kích đa năng hạng trung, một động cơ': 'Single-engine medium multirole fighter',
+  'Tiêm kích chiếm ưu thế trên không hạng nhẹ': 'Light air superiority fighter',
+  'Tiêm kích tàng hình thế hệ 5 hạng nặng': 'Heavy fifth-generation stealth fighter',
+  'Thiết kế để cất hạ cánh trên đoạn đường cao tốc ngắn, phân tán khắp nơi khi có chiến tranh.':
+    'Designed to take off and land on short stretches of highway, so it can disperse across the country in wartime.',
+  'Một tổ mặt đất nhỏ có thể tiếp nhiên liệu và nạp lại vũ khí trong khoảng 10 phút.': 'A small ground crew can refuel and rearm it in about 10 minutes.',
+  'Cánh tam giác kết hợp cánh mũi đặt sát cửa hút gió, một động cơ.': 'A delta wing with canards mounted on the intakes, and a single engine.',
+  'Dòng J-10 bay lần đầu năm 1998; bản J-10C vào biên chế năm 2018.': 'The J-10 family first flew in 1998; the J-10C entered service in 2018.',
+  'J-10C có radar mạng pha quét điện tử chủ động (AESA) và cửa hút gió không vách ngăn (DSI) dưới bụng.':
+    'The J-10C has an active electronically scanned array (AESA) radar and a diverterless supersonic inlet (DSI) under the belly.',
+  'Cánh tam giác và cánh mũi đặt sau buồng lái, một đuôi đứng và hai vây bụng.': 'A delta wing with canards behind the cockpit, a single fin and two ventral fins.',
+  'Khi lăn trên đất, cửa hút gió đóng lại và động cơ hút gió qua các cửa chớp trên lưng để khỏi hút phải sỏi đá.':
+    'On the ground the intakes close and the engines breathe through louvres on top, so they do not swallow debris.',
+  'Hai động cơ đặt cách xa nhau dưới thân, hai đuôi đứng, cùng bố cục với Su-27 nhưng nhỏ hơn.':
+    'Widely spaced engines under the fuselage and twin tails: the same layout as the Su-27, but smaller.',
+  'Hơn 100 lần bắn hạ máy bay đối phương trong không chiến mà chưa chiếc nào bị đối phương bắn rơi.':
+    'More than 100 air-to-air victories without a single loss to enemy aircraft.',
+  'Cửa hút gió hình hộp hai bên thân có tấm nghiêng điều chỉnh theo tốc độ, hai đuôi đứng thẳng.':
+    'Box-shaped intakes on each side with ramps that adjust to speed, and two upright tails.',
+  'Do bốn nước châu Âu cùng phát triển; mẫu thử đầu tiên bay năm 1994.': 'Developed jointly by four European countries; the first prototype flew in 1994.',
+  'Bay siêu âm khoảng Mach 1,5 mà không cần bật đốt sau khi mang nhẹ.': 'With a light load it can cruise at around Mach 1.5 without afterburner.',
+  'Thiết kế cố ý mất ổn định, máy tính điều khiển bay giữ thăng bằng liên tục; cửa hút gió dưới bụng.':
+    'Deliberately unstable, with flight computers constantly keeping it balanced; the intake sits under the belly.',
+  'Tiêm kích tàng hình thế hệ 5 đầu tiên của Trung Quốc, bay lần đầu năm 2011 và vào biên chế năm 2017.':
+    "China's first fifth-generation stealth fighter, first flown in 2011 and in service since 2017.",
+  'Không có pháo: mang tên lửa trong khoang bụng và hai khoang nhỏ hai bên thân.': 'It has no gun: missiles are carried in a belly bay and two small side bays.',
+  'Được đánh giá tàng hình tốt nhất khi nhìn từ phía trước; hai bên và phía sau kém hơn, một phần vì miệng phụt tròn.':
+    'It is judged stealthiest from the front; the sides and rear are weaker, partly because of its round nozzles.',
+  'Không có pháo: chỉ dùng tên lửa': 'No gun: missiles only',
+  ' · Không có pháo, chỉ dùng tên lửa': ' · No gun, missiles only',
+  'Tàng hình khá': 'Fair stealth',
+  ' · {level}': ' · {level}',
+
   // ---------- quân hàm (career.js) ----------
   'Học viên': 'Cadet',
   'Thiếu uý': 'Second Lieutenant',

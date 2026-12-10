@@ -139,7 +139,7 @@ function show(id) {
 const getBest = () => Number(localStorage.getItem(BEST_KEY) ?? 0);
 const planeId = () => AIRCRAFT_ORDER[planeIdx];
 
-const STEALTH_LEVEL = (s) => (s >= 0.9 ? 'Tàng hình rất tốt' : s >= 0.6 ? 'Tàng hình tốt' : 'Tàng hình hạn chế');
+const STEALTH_LEVEL = (s) => (s >= 0.9 ? 'Tàng hình rất tốt' : s >= 0.7 ? 'Tàng hình tốt' : s >= 0.5 ? 'Tàng hình khá' : 'Tàng hình hạn chế');
 const rankLine = (r, xp) =>
   t('Quân hàm: {rank}', { rank: r.name }) + (r.next ? t(' · còn {n} điểm tới {rank}', { n: r.next.xp - xp, rank: r.next.name }) : '');
 
@@ -149,7 +149,7 @@ function renderCard() {
   // Tiếng Anh viết số thập phân bằng dấu chấm (Mach 1,6 → Mach 1.6).
   const num = (v) => (getLang() === 'en' ? v.replace(/(\d),(\d)/g, '$1.$2') : v);
   const top = num(a.topSpeed);
-  $('planeMeta').textContent = t('{origin} · {maker} · bay lần đầu {year} · {role} · tối đa {top}', { origin: a.origin, maker: a.maker, year: String(a.firstFlight), role: a.role, top }) + (a.stealth ? t(' · {level} (RCS ước tính {rcs})', { level: STEALTH_LEVEL(a.stealth), rcs: num(a.rcs) }) : '');
+  $('planeMeta').textContent = t('{origin} · {maker} · bay lần đầu {year} · {role} · tối đa {top}', { origin: a.origin, maker: a.maker, year: String(a.firstFlight), role: a.role, top }) + (a.stealth ? (a.rcs ? t(' · {level} (RCS ước tính {rcs})', { level: STEALTH_LEVEL(a.stealth), rcs: num(a.rcs) }) : t(' · {level}', { level: STEALTH_LEVEL(a.stealth) })) : '') + (a.noGun ? t(' · Không có pháo, chỉ dùng tên lửa') : '');
   const all = AIRCRAFT_ORDER.map((id) => AIRCRAFT[id].stats);
   const rel = (k) => a.stats[k] / Math.max(...all.map((s) => s[k]));
   const rows = [

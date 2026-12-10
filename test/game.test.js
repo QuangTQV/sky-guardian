@@ -145,7 +145,9 @@ test('dữ liệu máy bay đủ thông tin', () => {
   for (const id of AIRCRAFT_ORDER) {
     const a = AIRCRAFT[id];
     assert.ok(a.name && a.origin && a.maker && a.firstFlight && a.facts.length >= 2, id);
-    for (const k of ['cruise', 'max', 'turn', 'roll', 'hp', 'missiles', 'gun']) assert.ok(a.stats[k] > 0, `${id}.${k}`);
+    for (const k of ['cruise', 'max', 'turn', 'roll', 'hp', 'missiles']) assert.ok(a.stats[k] > 0, `${id}.${k}`);
+    // Chỉ máy bay thật sự không có pháo (J-20) mới được để gun = 0.
+    assert.ok(a.noGun ? a.stats.gun === 0 : a.stats.gun > 0, `${id}.gun`);
   }
 });
 
@@ -744,7 +746,7 @@ test('mồi nhiệt không giới hạn số lượng, chỉ nghỉ ngắn giữ
 });
 
 // ---------- tàng hình theo mức: F-22 > F-35 > Su-57 > máy bay thường ----------
-import { STEALTH, radarRange, stealthOf } from '../src/game.js';
+import { STEALTH, radarRange, rollPerks, stealthOf } from '../src/game.js';
 
 test('tàng hình theo mức: F-22 tốt nhất, F-35 tốt, Su-57 hạn chế', () => {
   const s = (id) => AIRCRAFT[id].stealth ?? 0;
@@ -784,4 +786,23 @@ test('mở khoang vũ khí: máy bay tàng hình lộ diện một lúc rồi t�
   assert.ok(stealthOf(p, g) < 0.5, 'vừa phóng tên lửa');
   run(g, STEALTH.bay + 0.1);
   assert.equal(stealthOf(p, g), 1);
+});
+
+test('J-20 không có pháo: không bắn pháo, không có nâng cấp hay thử thách pháo, mang nhiều tên lửa', () => {
+  const g = quietGame('j20');
+  assert.equal(g.spec.noGun, true);
+  assert.ok(g.player.maxMissiles >= 8);
+  enemyAhead(g, 300, 'drone');
+  run(g, 1);
+  assert.equal(g.shots, 0, 'không có viên pháo nào');
+  for (let i = 0; i < 30; i++) assert.ok(!rollPerks(g, 4).includes('gun'));
+  // Địch lái J-20 cũng không bắn pháo.
+  const h = quietGame('f16');
+  const p = h.player;
+  const foe = spawnEnemy(h, 'fighter', { pos: add(p.pos, scale(fwdOf(p), 400)), yaw: p.yaw + Math.PI, noGun: true, missileCd: 1e9 });
+  foe.stats.turn = 0;
+  const hp = p.hp;
+  run(h, 2);
+  assert.equal(h.tracers.filter((t) => t.enemy).length, 0);
+  assert.equal(p.hp, hp);
 });

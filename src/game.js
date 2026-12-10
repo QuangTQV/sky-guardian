@@ -231,6 +231,7 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
   };
   if (g.mod === 'glass') g.player.hp = g.player.maxHp = Math.round(s.hp * 0.6);
   if (spec.stovl && cine) startCine(g, 'takeoff');
+  if (spec.noGun) toast(g, 'Không có pháo: chỉ dùng tên lửa', 'info');
   return g;
 }
 
@@ -482,7 +483,8 @@ function updateGun(g, dt) {
   const p = g.player;
   p.gunCd -= dt;
   const v = fwdOf(p);
-  const c = bestTarget(g, p.pos, v, GUN.fireCone, GUN.range);
+  // Máy bay không có pháo (J-20) chỉ dùng tên lửa.
+  const c = g.spec.noGun ? null : bestTarget(g, p.pos, v, GUN.fireCone, GUN.range);
   p.firing = !!c;
   if (!c || p.gunCd > 0) return;
   const over = g.t < p.overUntil;
@@ -827,6 +829,7 @@ export function spawnEnemy(g, kind, props = {}) {
       hp: Math.round(st.hp * 0.6),
       stats: { ...st, turn: st.turn * sk.turn * 0.85 },
       stealth: spec.stealth ?? 0,
+      noGun: !!spec.noGun,
       skill: sk,
     };
   }
@@ -1190,7 +1193,7 @@ function updateEnemy(g, e, dt) {
   // Pháo.
   e.gunCd -= dt;
   const ang = angleBetween(v, toP);
-  if (ang < 4 * DEG && d < 700 && e.gunCd <= 0 && !g.over) {
+  if (!e.noGun && ang < 4 * DEG && d < 700 && e.gunCd <= 0 && !g.over) {
     e.gunCd = 0.12;
     const hit = g.rng() < e.skill.accuracy;
     g.tracers.push({ from: add(e.pos, scale(v, 10)), to: hit ? { ...T.pos } : add(e.pos, scale(v, 700)), life: 0.09, enemy: true });
@@ -1255,7 +1258,7 @@ function spawnFormation(g, lead, followers, escorts) {
 }
 
 function spawnAce(g) {
-  const spec = AIRCRAFT[pick(g, ['su57', 'f22', 'su35', 'rafale'])];
+  const spec = AIRCRAFT[pick(g, ['su57', 'f22', 'su35', 'rafale', 'j20', 'typhoon', 'f15c'])];
   const callsign = pick(g, ACE_NAMES);
   const st = spec.stats;
   return spawnEnemy(g, 'fighter', {
@@ -1267,6 +1270,7 @@ function spawnAce(g) {
     hp: Math.round(st.hp * 0.6 * ACE.hpK),
     stats: { ...st, turn: st.turn * 1.02 },
     stealth: spec.stealth ?? 0,
+    noGun: !!spec.noGun,
     skill: { turn: 1.02, accuracy: 0.5, missiles: true },
     flareChance: ACE.flareChance,
   });
@@ -1335,7 +1339,7 @@ function updateWaves(g) {
 function bonusStart(g) {
   g.bonus = null;
   if (g.wave < 2) return;
-  const pool = BONUS_FOR[g.mission] ?? BONUS_FOR.dogfight;
+  const pool = (BONUS_FOR[g.mission] ?? BONUS_FOR.dogfight).filter((b) => !(g.spec.noGun && (b === 'gun' || b === 'noMissile')));
   const id = pool[Math.floor(g.rng() * pool.length)];
   const B = BONUS[id];
   const foes = g.enemies.filter((e) => !e.ship && e.kind !== 'cruise').length;
@@ -1384,7 +1388,7 @@ const lv = (g, id) => g.perks[id] ?? 0;
 
 /** Ba nâng cấp ngẫu nhiên chưa đạt cấp tối đa (bỏ đồng đội nếu đã đủ). */
 export function rollPerks(g, n = 3) {
-  const pool = Object.keys(PERKS).filter((id) => lv(g, id) < PERKS[id].max);
+  const pool = Object.keys(PERKS).filter((id) => lv(g, id) < PERKS[id].max && !(id === 'gun' && g.spec.noGun));
   const out = [];
   while (out.length < n && pool.length) out.push(pool.splice(Math.floor(g.rng() * pool.length), 1)[0]);
   return out;
@@ -1512,6 +1516,11 @@ function dropPickup(g, e) {
   const w = { ...Object.fromEntries(Object.entries(PICKUPS).map(([k, v]) => [k, v.weight])) };
   if (p.hp < p.maxHp * 0.5) w.repair *= 2;
   if (p.missiles < 2) w.missile *= 2;
+  // Không có pháo thì pháo quá tải vô dụng: đổi phần đó sang tên lửa.
+  if (g.spec.noGun) {
+    w.missile += w.overdrive;
+    w.overdrive = 0;
+  }
   let r = g.rng() * Object.values(w).reduce((a, b) => a + b, 0);
   let kind = 'repair';
   for (const [k, v] of Object.entries(w)) {

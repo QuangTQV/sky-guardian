@@ -51,6 +51,89 @@ export const AIRCRAFT = {
     stats: { cruise: 175, max: 270, turn: 50, roll: 240, hp: 100, missiles: 4, gun: 10 },
     color: '#9aa5ae',
   },
+  gripen: {
+    id: 'gripen',
+    name: 'JAS 39C Gripen',
+    origin: 'Thuỵ Điển',
+    maker: 'Saab',
+    firstFlight: 1988,
+    role: 'Tiêm kích đa năng hạng nhẹ',
+    topSpeed: 'Mach 2',
+    length: 14.1,
+    facts: [
+      'Thiết kế để cất hạ cánh trên đoạn đường cao tốc ngắn, phân tán khắp nơi khi có chiến tranh.',
+      'Một tổ mặt đất nhỏ có thể tiếp nhiên liệu và nạp lại vũ khí trong khoảng 10 phút.',
+      'Cánh tam giác kết hợp cánh mũi đặt sát cửa hút gió, một động cơ.',
+    ],
+    stats: { cruise: 165, max: 260, turn: 53, roll: 245, hp: 90, missiles: 4, gun: 10 },
+    color: '#7f878d',
+  },
+  j10c: {
+    id: 'j10c',
+    name: 'J-10C',
+    origin: 'Trung Quốc',
+    maker: 'Thành Đô (Chengdu)',
+    firstFlight: 1998,
+    role: 'Tiêm kích đa năng hạng trung, một động cơ',
+    topSpeed: 'Mach 1,8',
+    length: 16.9,
+    facts: [
+      'Dòng J-10 bay lần đầu năm 1998; bản J-10C vào biên chế năm 2018.',
+      'J-10C có radar mạng pha quét điện tử chủ động (AESA) và cửa hút gió không vách ngăn (DSI) dưới bụng.',
+      'Cánh tam giác và cánh mũi đặt sau buồng lái, một đuôi đứng và hai vây bụng.',
+    ],
+    stats: { cruise: 172, max: 265, turn: 52, roll: 235, hp: 100, missiles: 4, gun: 10 },
+    color: '#7c858d',
+  },
+  mig29: {
+    id: 'mig29',
+    name: 'MiG-29',
+    origin: 'Liên Xô',
+    maker: 'Mikoyan',
+    firstFlight: 1977,
+    role: 'Tiêm kích chiếm ưu thế trên không hạng nhẹ',
+    topSpeed: 'Mach 2,25',
+    length: 17.4,
+    facts: [
+      'Khi lăn trên đất, cửa hút gió đóng lại và động cơ hút gió qua các cửa chớp trên lưng để khỏi hút phải sỏi đá.',
+      'Hai động cơ đặt cách xa nhau dưới thân, hai đuôi đứng, cùng bố cục với Su-27 nhưng nhỏ hơn.',
+    ],
+    stats: { cruise: 175, max: 280, turn: 53, roll: 220, hp: 105, missiles: 4, gun: 11 },
+    color: '#a3acb3',
+  },
+  f15c: {
+    id: 'f15c',
+    name: 'F-15C Eagle',
+    origin: 'Mỹ',
+    maker: 'McDonnell Douglas, nay là Boeing',
+    firstFlight: 1972,
+    role: 'Tiêm kích chiếm ưu thế trên không hạng nặng',
+    topSpeed: 'Mach 2,5',
+    length: 19.4,
+    facts: [
+      'Hơn 100 lần bắn hạ máy bay đối phương trong không chiến mà chưa chiếc nào bị đối phương bắn rơi.',
+      'Cửa hút gió hình hộp hai bên thân có tấm nghiêng điều chỉnh theo tốc độ, hai đuôi đứng thẳng.',
+    ],
+    stats: { cruise: 182, max: 295, turn: 47, roll: 210, hp: 125, missiles: 6, gun: 10 },
+    color: '#8b949b',
+  },
+  typhoon: {
+    id: 'typhoon',
+    name: 'Eurofighter Typhoon',
+    origin: 'Anh, Đức, Ý, Tây Ban Nha',
+    maker: 'Eurofighter',
+    firstFlight: 1994,
+    role: 'Tiêm kích đa năng',
+    topSpeed: 'Mach 2',
+    length: 16,
+    facts: [
+      'Do bốn nước châu Âu cùng phát triển; mẫu thử đầu tiên bay năm 1994.',
+      'Bay siêu âm khoảng Mach 1,5 mà không cần bật đốt sau khi mang nhẹ.',
+      'Thiết kế cố ý mất ổn định, máy tính điều khiển bay giữ thăng bằng liên tục; cửa hút gió dưới bụng.',
+    ],
+    stats: { cruise: 178, max: 280, turn: 55, roll: 245, hp: 105, missiles: 6, gun: 11 },
+    color: '#8a9197',
+  },
   su30: {
     id: 'su30',
     name: 'Su-30MK2',
@@ -161,6 +244,26 @@ export const AIRCRAFT = {
     stats: { cruise: 180, max: 280, turn: 56, roll: 230, hp: 120, missiles: 6, gun: 12 },
     color: '#6f8496',
   },
+  j20: {
+    id: 'j20',
+    name: 'J-20',
+    origin: 'Trung Quốc',
+    maker: 'Thành Đô (Chengdu)',
+    firstFlight: 2011,
+    role: 'Tiêm kích tàng hình thế hệ 5 hạng nặng',
+    topSpeed: 'Mach 2',
+    length: 20.4,
+    stealth: 0.55,
+    /** Không có pháo (đúng như thật): chỉ dùng tên lửa, mang nhiều hơn. */
+    noGun: true,
+    facts: [
+      'Tiêm kích tàng hình thế hệ 5 đầu tiên của Trung Quốc, bay lần đầu năm 2011 và vào biên chế năm 2017.',
+      'Không có pháo: mang tên lửa trong khoang bụng và hai khoang nhỏ hai bên thân.',
+      'Được đánh giá tàng hình tốt nhất khi nhìn từ phía trước; hai bên và phía sau kém hơn, một phần vì miệng phụt tròn.',
+    ],
+    stats: { cruise: 182, max: 285, turn: 50, roll: 220, hp: 120, missiles: 8, gun: 0 },
+    color: '#62686e',
+  },
   f22: {
     id: 'f22',
     name: 'F-22A Raptor',
@@ -183,7 +286,7 @@ export const AIRCRAFT = {
 };
 
 /** Thứ tự trong nhà chứa: từ thế hệ cũ đến mới. */
-export const AIRCRAFT_ORDER = ['f5e', 'mig21', 'f16', 'su30', 'rafale', 'su35', 'f35', 'f35b', 'su57', 'f22'];
+export const AIRCRAFT_ORDER = ['f5e', 'mig21', 'f16', 'gripen', 'j10c', 'mig29', 'f15c', 'su30', 'typhoon', 'rafale', 'su35', 'f35', 'f35b', 'j20', 'su57', 'f22'];
 
 /** Phe địch hư cấu, không gắn với quốc gia có thật. */
 export const ENEMY_FACTION = 'Liên minh Thép';

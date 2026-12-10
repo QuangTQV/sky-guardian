@@ -64,13 +64,21 @@ Có thể đổi độ nhạy, đảo chiều lên/xuống, bật/tắt âm than
 | F-5E Tiger II | Mỹ | 1972 | Nhẹ, rẽ gắt, ít tên lửa |
 | MiG-21bis | Liên Xô | 1955 | Nhanh, cơ động vừa |
 | F-16C Fighting Falcon | Mỹ | 1974 | Cân bằng, rẽ rất gắt |
+| JAS 39C Gripen | Thuỵ Điển | 1988 | Nhỏ, lăn nhanh, rẽ gắt |
+| J-10C | Trung Quốc | 1998 (dòng J-10) | Cân bằng, rẽ gắt |
+| MiG-29 | Liên Xô | 1977 | Nhanh, rẽ gắt |
+| F-15C Eagle | Mỹ | 1972 | Rất nhanh, bền, nhiều tên lửa, rẽ kém hơn |
 | Su-30MK2 | Nga | 1989 | Bền nhất, nhiều tên lửa |
+| Eurofighter Typhoon | Anh, Đức, Ý, Tây Ban Nha | 1994 | Rẽ gắt nhất nhóm tiêm kích thường, nhiều tên lửa |
 | Rafale | Pháp | 1986 | Linh hoạt, nhiều tên lửa |
 | Su-35S | Nga | 2008 | Nhanh, bền, rẽ gắt |
 | F-35A Lightning II | Mỹ | 2006 | Tàng hình tốt |
 | F-35B Lightning II | Mỹ | 2008 | Tàng hình tốt, cất cánh và hạ cánh thẳng đứng |
+| J-20 | Trung Quốc | 2011 | Tàng hình khá, **không có pháo** (đúng như thật), 8 tên lửa |
 | Su-57 | Nga | 2010 | Tàng hình hạn chế, nhanh, rẽ gắt |
 | F-22A Raptor | Mỹ | 1997 | Tàng hình rất tốt, nhanh nhất |
+
+**J-20:** không có pháo nên pháo không tự bắn; thay vào đó mang 8 tên lửa, vật phẩm pháo quá tải đổi thành tên lửa, không có nâng cấp hay thử thách phụ dính tới pháo. Át chủ bài địch lái J-20 cũng chỉ bắn tên lửa.
 
 **F-35B:** ván chơi mở đầu bằng cảnh cất cánh thẳng đứng từ sân đỗ của đảo căn cứ. Cửa quạt nâng sau buồng lái và hai cửa bụng mở ra, miệng phụt xoay ba khớp gập xuống khoảng 95°, máy bay bốc thẳng lên, bay treo, rồi tăng tốc chuyển sang bay bằng, thu càng, đóng cửa. Sau mỗi nhiệm vụ đánh chặn hoặc hạ át chủ bài, F-35B về căn cứ hạ cánh thẳng đứng để tiếp đạn và hồi đầy máu, rồi cất cánh lại. Chạm màn hình để bỏ qua cảnh.
 
@@ -131,6 +139,6 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 ## Hướng phát triển
 
 - Nhiệm vụ thêm: hộ tống máy bay vận tải, phá trận địa tên lửa trên đảo.
-- Mở khoá máy bay theo tiến độ (hiện cả 10 chiếc đều chọn được ngay), thêm MiG-29, Su-27, F-15, Eurofighter Typhoon, J-20.
+- Mở khoá máy bay theo tiến độ (hiện cả 16 chiếc đều chọn được ngay), thêm Su-27, F/A-18E, JF-17, KF-21.
 - Chế độ huấn luyện: bay qua vòng, cất hạ cánh trên đường băng của đảo căn cứ.
 - Thời tiết: ban đêm, mây dày, mưa.
