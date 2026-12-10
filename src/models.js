@@ -961,13 +961,6 @@ export function aircraftModel(type, color, enemy = false) {
   else if (type !== 'drone') {
     addLight(right.clone().setX(right.x + 0.06), [0.3, 5, 0.8], '#30ff70', 0.8);
     addLight(right.clone().setX(-right.x - 0.06), [6, 0.3, 0.3], '#ff3030', 0.8);
-    // đèn chớp chống va chạm trắng ở đỉnh đuôi (world.js bật tắt theo nhịp chớp đôi)
-    const strobe = glowSprite(new THREE.Color(6, 6, 6), 3.2);
-    strobe.position.copy(top).setY(top.y + 0.1);
-    strobe.visible = false;
-    g.add(strobe);
-    g.userData.strobe = strobe;
-    g.userData.strobePhase = Math.random() * 1.3;
   }
   if (type === 'drone') {
     const prop = new THREE.Mesh(loft([[-0.03, 1.1, 0.06, 0.06, 0, 2], [0.03, 1.1, 0.06, 0.06, 0, 2]], { seg: 16, sub: 1 }), MATS.dark());

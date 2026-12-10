@@ -477,12 +477,6 @@ export function createWorld(canvas) {
     const q = a.pose ?? a;
     o.rotation.set(q.pitch, -q.yaw, -q.bank, 'YXZ');
     if (o.userData.prop) o.userData.prop.rotation.z = t * 40;
-    // chớp đôi mỗi 1,3 giây như đèn chống va chạm thật
-    const sb = o.userData.strobe;
-    if (sb) {
-      const k = (t + o.userData.strobePhase) % 1.3;
-      sb.visible = k < 0.05 || (k > 0.16 && k < 0.21);
-    }
     o.userData.stovl?.(a.stovl ?? 0, t);
     const gear = o.userData.gear;
     if (gear) {
