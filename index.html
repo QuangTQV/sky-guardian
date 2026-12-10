@@ -30,6 +30,8 @@
         <tr><td><kbd>V</kbd></td><td>Đổi góc nhìn (bám đuôi / buồng lái)</td></tr>
         <tr><td><kbd>P</kbd> / <kbd>Esc</kbd></td><td>Tạm dừng</td></tr>
         <tr><td><kbd>1</kbd>–<kbd>4</kbd></td><td>Chọn thẻ nâng cấp</td></tr>
+        <tr><td><kbd>Shift</kbd> / <kbd>F</kbd> (giữ)</td><td>Hạ cánh: tăng / giảm ga</td></tr>
+        <tr><td><kbd>G</kbd> / <kbd>Space</kbd></td><td>Hạ cánh: thả / thu càng</td></tr>
         <tr><td><kbd>H</kbd></td><td>Ẩn / hiện bảng phím</td></tr>
       </table>
     </aside>
@@ -58,6 +60,7 @@
           <button id="playTilt" class="btn primary">Bay bằng nghiêng máy</button>
           <button id="playTouch" data-dyn class="btn"></button>
           <button id="dailyBtn" data-dyn class="toggle daily" aria-pressed="false"></button>
+          <button id="landBtn" class="toggle daily">🛬 Luyện hạ cánh</button>
           <p id="dailyInfo" data-dyn class="daily-info"></p>
         </div>
         <div class="settings">
@@ -109,6 +112,8 @@
           <tr><td><kbd>V</kbd></td><td>Đổi góc nhìn (bám đuôi / buồng lái)</td></tr>
           <tr><td><kbd>P</kbd> / <kbd>Esc</kbd></td><td>Tạm dừng</td></tr>
           <tr><td><kbd>1</kbd>–<kbd>4</kbd></td><td>Chọn thẻ nâng cấp</td></tr>
+        <tr><td><kbd>Shift</kbd> / <kbd>F</kbd> (giữ)</td><td>Hạ cánh: tăng / giảm ga</td></tr>
+        <tr><td><kbd>G</kbd> / <kbd>Space</kbd></td><td>Hạ cánh: thả / thu càng</td></tr>
           <tr><td><kbd>H</kbd></td><td>Ẩn / hiện bảng phím</td></tr>
         </table>
       </div>
@@ -120,12 +125,24 @@
       <div id="perkCards" data-dyn class="perk-cards"></div>
     </section>
 
+    <section id="landSel" class="screen hidden">
+      <div class="panel">
+        <h2>Luyện hạ cánh</h2>
+        <p class="tip">Tự giữ ga, thả càng, bám góc trượt như phi công thật. Chạm êm, đúng điểm, giữa tâm thì điểm cao. Bay vòng lại được, nhưng nhiên liệu chỉ đủ 3 lượt.</p>
+        <div id="landLevels" data-dyn class="actions"></div>
+        <div class="actions row">
+          <button id="landBack" class="btn ghost">‹ Quay lại</button>
+        </div>
+      </div>
+    </section>
+
     <section id="over" class="screen hidden">
       <h2 id="overTitle" data-dyn>Hết nhiệm vụ</h2>
       <div class="stats">
         <div><span id="overScore">0</span><small>điểm</small></div>
-        <div><span id="overWave">0</span><small>đợt</small></div>
-        <div><span id="overKills">0</span><small>máy bay địch bị hạ</small></div>
+        <div data-camp><span id="overWave">0</span><small>đợt</small></div>
+        <div data-camp><span id="overKills">0</span><small>máy bay địch bị hạ</small></div>
+        <div data-train class="hidden"><span id="overLand" data-dyn>0</span><small>lần hạ cánh thành công</small></div>
       </div>
       <p id="overExtra" data-dyn class="tip"></p>
       <p id="overRank" data-dyn class="rank"></p>

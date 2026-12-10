@@ -754,9 +754,71 @@ export function aircraftModel(type, color, enemy = false) {
   g.userData.eye = eye ?? new THREE.Vector3(0, 1, -3);
   if (type === 'f35b') stovlRig(g, matFor.paint);
   bakeAO(g, `${type}:${enemy}`);
+  // Càng đáp thêm sau khi tính bóng khuất: lúc bay càng thu, không được làm tối bụng máy bay.
+  if (!enemy && type !== 'drone' && type !== 'f35b') gearRig(g, box, type);
   g.userData.tips = [right.clone(), right.clone().setX(-right.x)];
   g.userData.lights = lights;
   return g;
+}
+
+// ---------- càng đáp (máy bay phe ta, dùng trong màn hạ cánh) ----------
+
+/**
+ * Càng mũi và hai càng chính đặt theo kích thước thân, bánh chạm đất ở y = -1,8 (landing.js GEAR_H).
+ * Nhóm co giãn theo trục y (world.js placePlane) để trông như càng thu lên bụng. Máy bay hải quân có
+ * thêm móc hãm dưới đuôi, thò ra cùng lúc thả càng.
+ */
+function gearRig(g, box, type) {
+  const bb = box.boundingBox;
+  const zmin = bb.min.z;
+  const L = bb.max.z - zmin;
+  const frame = mat('#a3a9ae', { roughness: 0.45, metalness: 0.5 });
+  const dark = MATS.dark();
+  const chrome = mat('#d8dde2', { roughness: 0.18, metalness: 0.95 });
+  const parts = { strut: [], tire: [], hub: [], door: [], chrome: [] };
+  const W = -1.8;
+  const track = L * 0.078;
+  const legs = [
+    [0, zmin + L * 0.2, 0.27, true],
+    [track, zmin + L * 0.6, 0.38, false],
+    [-track, zmin + L * 0.6, 0.38, false],
+  ];
+  for (const [x, zc, r, nose] of legs) {
+    const cy = W + r;
+    const top = -0.35;
+    // Thanh chống chính, ống giảm chấn bóng ở nửa dưới, thanh chéo đỡ về phía trước.
+    parts.strut.push(new THREE.CylinderGeometry(0.09, 0.1, top - cy, 10).translate(x, (top + cy) / 2, zc));
+    parts.chrome.push(new THREE.CylinderGeometry(0.065, 0.065, 0.45, 10).translate(x, cy + 0.38, zc));
+    const brace = new THREE.CylinderGeometry(0.04, 0.04, 1.1, 6).rotateX(nose ? 0.7 : -0.7).translate(x, (top + cy) / 2 + 0.1, zc + (nose ? -0.35 : 0.35));
+    parts.strut.push(brace);
+    // Bánh: mũi hai bánh nhỏ, chính một bánh lớn mỗi bên.
+    const wheels = nose ? [-0.17, 0.17] : [x > 0 ? 0.05 : -0.05];
+    for (const dx of wheels) {
+      parts.tire.push(new THREE.TorusGeometry(r * 0.72, r * 0.3, 10, 22).rotateY(Math.PI / 2).translate(x + dx, cy, zc));
+      parts.hub.push(new THREE.CylinderGeometry(r * 0.5, r * 0.5, r * 0.5, 14).rotateZ(Math.PI / 2).translate(x + dx, cy, zc));
+    }
+    parts.strut.push(new THREE.CylinderGeometry(0.05, 0.05, nose ? 0.5 : 0.3, 6).rotateZ(Math.PI / 2).translate(x, cy, zc));
+    // Cửa khoang càng mở dọc thân.
+    const side = x === 0 ? 1 : Math.sign(x);
+    for (const ds of x === 0 ? [-1, 1] : [side]) {
+      parts.door.push(new THREE.BoxGeometry(0.03, 0.55, nose ? 1.1 : 1.5).translate(x + ds * (nose ? 0.32 : 0.28), -0.62, zc + (nose ? -0.2 : 0.1)));
+    }
+  }
+  if (type === 'fa18e') {
+    // Móc hãm: thanh dài chĩa xuống phía sau, đầu móc sơn vạch vàng đen.
+    parts.strut.push(new THREE.CylinderGeometry(0.06, 0.05, 2.6, 8).rotateX(-1.05).translate(0, -0.95, bb.max.z - 2.2));
+    parts.chrome.push(new THREE.BoxGeometry(0.22, 0.1, 0.3).translate(0, -1.6, bb.max.z - 1.1));
+  }
+  const gear = new THREE.Group();
+  const mk = (list, m) => list.length && gear.add(Object.assign(new THREE.Mesh(mergeGeos(list), m), { castShadow: true }));
+  mk(parts.strut, frame);
+  mk(parts.chrome, chrome);
+  mk(parts.tire, dark);
+  mk(parts.hub, mat('#6d747a', { roughness: 0.4, metalness: 0.7 }));
+  mk(parts.door, frame);
+  gear.visible = false;
+  g.add(gear);
+  g.userData.gear = gear;
 }
 
 // ---------- bóng khuất (ambient occlusion) tính sẵn theo đỉnh ----------

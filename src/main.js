@@ -8,6 +8,7 @@ import { createAudio } from './audio.js';
 import { bindTouch, createInput, requestTiltPermission } from './input.js';
 import { AIRCRAFT, AIRCRAFT_ORDER } from './aircraft.js';
 import { LANGS, getLang, setLang, t } from './i18n.js';
+import { LEVELS, NAVY_PLANE, carrierCapable } from './landing.js';
 
 const BEST_KEY = 'sky-guardian:best';
 const PLANE_KEY = 'sky-guardian:plane';
@@ -16,6 +17,7 @@ const VIEW_KEY = 'sky-guardian:view';
 const KEYS_KEY = 'sky-guardian:keys';
 const DAILY_KEY = 'sky-guardian:daily';
 const LANG_KEY = 'sky-guardian:lang';
+const LAND_BEST_KEY = 'sky-guardian:landBest';
 
 // ---------- ngôn ngữ: mặc định theo trình duyệt, nhớ lựa chọn ----------
 setLang(localStorage.getItem(LANG_KEY) ?? (/^vi\b/i.test(navigator.language ?? '') ? 'vi' : 'en'));
@@ -206,7 +208,12 @@ function start(selected) {
   input.setMode(mode);
   input.reset();
   const ds = dailySpec();
-  game = daily ? createGame({ plane: planeId(), seed: ds.seed, mod: ds.mod }) : createGame({ plane: planeId() });
+  if (trainLevel != null) {
+    // Màn tàu sân bay cần máy bay hải quân: tự đổi sang F/A-18E nếu máy bay đang chọn không hạ được trên tàu.
+    const navy = LEVELS[trainLevel].kind === 'carrier' && !carrierCapable(AIRCRAFT[planeId()]);
+    game = createGame({ plane: navy ? NAVY_PLANE : planeId(), mode: 'landing', level: trainLevel });
+  } else game = daily ? createGame({ plane: planeId(), seed: ds.seed, mod: ds.mod }) : createGame({ plane: planeId() });
+  landUi = null;
   perkShown = false;
   running = true;
   paused = false;
@@ -297,6 +304,42 @@ function tuneQuality(raw) {
 }
 
 let slowUntil = 0;
+// ---------- luyện hạ cánh ----------
+/** Màn luyện hạ cánh đang chọn (chỉ số LEVELS) hoặc null khi chơi chiến dịch. */
+let trainLevel = null;
+function showLandSel() {
+  const navyName = AIRCRAFT[NAVY_PLANE].name;
+  const own = carrierCapable(AIRCRAFT[planeId()]);
+  $('landLevels').replaceChildren(
+    ...LEVELS.map((L, i) => {
+      const b = document.createElement('button');
+      b.className = i === 0 ? 'btn primary' : 'btn';
+      b.textContent = `${i + 1}. ${t(L.name)}` + (L.kind === 'carrier' && !own ? ` (${navyName})` : '');
+      b.addEventListener('click', () => {
+        trainLevel = i;
+        if (mode === 'tilt' && !simpleStart) playTilt();
+        else start('touch');
+      });
+      return b;
+    }),
+  );
+  show('landSel');
+}
+// Màn hạ cánh: nút chạm đổi vai trò (tăng ga, giảm ga, thả càng).
+let landUi = null;
+const BTN_HTML = new Map();
+function syncLandButtons() {
+  const on = !!game?.landing;
+  if (on === landUi) return;
+  landUi = on;
+  const map = { boostBtn: 'GA +', flareBtn: 'GA −', fireBtn: 'CÀNG' };
+  for (const [id, label] of Object.entries(map)) {
+    const b = $(id);
+    if (!BTN_HTML.has(id)) BTN_HTML.set(id, b.innerHTML);
+    if (on) b.textContent = t(label);
+    else b.innerHTML = BTN_HTML.get(id);
+  }
+}
 // ---------- chọn nâng cấp giữa các đợt ----------
 let perkShown = false;
 function showPerks() {
@@ -352,6 +395,7 @@ function loop(now) {
     input.poll(dtReal);
     step(game, input.state, dt);
     input.consume();
+    syncLandButtons();
     handleEvents();
     if (game.choice && !perkShown) showPerks();
     if (game.over) {
@@ -366,7 +410,7 @@ function loop(now) {
     hangarT += dtReal;
     world.renderHangar(planeId(), hangarT);
   }
-  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[touchDevice ? mode : 'keys'], view: world.killCamOn ? 'chase' : world.view, scene: world.sceneKind });
+  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[touchDevice ? mode : 'keys'], keys: !touchDevice, view: world.killCamOn ? 'chase' : world.view, scene: world.sceneKind });
   audio.update(running && !paused ? game : null, dtReal);
   syncKeys();
   requestAnimationFrame(loop);
@@ -422,11 +466,22 @@ const TIPS = [
   'Địch lộn Immelmann là sắp quay đầu giao đầu với bạn: chuẩn bị pháo.',
 ];
 
-const OVER_TITLE = { base: 'Căn cứ bị phá huỷ', crash: 'Máy bay bị rơi', shot: 'Máy bay bị bắn hạ' };
+const OVER_TITLE = {
+  base: 'Căn cứ bị phá huỷ',
+  crash: 'Máy bay bị rơi',
+  shot: 'Máy bay bị bắn hạ',
+  landCrash: 'Hạ cánh thất bại',
+  fuel: 'Hết nhiên liệu',
+  trainDone: 'Hoàn thành khoá luyện hạ cánh',
+};
 
 function gameOver() {
   $('pauseBtn').classList.add('hidden');
   $('viewBtn').classList.add('hidden');
+  const training = game.mode === 'landing';
+  for (const el of document.querySelectorAll('[data-camp]')) el.classList.toggle('hidden', training);
+  for (const el of document.querySelectorAll('[data-train]')) el.classList.toggle('hidden', !training);
+  if (training) return trainingOver();
   const score = game.score;
   // Thử thách hằng ngày có bảng điểm riêng trong ngày.
   const dailyRun = !!game.mod;
@@ -437,7 +492,7 @@ function gameOver() {
   else if (isBest) localStorage.setItem(BEST_KEY, String(score));
   $('overTitle').textContent = t(isBest ? 'Kỷ lục mới!' : OVER_TITLE[game.overReason] ?? 'Hết nhiệm vụ');
   const acc = game.shots ? Math.round((game.hits / game.shots) * 100) : 0;
-  $('overExtra').textContent = t('Liên hoàn tốt nhất x{streak} · Bắn trúng {acc}% · Né {dodges} tên lửa · Thử thách phụ {bonus}', { streak: game.bestStreak, acc, dodges: game.dodges, bonus: game.bonusDone });
+  $('overExtra').textContent = t('Liên hoàn tốt nhất x{streak} · Bắn trúng {acc}% · Né {dodges} tên lửa · Thử thách phụ {bonus}', { streak: game.bestStreak, acc, dodges: game.dodges, bonus: game.bonusDone }) + (game.landings ? t(' · Hạ cánh {n} lần', { n: game.landings }) : '') + (game.lastLanding?.crashed ? ` · ${t(game.lastLanding.why)}` : '');
   $('overScore').textContent = score;
   $('overWave').textContent = game.wave;
   $('overKills').textContent = game.kills;
@@ -451,6 +506,33 @@ function gameOver() {
   $('overTip').textContent = t('Mẹo: {tip}', { tip: TIPS[Math.floor(Math.random() * TIPS.length)] });
   show('over');
 }
+
+/** Kết thúc luyện hạ cánh: điểm riêng (không tính kỷ lục chiến dịch hay quân hàm). */
+function trainingOver() {
+  const score = game.score;
+  const best = Number(localStorage.getItem(LAND_BEST_KEY) ?? 0);
+  const isBest = score > best;
+  if (isBest) localStorage.setItem(LAND_BEST_KEY, String(score));
+  $('overTitle').textContent = t(isBest && score > 0 ? 'Kỷ lục mới!' : OVER_TITLE[game.overReason] ?? 'Hết nhiệm vụ');
+  $('overScore').textContent = score;
+  $('overLand').textContent = game.landings ?? 0;
+  const r = game.lastLanding;
+  $('overExtra').textContent = r?.crashed ? t(r.why) : r ? t('Lần cuối: {grade}', { grade: t(r.grade) }) : '';
+  $('overBest').textContent = isBest ? '' : t('Điểm cao nhất: {n}', { n: best });
+  $('overRank').textContent = '';
+  $('overTip').textContent = t('Mẹo: {tip}', { tip: LAND_TIPS[Math.floor(Math.random() * LAND_TIPS.length)] });
+  show('over');
+}
+
+const LAND_TIPS = [
+  'Ga chỉnh tốc độ, góc ngóc chỉnh độ cao: chậm thì tăng ga, cao thì hạ mũi một chút.',
+  'Thả càng sớm, từ khoảng 3 km: càng thả ra thì máy bay chậm lại, cần thêm chút ga.',
+  'Gió ngang đẩy máy bay lệch tâm: quay mũi chếch về phía gió một chút để bay thẳng theo đường băng.',
+  'Đường băng: ngay trước khi chạm (dưới 5 m), nâng mũi nhẹ để giảm tốc độ chìm. Chạm xong giảm ga hết để phanh.',
+  'Tàu sân bay: không nâng mũi lúc chạm, cứ giữ góc trượt tới boong để móc hãm bắt cáp.',
+  'Trượt cáp thì tăng ga hết ngay: hết boong mà chưa đủ tốc độ là rơi xuống biển.',
+  'Bốn đèn PAPI: 2 trắng 2 đỏ là đúng góc trượt; toàn đỏ là quá thấp, toàn trắng là quá cao.',
+];
 
 async function playTilt() {
   const ok = await requestTiltPermission();
@@ -488,6 +570,7 @@ function resume() {
 }
 
 function home() {
+  trainLevel = null;
   running = false;
   paused = false;
   game = null;
@@ -547,12 +630,20 @@ $('recenterBtn').addEventListener('click', () => {
   $('recenterBtn').textContent = t('Đã lấy tư thế hiện tại làm giữa');
   setTimeout(() => ($('recenterBtn').textContent = t('Đặt lại tư thế giữa')), 1500);
 });
-$('playTilt').addEventListener('click', playTilt);
+$('playTilt').addEventListener('click', () => {
+  trainLevel = null;
+  playTilt();
+});
 $('dailyBtn').addEventListener('click', () => {
   daily = !daily;
   renderCard();
 });
-$('playTouch').addEventListener('click', () => start('touch'));
+$('playTouch').addEventListener('click', () => {
+  trainLevel = null;
+  start('touch');
+});
+$('landBtn').addEventListener('click', showLandSel);
+$('landBack').addEventListener('click', () => show('start'));
 $('pauseBtn').addEventListener('click', pause);
 $('resumeBtn').addEventListener('click', resume);
 $('quitBtn').addEventListener('click', home);

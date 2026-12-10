@@ -1,0 +1,173 @@
+// Màn hạ cánh: vật lý tiếp cận, chạm đất, móc cáp, trượt cáp, và đường tiếp cận không vướng núi.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame, step } from '../src/game.js';
+import { CARRIER_AT, DECK, RUNWAY, guidance, gradeLanding, relOf } from '../src/landing.js';
+import { groundHeight } from '../src/islands.js';
+import { DEG, wrapAngle } from '../src/math.js';
+
+const DT = 1 / 60;
+
+/**
+ * Lái tự động như một phi công giỏi: bám tâm đường băng, bám góc trượt, giữ tốc độ tiếp cận,
+ * thả càng từ xa, (đường băng) nâng mũi giảm tốc độ chìm ngay trước khi chạm rồi giảm ga để phanh.
+ * opts cho phép cố tình làm sai để kiểm tra các kiểu rơi.
+ */
+function autopilot(g, opts = {}) {
+  const L = g.landing;
+  const p = g.player;
+  const G = guidance(L, p.pos);
+  const input = { stickX: 0, stickY: 0, boost: false, down: false, fire: false, gear: false };
+  if (L.phase === 'air') {
+    if (!opts.noGear && p.gearCmd === 0 && G.dist < 3600) input.gear = true;
+    // Hướng: chỉnh về tâm (lệch phải thì rẽ trái), bù gió ngang bằng tích phân độ lệch (góc cua chéo).
+    L.apI = Math.max(-0.2, Math.min(0.2, (L.apI ?? 0) + G.cross * 0.00002));
+    const want = wrapAngle(G.S.h - Math.max(-0.35, Math.min(0.35, G.cross * 0.004)) - L.apI + (opts.yawBias ?? 0));
+    const err = wrapAngle(want - p.yaw);
+    const bankWant = Math.max(-25, Math.min(25, err / DEG * 3)) * DEG;
+    input.stickX = Math.max(-1, Math.min(1, (bankWant - p.bank) / (12 * DEG) + bankWant / (35 * DEG)));
+    // Góc ngóc: theo góc trượt chuẩn, sửa lệch đường trượt.
+    const gs = (L.kind === 'carrier' ? DECK.gs : RUNWAY.gs);
+    let pitchWant = -gs - (G.gsDev * DEG) * 3 + (opts.pitchBias ?? 0);
+    const h = G.height - 1.8;
+    if (L.kind === 'runway' && h < 5 && G.along > -50 && !opts.noFlare) pitchWant = -1.3 * DEG;
+    // Cố tình lái sai từ một điểm trên đường tiếp cận (để kiểm tra các kiểu rơi / trượt cáp).
+    if (opts.forcePitch != null && G.along > (opts.forceAfter ?? -300)) pitchWant = opts.forcePitch;
+    input.stickY = Math.max(-1, Math.min(1, (pitchWant - p.pitch) / (3 * DEG)));
+    const vErr = L.vApp * (opts.speedK ?? 1) - p.speed;
+    if (vErr > 1) input.boost = true;
+    if (vErr < -1) input.down = true;
+  } else if (L.phase === 'roll') {
+    input.down = !opts.noBrake;
+    const err = wrapAngle(G.S.h - Math.max(-0.2, Math.min(0.2, G.cross * 0.02)) - p.yaw);
+    input.stickX = Math.max(-1, Math.min(1, err / (3 * DEG)));
+  }
+  else if (L.phase === 'bolter') input.boost = true;
+  return input;
+}
+
+function fly(g, opts, maxT = 140) {
+  for (let i = 0; i < maxT / DT && g.landing && !g.over; i++) {
+    const before = g.landing;
+    step(g, autopilot(g, opts), DT);
+    if (g.landing !== before) break;
+  }
+  return g;
+}
+
+test('lái tốt thì hạ cánh được xuống đường băng, có điểm và xếp loại', () => {
+  const g = createGame({ plane: 'f16', seed: 3, mode: 'landing', level: 0 });
+  assert.equal(g.landing.kind, 'runway');
+  fly(g);
+  const r = g.lastLanding;
+  assert.ok(r && !r.crashed, JSON.stringify(r));
+  assert.ok(r.points > 0 && g.score >= r.points);
+  assert.ok(['XUẤT SẮC', 'TỐT'].includes(r.grade), r.grade);
+  assert.ok(r.sink < 3, `sink ${r.sink}`);
+  // Xong màn 1 thì sang màn 2 (gió ngang).
+  assert.equal(g.landing?.level, 1);
+});
+
+test('màn gió ngang vẫn hạ được nếu bù gió và về tâm', () => {
+  const g = createGame({ plane: 'gripen', seed: 11, mode: 'landing', level: 1 });
+  fly(g);
+  assert.ok(g.lastLanding && !g.lastLanding.crashed, JSON.stringify(g.lastLanding));
+});
+
+test('quên thả càng thì hạ cánh bằng bụng và rơi', () => {
+  const g = createGame({ plane: 'f16', seed: 3, mode: 'landing', level: 0 });
+  fly(g, { noGear: true });
+  assert.ok(g.over);
+  assert.equal(g.overReason, 'landCrash');
+  assert.match(g.lastLanding.why, /càng/);
+});
+
+test('không nâng mũi lúc chạm (lao xuống dốc) thì chạm quá mạnh', () => {
+  const g = createGame({ plane: 'f16', seed: 3, mode: 'landing', level: 0 });
+  fly(g, { noFlare: true, forcePitch: -6 * DEG, forceAfter: -350 });
+  assert.ok(g.over);
+  assert.ok(g.lastLanding.crashed);
+});
+
+test('không giảm ga sau khi chạm thì lao ra khỏi cuối đường băng', () => {
+  const g = createGame({ plane: 'f16', seed: 3, mode: 'landing', level: 0 });
+  fly(g, { noBrake: true, speedK: 1.25 });
+  assert.ok(g.over);
+  assert.match(g.lastLanding.why, /đường băng/);
+});
+
+test('máy bay hải quân móc cáp trên tàu sân bay', () => {
+  const g = createGame({ plane: 'fa18e', seed: 5, mode: 'landing', level: 2 });
+  assert.equal(g.landing.kind, 'carrier');
+  fly(g);
+  const r = g.lastLanding;
+  assert.ok(r && !r.crashed, JSON.stringify(r));
+  assert.ok(r.wire >= 1 && r.wire <= 4, `wire ${r.wire}`);
+});
+
+test('chạm boong quá xa thì trượt cáp, tăng ga cất lên và được tiếp cận lại', () => {
+  const g = createGame({ plane: 'fa18e', seed: 5, mode: 'landing', level: 2 });
+  // Bám góc trượt cao hơn (nhắm quá xa) để chạm sau sợi cáp cuối.
+  for (let i = 0; i < 140 / DT && !g.over; i++) {
+    const L = g.landing;
+    const inp = autopilot(g, { forcePitch: -2 * DEG, forceAfter: -30 });
+    step(g, inp, DT);
+    if (L.bolter) break;
+  }
+  assert.ok(g.landing.bolter, 'phải trượt cáp');
+  fly(g, {}, 20);
+  assert.ok(!g.over, g.lastLanding?.why);
+  assert.equal(g.landing.tries, 2);
+});
+
+test('máy bay không phải hải quân được đổi sang F/A-18E khi tới màn tàu sân bay', () => {
+  const g = createGame({ plane: 'f16', seed: 11, mode: 'landing', level: 1 });
+  fly(g);
+  assert.equal(g.landing?.kind, 'carrier');
+  assert.equal(g.spec.id, 'fa18e');
+});
+
+test('chiến dịch: sau đợt 3 và chọn nâng cấp thì phải về hạ cánh', async () => {
+  const { choosePerk } = await import('../src/game.js');
+  const g = createGame({ plane: 'f16', seed: 1 });
+  g.wave = 3;
+  g.nextWaveAt = null;
+  g.enemies = [];
+  step(g, {}, DT);
+  assert.ok(g.choice);
+  choosePerk(g, g.choice.options[0]);
+  assert.equal(g.landing?.kind, 'runway');
+  assert.ok(g.landing.campaign);
+  fly(g);
+  assert.equal(g.landing, null);
+  assert.ok(!g.over);
+  assert.equal(g.player.hp, g.player.maxHp);
+  assert.ok(g.nextWaveAt > g.t);
+});
+
+test('đường trượt tới đường băng và tàu sân bay không vướng núi', () => {
+  for (const [S, gs, h] of [
+    [{ x: RUNWAY.x, z: RUNWAY.z, y: RUNWAY.y }, RUNWAY.gs, RUNWAY.h],
+    [{ x: CARRIER_AT.x - 0.5, z: CARRIER_AT.z + DECK.lz, y: 18 }, DECK.gs, DECK.angle],
+  ]) {
+    const f = { x: Math.sin(h), z: -Math.cos(h) };
+    for (let d = 200; d < 4600; d += 20) {
+      for (let off = -300; off <= 300; off += 30) {
+        const x = S.x - f.x * d + f.z * off * -1;
+        const z = S.z - f.z * d + f.x * off;
+        assert.ok(groundHeight(x, z) < S.y + Math.tan(gs) * d - 10, `vướng địa hình ở (${Math.round(x)}, ${Math.round(z)})`);
+      }
+    }
+  }
+});
+
+test('chấm điểm: chạm đúng điểm, êm, giữa tâm là xuất sắc; móc sợi 3 tốt hơn sợi 1', () => {
+  assert.equal(gradeLanding('runway', { along: 300, sink: 1.2, cross: 0.5, bank: 1, speed: 72 }, 72).grade, 'XUẤT SẮC');
+  assert.equal(gradeLanding('runway', { along: 800, sink: 3.5, cross: 12, bank: 6, speed: 85 }, 72).grade, 'NGUY HIỂM');
+  const w3 = gradeLanding('carrier', { wire: 3, sink: 4, cross: 1, bank: 1, speed: 70 }, 72).pen;
+  const w1 = gradeLanding('carrier', { wire: 1, sink: 4, cross: 1, bank: 1, speed: 70 }, 72).pen;
+  assert.ok(w3 < w1);
+  // relOf: ngưỡng đường băng là along 0.
+  const g = createGame({ plane: 'f16', seed: 1, mode: 'landing' });
+  assert.ok(Math.abs(relOf(g.landing, { x: 0, y: 30, z: RUNWAY.z }).along) < 1e-6);
+});

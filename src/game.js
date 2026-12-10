@@ -8,6 +8,7 @@ import {
 import { MANEUVERS, startManeuver, stepManeuver } from './maneuvers.js';
 import { groundHeight } from './islands.js';
 import { CINE, vtolPose } from './vtol.js';
+import { LEVELS, carrierCapable, startLanding, updateLanding } from './landing.js';
 
 /** Bán kính vùng tác chiến tính từ căn cứ (gốc toạ độ). */
 export const ARENA_R = 4500;
@@ -144,7 +145,10 @@ export const MODS = {
 /** Số đợt trong một vòng nhiệm vụ. */
 export const MISSION_CYCLE = 6;
 
-export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perks = true, mod = null } = {}) {
+/** Cứ chừng này đợt thì phải về hạ cánh tiếp đạn (chiến dịch). */
+export const LAND_EVERY = 3;
+
+export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perks = true, mod = null, mode = 'campaign', level = 0, landings = true } = {}) {
   const spec = AIRCRAFT[plane] ?? AIRCRAFT.f16;
   const s = spec.stats;
   const g = {
@@ -219,6 +223,12 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     perksOn: perks,
     choice: null,
     pendingLand: false,
+    /** Màn hạ cánh đang chạy (landing.js) và cờ chờ hạ cánh sau khi chọn nâng cấp. */
+    landing: null,
+    pendingTrap: false,
+    landingsOn: landings,
+    /** 'campaign' (đánh theo đợt) hoặc 'landing' (luyện hạ cánh, 4 màn). */
+    mode: mode === 'landing' ? 'landing' : 'campaign',
     /** Chỉ số bay của người chơi sau nâng cấp. */
     pstats: { ...s },
     /** Thời điểm người chơi bắt đầu tự lái (sau cảnh cất cánh). */
@@ -230,6 +240,13 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     mod: MODS[mod] ? mod : null,
   };
   if (g.mod === 'glass') g.player.hp = g.player.maxHp = Math.round(s.hp * 0.6);
+  if (g.mode === 'landing') {
+    g.nextWaveAt = null;
+    g.perksOn = false;
+    const lv = Math.max(0, Math.min(LEVELS.length - 1, level));
+    startLanding(g, LEVELS[lv].kind, { level: lv });
+    return g;
+  }
   if (spec.stovl && cine) startCine(g, 'takeoff');
   if (spec.noGun) toast(g, 'Không có pháo: chỉ dùng tên lửa', 'info');
   return g;
@@ -311,6 +328,10 @@ export function step(g, input, dtRaw) {
   g.toasts = g.toasts.filter((t) => t.until > g.t);
   if (g.cine) {
     updateCine(g, dt);
+    return g;
+  }
+  if (g.landing) {
+    updateLanding(g, input, dt);
     return g;
   }
   updatePlayer(g, input, dt);
@@ -1292,12 +1313,11 @@ function updateWaves(g) {
     g.nextWaveAt = g.t + 4;
     // F-35B về căn cứ hạ cánh thẳng đứng sau mỗi nhiệm vụ đánh chặn hoặc hạ át chủ bài (sau khi chọn nâng cấp).
     g.pendingLand = !!g.spec.stovl && g.mission !== 'dogfight';
+    // Máy bay khác: cứ LAND_EVERY đợt phải tự hạ cánh về tiếp đạn (đường băng, hoặc tàu sân bay nếu là máy bay hải quân).
+    g.pendingTrap = g.landingsOn && !g.spec.stovl && g.wave > 0 && g.wave % LAND_EVERY === 0;
     const options = g.perksOn && g.wave > 0 ? rollPerks(g, extra ? 4 : 3) : [];
     if (options.length) g.choice = { options };
-    else if (g.pendingLand) {
-      g.pendingLand = false;
-      startCine(g, 'land');
-    }
+    else afterChoice(g);
   }
   if (g.nextWaveAt != null && g.t >= g.nextWaveAt) {
     g.nextWaveAt = null;
@@ -1413,11 +1433,22 @@ export function choosePerk(g, id) {
   } else if (id === 'wingman') ensureAllies(g);
   toast(g, PERKS[id].max > 1 ? 'Nâng cấp: {name} (cấp {L})' : 'Nâng cấp: {name}', 'good', { name: PERKS[id].name, L });
   g.events.push({ type: 'perk', id });
+  afterChoice(g);
+  return true;
+}
+
+/** Sau khi chọn nâng cấp: về căn cứ hạ cánh nếu tới lượt. */
+function afterChoice(g) {
   if (g.pendingLand) {
     g.pendingLand = false;
     startCine(g, 'land');
+  } else if (g.pendingTrap) {
+    g.pendingTrap = false;
+    const kind = g.mission === 'carrier' && carrierCapable(g.spec) ? 'carrier' : 'runway';
+    // Càng về sau càng khó: gió ngang, giật cơn, lệch hướng lúc bắt đầu.
+    const level = kind === 'carrier' ? (g.wave >= 12 ? 3 : 2) : g.wave >= 9 ? 1 : 0;
+    startLanding(g, kind, { level, campaign: true });
   }
-  return true;
 }
 
 function updatePerkEffects(g, dt) {

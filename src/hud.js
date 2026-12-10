@@ -4,6 +4,7 @@ import { ACE_NAMES, ARENA_R, MODS, PERKS, STREAK_WINDOW, fwdOf, radarRange } fro
 import { add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
 import { t } from './i18n.js';
+import { guidance } from './landing.js';
 
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
@@ -17,7 +18,7 @@ const enemyLabel = (e) => (e.ace ? `★ ${t(e.callsign)}` : LABEL[e.kind] ? t(LA
 const MARK = { bomber: 16000, awacs: 20000, carrier: 60000, destroyer: 35000, cruise: 5000 };
 const FONT = 'system-ui, -apple-system, sans-serif';
 
-export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene }) {
+export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene, keys }) {
   ctx.clearRect(0, 0, w, h);
   if (!g) return;
   const p = g.player;
@@ -39,6 +40,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene 
   }
   if (g.over) return;
   if (g.cine) return drawCine(ctx, g, w, h, k);
+  if (g.landing) return drawLanding(ctx, g, w, h, k, project, keys, mode, stick);
   if (scene) return drawScene(ctx, g, w, h, k, scene);
   drawGForce(ctx, p.gl ?? 1, w, h);
   if (view === 'cockpit') drawLadder(ctx, g, w, h, k, project);
@@ -634,4 +636,275 @@ function drawScene(ctx, g, w, h, k, scene) {
     ctx.fillText(t(tt.text, tt.params), w / 2, bar + 20 * k + i * 20 * k);
   });
   ctx.globalAlpha = 1;
+}
+
+// ---------- màn hạ cánh ----------
+
+const LAND_HINT = {
+  touch: ['Giữ GA + / GA − để chỉnh ga, bấm CÀNG để thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong giảm ga hết để phanh'],
+  keys: ['Shift tăng ga · F hoặc Ctrl giảm ga · G hoặc Space thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong giảm ga hết để phanh'],
+};
+const CARRIER_HINT = 'Tàu sân bay: không nâng mũi lúc chạm, giữ quả cầu cam ngang vạch xanh để móc sợi cáp số 3';
+
+/**
+ * Đồng hồ hạ cánh: vạch đường bay, lệch góc trượt / lệch tâm (như ILS), PAPI hoặc đèn quang học tàu sân bay,
+ * tốc độ (xanh khi đúng tốc độ tiếp cận), độ cao trên mặt hạ cánh, tốc độ chìm, ga, càng, khoảng cách.
+ */
+function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
+  const L = g.landing;
+  const p = g.player;
+  const G = guidance(L, p.pos);
+  const blink = Math.floor(g.t * 4) % 2 === 0;
+  const air = L.phase === 'air';
+  const cx = w / 2;
+  const cy = h * 0.46;
+  const col = GREEN;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = col;
+  ctx.fillStyle = col;
+
+  // Vạch đường bay: nơi máy bay đang hướng tới.
+  const fp = project(add(p.pos, scale(fwdOf(p), 600)), w, h);
+  if (!fp.behind) {
+    ctx.beginPath();
+    ctx.arc(fp.x, fp.y, 7 * k, 0, Math.PI * 2);
+    ctx.moveTo(fp.x - 18 * k, fp.y);
+    ctx.lineTo(fp.x - 7 * k, fp.y);
+    ctx.moveTo(fp.x + 7 * k, fp.y);
+    ctx.lineTo(fp.x + 18 * k, fp.y);
+    ctx.moveTo(fp.x, fp.y - 7 * k);
+    ctx.lineTo(fp.x, fp.y - 13 * k);
+    ctx.stroke();
+  }
+  // Điểm chạm mục tiêu trên mặt đất / boong.
+  const aimW = { x: G.S.x + Math.sin(G.S.h) * (G.dist + G.along), y: G.S.y, z: G.S.z - Math.cos(G.S.h) * (G.dist + G.along) };
+  const ap = project(aimW, w, h);
+  if (air && !ap.behind && G.dist > 60) {
+    ctx.strokeStyle = GOLD;
+    ctx.beginPath();
+    ctx.moveTo(ap.x - 10 * k, ap.y);
+    ctx.lineTo(ap.x, ap.y + 6 * k);
+    ctx.lineTo(ap.x + 10 * k, ap.y);
+    ctx.stroke();
+  }
+
+  if (air) {
+    // Lệch góc trượt (thang dọc bên phải) và lệch tâm (thang ngang bên dưới): hình thoi trôi theo hướng cần bay tới.
+    const R = 70 * k;
+    const gx = cx + 120 * k;
+    // Thang lệch tâm ở sát đáy màn hình để không che máy bay (camera bám đuôi đặt máy bay dưới tâm).
+    const ly = h - 34 * k;
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.arc(gx, cy + (i * R) / 2, i ? 2.5 : 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx + (i * R) / 2, ly, i ? 2.5 : 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillRect(gx - 9 * k, cy - 1, 18 * k, 2);
+    ctx.fillRect(cx - 1, ly - 9 * k, 2, 18 * k);
+    // Cao hơn góc trượt thì hình thoi nằm dưới (phải xuống), lệch phải thì hình thoi nằm bên trái (phải sang trái).
+    const gsY = cy + Math.max(-1, Math.min(1, G.gsDev / 1.0)) * R;
+    const locX = cx - Math.max(-1, Math.min(1, G.locDev / 2.5)) * R;
+    ctx.fillStyle = '#f0abfc';
+    diamond(ctx, gx, gsY, 7 * k);
+    ctx.fill();
+    diamond(ctx, locX, ly, 7 * k);
+    ctx.fill();
+    ctx.font = `700 ${9 * k}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillText(t('GÓC TRƯỢT'), gx, cy - R - 10 * k);
+    ctx.fillText(t(L.kind === 'carrier' ? 'TÂM BOONG' : 'TÂM ĐƯỜNG BĂNG'), cx, ly - 16 * k);
+  }
+
+  // Tốc độ (trái) và độ cao trên mặt hạ cánh, tốc độ chìm (phải).
+  // Tốc độ tiếp cận là tốc độ so với không khí (không trừ tốc độ tàu).
+  const vErr = (p.speed - L.vApp) / L.vApp;
+  const onSpeed = Math.abs(vErr) < 0.06;
+  ctx.font = `800 ${15 * k}px ${FONT}`;
+  ctx.textAlign = 'right';
+  ctx.fillStyle = L.stall ? RED : onSpeed ? GREEN : GOLD;
+  ctx.fillText(`${Math.round(p.speed * 3.6)} km/h`, cx - 70 * k, cy);
+  ctx.font = `700 ${10 * k}px ${FONT}`;
+  ctx.fillText(air ? (vErr < -0.06 ? t('▲ CHẬM: TĂNG GA') : vErr > 0.06 ? t('▼ NHANH: GIẢM GA') : t('● ĐÚNG TỐC ĐỘ')) : '', cx - 70 * k, cy + 17 * k);
+  ctx.textAlign = 'left';
+  ctx.font = `800 ${15 * k}px ${FONT}`;
+  ctx.fillStyle = GREEN;
+  const agl = Math.max(0, G.height - 1.8);
+  ctx.fillText(`${agl < 100 ? agl.toFixed(1) : Math.round(agl)} m`, cx + 140 * k, cy);
+  ctx.font = `700 ${11 * k}px ${FONT}`;
+  const sink = L.sink;
+  const hardSink = sink > (L.kind === 'carrier' ? 6 : 4.8);
+  ctx.fillStyle = hardSink && agl < 60 ? RED : GREEN;
+  ctx.fillText(t('Chìm {v} m/s', { v: sink.toFixed(1) }), cx + 140 * k, cy + 17 * k);
+
+  // PAPI (đường băng) hoặc đèn quang học "quả cầu" (tàu sân bay), giữa trên.
+  if (air && G.dist > -50) {
+    const top = h * 0.14;
+    if (L.kind === 'runway') {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(8,14,26,0.6)';
+      ctx.beginPath();
+      ctx.roundRect(cx - 62 * k, top - 14 * k, 124 * k, 40 * k, 8);
+      ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        // Đèn ngoài cùng bên trái trắng trước tiên khi cao dần (như PAPI thật nhìn từ buồng lái).
+        const white = i < G.white;
+        ctx.fillStyle = white ? '#f8fafc' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(cx - 39 * k + i * 26 * k, top, 8 * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 4;
+      ctx.font = `700 ${9 * k}px ${FONT}`;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.textAlign = 'center';
+      ctx.fillText(G.white > 2 ? t('CAO') : G.white < 2 ? t('THẤP') : t('ĐÚNG GÓC TRƯỢT'), cx, top + 18 * k);
+    } else {
+      // Ống kính Fresnel: hai dải đèn xanh ngang, quả cầu cam lên xuống theo độ lệch góc trượt.
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(8,14,26,0.6)';
+      ctx.beginPath();
+      ctx.roundRect(cx - 70 * k, top - 34 * k, 140 * k, 74 * k, 8);
+      ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) ctx.fillRect(cx + sx * (24 + i * 10) * k - 3 * k, top - 2 * k, 6 * k, 4 * k);
+      const dev = Math.max(-1.3, Math.min(1.3, G.gsDev / 0.75));
+      const low = dev < -0.9;
+      ctx.fillStyle = low ? '#ef4444' : '#fb923c';
+      ctx.beginPath();
+      ctx.arc(cx, top - dev * 20 * k, 8 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 4;
+      ctx.font = `700 ${9 * k}px ${FONT}`;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.textAlign = 'center';
+      ctx.fillText(Math.abs(dev) < 0.25 ? t('GIỮA QUẢ CẦU') : dev > 0 ? t('CAO') : low ? t('RẤT THẤP!') : t('THẤP'), cx, top + 32 * k);
+    }
+  }
+
+  // Bảng dưới: ga, càng, khoảng cách, lượt.
+  const by = h - 74 * k;
+  const bx = 18 * k;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(8,14,26,0.65)';
+  ctx.beginPath();
+  ctx.roundRect(bx, by - 8 * k, 168 * k, 70 * k, 10);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(bx + 12 * k, by, 14 * k, 54 * k);
+  ctx.fillStyle = p.thr > 0.85 ? GOLD : GREEN;
+  ctx.fillRect(bx + 12 * k, by + 54 * k * (1 - p.thr), 14 * k, 54 * k * p.thr);
+  ctx.shadowBlur = 4;
+  ctx.textAlign = 'left';
+  ctx.font = `800 ${11 * k}px ${FONT}`;
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(t('GA {p}%', { p: Math.round(p.thr * 100) }), bx + 34 * k, by + 6 * k);
+  const gearTxt = p.gear >= 0.99 ? (L.kind === 'carrier' ? t('CÀNG + MÓC: ĐÃ THẢ') : t('CÀNG: ĐÃ THẢ')) : p.gear > 0.01 ? t('CÀNG: ĐANG CHUYỂN') : t('CÀNG: ĐANG THU');
+  const needGear = p.gear < 0.99 && G.dist < 2500 && air;
+  ctx.fillStyle = p.gear >= 0.99 ? GREEN : needGear ? (blink ? RED : '#fff') : GOLD;
+  ctx.fillText(gearTxt, bx + 34 * k, by + 24 * k);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = `600 ${10.5 * k}px ${FONT}`;
+  const km = Math.max(0, G.dist) / 1000;
+  ctx.fillText(t('Còn {d} km · Lượt {n}/3', { d: km.toFixed(1), n: L.tries }), bx + 34 * k, by + 42 * k);
+
+  // Cảnh báo.
+  const warns = [];
+  if (L.stall && air) warns.push(t('THẤT TỐC! TĂNG GA, HẠ MŨI'));
+  else if (air && vErr > 0.25) warns.push(t('QUÁ NHANH!'));
+  if (needGear && G.dist < 1500) warns.push(t('THẢ CÀNG!'));
+  if (air && hardSink && agl < 40) warns.push(t('CHÌM QUÁ NHANH, KÉO LÊN!'));
+  if (L.phase === 'roll' && p.thr > 0.15) warns.push(t('GIẢM GA ĐỂ PHANH'));
+  if (L.phase === 'bolter' && p.thr < 0.95) warns.push(t('TĂNG GA HẾT!'));
+  ctx.textAlign = 'center';
+  warns.forEach((txt, i) => {
+    if (!blink && i === 0) return;
+    ctx.font = `800 ${15 * k}px ${FONT}`;
+    ctx.fillStyle = RED;
+    ctx.fillText(txt, cx, h * 0.27 + i * 22 * k);
+  });
+
+  // Thông báo.
+  ctx.font = `600 ${13 * k}px ${FONT}`;
+  const colors = { bad: 'rgba(185,28,28,0.85)', good: 'rgba(21,128,61,0.85)', warn: 'rgba(194,65,12,0.85)', info: 'rgba(15,23,42,0.75)' };
+  g.toasts.forEach((tt, i) => {
+    const text = t(tt.text, tt.params);
+    const tw = ctx.measureText(text).width + 26;
+    const y = h * 0.36 + warns.length * 22 * k + i * 30 * k;
+    ctx.globalAlpha = Math.min(1, (tt.until - g.t) * 3);
+    ctx.fillStyle = colors[tt.kind] ?? colors.info;
+    ctx.beginPath();
+    ctx.roundRect(cx - tw / 2, y - 12 * k, tw, 24 * k, 12 * k);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(text, cx, y);
+    ctx.globalAlpha = 1;
+  });
+
+  // Kết quả: xếp loại lớn, điểm, chi tiết.
+  if (L.phase === 'done' && L.result) {
+    const r = L.result;
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(8,14,26,0.78)';
+    ctx.beginPath();
+    ctx.roundRect(cx - 160 * k, h * 0.5, 320 * k, 104 * k, 14);
+    ctx.fill();
+    ctx.shadowBlur = 4;
+    ctx.fillStyle = r.grade === 'XUẤT SẮC' ? GOLD : r.grade === 'NGUY HIỂM' ? '#fca5a5' : GREEN;
+    ctx.font = `900 ${24 * k}px ${FONT}`;
+    ctx.fillText(t(r.grade), cx, h * 0.5 + 26 * k);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = `700 ${14 * k}px ${FONT}`;
+    ctx.fillText(`+${r.points}`, cx, h * 0.5 + 52 * k);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = `600 ${11 * k}px ${FONT}`;
+    const where = r.kind === 'carrier' ? t('Móc cáp số {n}', { n: r.wire }) : t('Chạm cách ngưỡng {d} m', { d: Math.round(r.along) });
+    ctx.fillText(`${where} · ${t('chìm {v} m/s', { v: (r.sink ?? 0).toFixed(1) })} · ${t('lệch tâm {c} m', { c: Math.abs(r.cross ?? 0).toFixed(1) })}`, cx, h * 0.5 + 78 * k);
+  }
+
+  // Cần lái ảo.
+  if (mode === 'touch' && stick.id != null) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(stick.x0, stick.y0, 60, 0, Math.PI * 2);
+    ctx.stroke();
+    const dx = Math.max(-60, Math.min(60, stick.x - stick.x0));
+    const dy = Math.max(-60, Math.min(60, stick.y - stick.y0));
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(stick.x0 + dx, stick.y0 + dy, 24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Gợi ý điều khiển trong vài giây đầu mỗi lượt tiếp cận.
+  const ht = g.t - g.playT;
+  if (ht < 7 && air) {
+    const hint = LAND_HINT[keys ? 'keys' : 'touch'];
+    const second = L.kind === 'carrier' ? CARRIER_HINT : hint[1];
+    // Góc trên bên trái (màn hạ cánh không có thanh máu / radar ở đó).
+    const bw = Math.min(w * 0.38, 420 * k);
+    const x0 = 14 * k;
+    const y0 = 14 * k;
+    ctx.globalAlpha = Math.min(1, (7 - ht) / 1.5);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(15,23,42,0.8)';
+    ctx.beginPath();
+    ctx.roundRect(x0, y0, bw, 50 * k, 10 * k);
+    ctx.fill();
+    ctx.shadowBlur = 4;
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'left';
+    ctx.font = `700 ${11.5 * k}px ${FONT}`;
+    ctx.fillText(t(hint[0]), x0 + 10 * k, y0 + 17 * k, bw - 20 * k);
+    ctx.font = `${10 * k}px ${FONT}`;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(t(second), x0 + 10 * k, y0 + 35 * k, bw - 20 * k);
+    ctx.globalAlpha = 1;
+  }
 }

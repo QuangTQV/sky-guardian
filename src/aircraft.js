@@ -70,6 +70,8 @@ export const AIRCRAFT = {
   },
   fa18e: {
     id: 'fa18e',
+    /** Máy bay hải quân: càng, khung và móc hãm chịu được hạ cánh bắt cáp trên tàu sân bay (landing.js). */
+    carrier: true,
     name: 'F/A-18E Super Hornet',
     origin: 'Mỹ',
     maker: 'Boeing',

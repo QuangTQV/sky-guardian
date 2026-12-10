@@ -53,9 +53,30 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 - **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.
 - **Né tên lửa:** tên lửa địch bám bạn mà hụt thì được cộng 150 điểm.
 - **Địa hình thật:** đâm vào núi là rơi. Có cảnh báo "KÉO LÊN" trước 2,5 giây. Tên lửa cũng nổ khi chạm núi, nên lượn sát sườn đồi là một cách cắt đuôi tên lửa.
+- **Hạ cánh như phi công thật:** cứ 3 đợt (đợt 3, 6, 9…) phải tự bay về hạ cánh để tiếp đạn và hồi đầy máu. Máy bay được đặt lên đường tiếp cận cách điểm chạm khoảng 4,2 km, càng đang thu, hơi lệch hướng. Hạ cánh hỏng là thua ván. Xem mục *Hạ cánh* bên dưới.
 - **Cảm giác bắn:** dấu X ở tâm ngắm khi đạn trúng, chữ "HẠ GỤC" (kèm hệ số liên hoàn), chậm thời gian một nhịp khi hạ bằng tên lửa, hạ át chủ bài hoặc hạ chiếc cuối đợt, rung màn hình khi trúng đạn hay có vụ nổ gần.
 
 Có thể đổi độ nhạy, đảo chiều lên/xuống, bật/tắt âm thanh, mức đồ hoạ và **ngôn ngữ (Tiếng Việt / English)** ở màn hình chính hoặc màn tạm dừng. Lần đầu mở, game chọn ngôn ngữ theo trình duyệt (trình duyệt tiếng Việt thì tiếng Việt, còn lại tiếng Anh).
+
+## Hạ cánh
+
+Có ở chiến dịch (cứ 3 đợt một lần) và ở chế độ **🛬 Luyện hạ cánh** (nút ở màn hình chính) gồm 4 màn khó dần: đường băng trời quang; đường băng gió ngang có giật cơn và nhiễu động; tàu sân bay đang chạy; tàu sân bay lúc hoàng hôn, biển động (boong nhấp nhô), gió mạnh hơn. Xong một màn thì sang màn kế; điểm luyện tập tính riêng, không vào kỷ lục chiến dịch.
+
+| Thao tác | Điện thoại | Bàn phím |
+|---|---|---|
+| Tăng ga | Giữ nút GA + (vị trí nút TĂNG TỐC) | Giữ Shift |
+| Giảm ga | Giữ nút GA − (vị trí nút MỒI NHIỆT) | Giữ F hoặc Ctrl |
+| Thả / thu càng (kèm móc hãm) | Nút CÀNG (vị trí nút TÊN LỬA) | G hoặc Space |
+
+Mô hình bay lúc hạ cánh khác lúc không chiến: thả cần thì máy bay **giữ nguyên góc ngóc** (không tự về ngang), nghiêng tối đa 35° và rẽ theo vòng liệng chuẩn (tốc độ đổi hướng = g·tan(góc nghiêng)/tốc độ), ga quyết định tốc độ, góc ngóc quyết định độ cao. Tốc độ tiếp cận bằng khoảng 42% tốc độ hành trình của từng máy bay (khoảng 250–270 km/h); chậm hơn 78% tốc độ đó là thất tốc, rơi nhanh và chúi mũi. Thả càng làm máy bay chậm lại.
+
+Đồng hồ hạ cánh trên HUD: vạch đường bay, điểm chạm mục tiêu, thang lệch góc trượt (dọc) và lệch tâm (ngang) như ILS, tốc độ (xanh khi đúng tốc độ tiếp cận), độ cao trên mặt hạ cánh, tốc độ chìm, mức ga, trạng thái càng, khoảng cách, lượt tiếp cận.
+
+- **Đường băng:** góc trượt 3°, điểm chạm 300 m sau ngưỡng. Bốn đèn **PAPI** (có thật cạnh đường băng và trên HUD): 2 trắng 2 đỏ là đúng góc trượt, nhiều trắng là cao, nhiều đỏ là thấp. Ngay trước khi chạm phải nâng mũi nhẹ (flare) để tốc độ chìm dưới khoảng 2,5 m/s; chạm xong giảm ga hết để phanh và giữ máy bay trên tâm.
+- **Tàu sân bay:** chỉ máy bay hải quân hạ được trên tàu (càng và khung gia cường, móc hãm chịu lực bắt cáp); trong danh sách có F/A-18E. Nhiều tiêm kích trên bộ (F-16, F-15, F-35A…) cũng có móc hãm nhưng chỉ để dừng khẩn cấp trên đường băng; bản hải quân Rafale M, MiG-29K không có trong game. Chọn máy bay khác thì màn tàu sân bay tự đổi sang F/A-18E. Góc trượt 3,5° xuống boong chéo; đèn quang học "quả cầu" trên HUD: quả cầu cam ngang hai dải đèn xanh là đúng, dưới nhiều thì chuyển đỏ. Không flare: cứ giữ góc trượt tới boong để móc hãm bắt một trong bốn sợi cáp (nhắm sợi số 3), máy bay dừng hẳn trong khoảng 2 giây. Chạm sau sợi cáp cuối là **trượt cáp**: phải tăng ga hết, hết boong mà chưa đủ tốc độ là rơi xuống biển.
+- **Rơi khi:** chưa thả càng, chạm quá mạnh (đường băng trên 5 m/s, tàu trên 7 m/s), nghiêng quá 12°, lệch hướng quá 15°, quá nhanh, chạm đất trước đường băng hay đâm vào đuôi tàu, lao khỏi đường băng hoặc ra khỏi cuối đường băng khi chưa phanh kịp. Chạm mạnh trên 3,5 m/s mà chưa gãy càng thì mất 25% máu.
+- **Bay vòng lại:** bay qua hết đường băng mà chưa chạm, lệch xa khỏi đường tiếp cận hay trượt cáp thì được đặt lại lên đường tiếp cận (bị trừ điểm). Nhiên liệu chỉ đủ 3 lượt; hết lượt thì phi công phải nhảy dù.
+- **Chấm điểm** kiểu sĩ quan hướng dẫn hạ cánh: XUẤT SẮC, TỐT, ĐẠT, NGUY HIỂM theo điểm chạm (hoặc sợi cáp), tốc độ chìm, lệch tâm, góc nghiêng, sai lệch tốc độ tiếp cận.
 
 ## Máy bay
 
@@ -124,6 +145,7 @@ src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên l�
 src/islands.js          Hàm độ cao địa hình dùng chung cho va chạm và đồ hoạ
 src/career.js           Quân hàm phi công từ điểm tích luỹ (hàm thuần)
 src/vtol.js             Đường bay cảnh cất / hạ cánh thẳng đứng của F-35B (hàm thuần theo thời gian)
+src/landing.js          Màn hạ cánh: mô hình bay tiếp cận, chạm đất, móc cáp, trượt cáp, chấm điểm (thuần logic)
 src/math.js             Vector 3D, góc, số ngẫu nhiên có seed
 src/aircraft.js         Thông tin và chỉ số các máy bay, tên phe địch
 src/models.js           Mô hình 3D dựng bằng code theo kích thước thật: thân theo mặt cắt, cánh có biên dạng, buồng lái có phi công
@@ -145,5 +167,5 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 
 - Nhiệm vụ thêm: hộ tống máy bay vận tải, phá trận địa tên lửa trên đảo.
 - Mở khoá máy bay theo tiến độ (hiện cả 20 chiếc đều chọn được ngay), thêm MiG-31, Mirage 2000, Tejas.
-- Chế độ huấn luyện: bay qua vòng, cất hạ cánh trên đường băng của đảo căn cứ.
+- Huấn luyện thêm: bay qua vòng, cất cánh bằng máy phóng trên tàu sân bay, hạ cánh ban đêm.
 - Thời tiết: ban đêm, mây dày, mưa.

@@ -1,5 +1,6 @@
 // Điều khiển: nghiêng máy (cầm ngang như tay cầm), cần lái ảo trên màn hình chạm, và bàn phím.
 // main.js đọc state mỗi khung hình: { stickX, stickY, boost, fire, flare }.
+// Màn hạ cánh dùng thêm: down (giữ nút mồi nhiệt / F / Ctrl để giảm ga) và gear (phím G thả/thu càng).
 
 export const SENSITIVITY = { low: 35, mid: 25, high: 17 };
 const SENS_KEY = 'sky-guardian:sensitivity';
@@ -35,7 +36,7 @@ export function tiltAngles(beta, gamma, screenAngle) {
 const screenAngle = () => (screen.orientation?.angle ?? window.orientation ?? 0);
 
 export function createInput() {
-  const state = { stickX: 0, stickY: 0, boost: false, fire: false, flare: false, evade: false, mode: 'touch' };
+  const state = { stickX: 0, stickY: 0, boost: false, fire: false, flare: false, evade: false, down: false, gear: false, mode: 'touch' };
   let base = { roll: 0, pitch: 0 };
   let filt = { roll: 0, pitch: 0 };
   let hasData = false;
@@ -72,6 +73,7 @@ export function createInput() {
     }
     if (e.code === 'KeyF' || e.code === 'KeyE') state.flare = true;
     if (e.code === 'KeyQ') state.evade = true;
+    if (e.code === 'KeyG') state.gear = true;
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
 
@@ -80,7 +82,8 @@ export function createInput() {
     const r = keys.has('ArrowRight') || keys.has('KeyD');
     const u = keys.has('ArrowUp') || keys.has('KeyW');
     const d = keys.has('ArrowDown') || keys.has('KeyS');
-    return { x: (r ? 1 : 0) - (l ? 1 : 0), y: ((u ? 1 : 0) - (d ? 1 : 0)) * (invert ? -1 : 1), boost: keys.has('ShiftLeft') || keys.has('ShiftRight') };
+    const down = keys.has('KeyF') || keys.has('KeyE') || keys.has('ControlLeft') || keys.has('ControlRight');
+    return { x: (r ? 1 : 0) - (l ? 1 : 0), y: ((u ? 1 : 0) - (d ? 1 : 0)) * (invert ? -1 : 1), boost: keys.has('ShiftLeft') || keys.has('ShiftRight'), down };
   }
 
   return {
@@ -104,12 +107,14 @@ export function createInput() {
         state.stickY = k.y;
       }
       if (k.boost) state.boost = true;
+      state.down = k.down || downHeld.size > 0;
     },
     /** Sau mỗi khung hình: nút bắn tên lửa / mồi nhiệt chỉ dùng một lần. */
     consume() {
       state.fire = false;
       state.flare = false;
       state.evade = false;
+      state.gear = false;
       if (!keyStick().boost && !boostHeld.size) state.boost = false;
     },
     calibrate() {
@@ -137,15 +142,18 @@ export function createInput() {
       state.stickX = state.stickY = 0;
     },
     reset() {
-      Object.assign(state, { stickX: 0, stickY: 0, boost: false, fire: false, flare: false });
+      Object.assign(state, { stickX: 0, stickY: 0, boost: false, fire: false, flare: false, down: false, gear: false });
       stick.id = null;
       boostHeld.clear();
+      downHeld.clear();
     },
     stick,
   };
 }
 
 const boostHeld = new Set();
+/** Ngón tay đang giữ nút mồi nhiệt (màn hạ cánh: giữ để giảm ga). */
+const downHeld = new Set();
 
 /**
  * Gắn thao tác chạm. Nửa trái màn hình: cần lái ảo (chạm đâu, tâm cần ở đó). Bên phải: các nút.
@@ -169,7 +177,9 @@ export function bindTouch(surface, buttons, input) {
   const end = (e) => {
     if (e.pointerId === st.id) st.id = null;
     boostHeld.delete(e.pointerId);
+    downHeld.delete(e.pointerId);
     if (!boostHeld.size) s.boost = false;
+    if (!downHeld.size) s.down = false;
   };
   for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, end);
 
@@ -180,6 +190,8 @@ export function bindTouch(surface, buttons, input) {
   buttons.flare.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     s.flare = true;
+    downHeld.add(e.pointerId);
+    s.down = true;
   });
   buttons.boost.addEventListener('pointerdown', (e) => {
     e.preventDefault();

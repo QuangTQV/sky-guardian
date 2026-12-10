@@ -7,6 +7,7 @@ import { AIRCRAFT } from './aircraft.js';
 import * as Mo from './models.js';
 import { createSky, PRESETS } from './gfx/sky.js';
 import { createOcean } from './gfx/ocean.js';
+import { DECK, RUNWAY, guidance } from './landing.js';
 import { createClouds } from './gfx/clouds.js';
 import { createParticles } from './gfx/particles.js';
 import { createPost, drawOverlay } from './gfx/post.js';
@@ -285,6 +286,14 @@ export function createWorld(canvas) {
   // Rung camera: biên độ (m) tắt dần, cộng dồn khi trúng đạn hay có vụ nổ gần.
   let shake = 0;
   function fx(e) {
+    if (e.type === 'touchdown') {
+      // Bánh xe chạm: khói lốp trắng xám bung ra hai bên.
+      const n = Math.min(14, 4 + Math.round(e.sink * 2));
+      for (let i = 0; i < n; i++) smoke.emit({ x: e.pos.x + (rnd() - 0.5) * 4, y: e.pos.y + 0.5, z: e.pos.z + (rnd() - 0.5) * 4, vx: (rnd() - 0.5) * 6, vy: 1 + rnd() * 2, vz: (rnd() - 0.5) * 6, drag: 1.2, life: 1.6 + rnd(), size: 2.5, grow: 5, color: SMOKE, alpha: 0.55 });
+      shake = Math.min(2.5, shake + Math.min(1.5, e.sink * 0.25));
+      return;
+    }
+    if (e.type === 'trap') shake = Math.min(2.5, shake + 0.8);
     if (e.type === 'hit') shake = Math.min(2.5, shake + 0.9);
     if (e.type === 'baseHit') shake = Math.min(2.5, shake + 0.6);
     if (e.type === 'flak') {
@@ -511,6 +520,76 @@ export function createWorld(canvas) {
     }
   }
 
+  // ---------- màn hạ cánh: tàu sân bay phe ta và đèn PAPI cạnh đường băng ----------
+  let navy = null;
+  function navyCarrier() {
+    if (navy) return navy;
+    navy = Mo.shipModel('carrier');
+    // Bốn sợi cáp hãm vắt ngang boong chéo (vuông góc với hướng hạ cánh), cột đỡ hai đầu.
+    const cable = new THREE.MeshStandardMaterial({ color: '#2b2e31', roughness: 0.5, metalness: 0.7 });
+    const ax = Math.sin(DECK.angle);
+    const az = -Math.cos(DECK.angle);
+    for (const d of DECK.wires) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 26, 6), cable);
+      w.rotation.set(0, -DECK.angle, Math.PI / 2, 'YXZ');
+      w.position.set(DECK.lx + ax * d, DECK.top + 0.12, DECK.lz + az * d);
+      navy.add(w);
+    }
+    // Đường tâm boong chéo: vạch trắng đứt quãng.
+    const paint = new THREE.MeshBasicMaterial({ color: '#d8dcdf' });
+    for (let d = 4; d < DECK.len; d += 9) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 4.5), paint);
+      m.rotation.set(-Math.PI / 2, -DECK.angle, 0, 'YXZ');
+      m.position.set(DECK.lx + ax * d, DECK.top + 0.05, DECK.lz + az * d);
+      navy.add(m);
+    }
+    return navy;
+  }
+  const papi = new THREE.Group();
+  {
+    const box = new THREE.BoxGeometry(1.4, 1, 1);
+    const boxMat = new THREE.MeshStandardMaterial({ color: '#3a3e42', roughness: 0.7 });
+    // Bên trái theo hướng hạ cánh (+z) là phía +x; đèn ngoài cùng ứng với góc thấp nhất.
+    for (let i = 0; i < 4; i++) {
+      const x = RUNWAY.halfW + 10 + i * 9;
+      const b = new THREE.Mesh(box, boxMat);
+      b.position.set(x, RUNWAY.y + 0.4, RUNWAY.z + RUNWAY.aim);
+      papi.add(b);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      s.position.set(x, RUNWAY.y + 1.1, RUNWAY.z + RUNWAY.aim - 0.6);
+      s.userData.th = [3.5, 3.17, 2.83, 2.5][i];
+      papi.add(s);
+    }
+    papi.visible = false;
+    scene.add(papi);
+  }
+  const PAPI_RED = new THREE.Color(4, 0.25, 0.15);
+  const PAPI_WHITE = new THREE.Color(3.2, 3.2, 3);
+  function landingScene(g) {
+    const L = g.landing;
+    if (L?.preset) setPreset(L.preset);
+    const ship = L?.ship;
+    if (ship) {
+      const n = navyCarrier();
+      if (!n.parent) scene.add(n);
+      const S = guidance(L, g.player.pos).S;
+      n.position.set(ship.x, S.y - DECK.top, ship.z);
+      n.rotation.set(0, -ship.yaw, 0);
+    } else if (navy?.parent) scene.remove(navy);
+    papi.visible = L?.kind === 'runway';
+    if (papi.visible) {
+      // Màu mỗi đèn theo góc nhìn từ camera xuống điểm chạm, như đèn PAPI thật.
+      const d = Math.hypot(camera.position.x - RUNWAY.x, camera.position.z - (RUNWAY.z + RUNWAY.aim));
+      const ang = (Math.atan2(camera.position.y - RUNWAY.y, d) * 180) / Math.PI;
+      const size = Math.max(2.5, d * 0.006);
+      for (const s of papi.children) {
+        if (!s.isSprite) continue;
+        s.material.color.copy(ang > s.userData.th ? PAPI_WHITE : PAPI_RED);
+        s.scale.setScalar(size);
+      }
+    }
+  }
+
   function render(g, dt) {
     if (g !== current) {
       for (const o of objects.values()) scene.remove(o);
@@ -535,6 +614,7 @@ export function createWorld(canvas) {
     if (post) post.speed = speedBlur * 0.7;
     if (g.cine) vtolDust(p, padY, dt);
 
+    landingScene(g);
     alive.clear();
     sync(g.enemies, makeEnemy, (o, e) => placePlane(o, e, g.t), alive);
     shipFx(g, dt);
@@ -782,7 +862,9 @@ export function createWorld(canvas) {
     cock.group.quaternion.copy(playerModel.quaternion);
     const k = Math.min(1, dt * 3);
     lookYaw += (-p.bank * 0.2 - lookYaw) * k;
-    lookPitch += (Math.min(0.08, (gl - 1) * 0.012) - lookPitch) * k;
+    // Hạ cánh: cúi nhìn qua mũi máy bay xuống đường băng / boong tàu (đích nằm ngay dưới mũi).
+    const down = g.landing && g.landing.phase !== 'done' ? -0.13 : 0;
+    lookPitch += (Math.min(0.08, (gl - 1) * 0.012) + down - lookPitch) * k;
     headE.set(lookPitch, lookYaw, 0);
     head.setFromEuler(headE);
     camera.quaternion.copy(playerModel.quaternion).multiply(head);
