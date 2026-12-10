@@ -5,6 +5,8 @@
 // cộng với pháp tuyến lớn của cụm trong đám (cụm trên đỉnh hướng lên, cụm rìa hướng ra ngoài) để ra pháp tuyến cuối.
 // Phía mặt trời sáng ấm, đáy mây tối xám xanh (ánh trời phía trên, ánh biển phía dưới), mép mỏng sáng rực khi nhìn
 // ngược nắng (tán xạ thuận, "viền bạc"). Xa thì hoà vào màu sương.
+// Cho giống mây tích thật: đáy đám mây cắt phẳng theo độ cao ngưng tụ (mọi cụm cùng đám có chung đáy), mép cụm
+// bị nhiễu bào mòn thành tua xơ thay vì viền tròn, và độ sáng tính theo độ cao thật trong đám (đáy xám, đỉnh trắng).
 
 import * as THREE from '../../vendor/three/three.module.js';
 
@@ -124,12 +126,60 @@ function puffMap(seed) {
   return t;
 }
 
+/** Nhiễu giá trị lặp liền 128×128 (4 tầng) để bào mòn mép cụm bông. */
+function noiseMap(seed) {
+  const S = 128;
+  const r = rng(seed);
+  const layers = [8, 16, 32, 64].map((n) => {
+    const g = new Float32Array(n * n);
+    for (let i = 0; i < g.length; i++) g[i] = r();
+    return { n, g };
+  });
+  const data = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      let v = 0;
+      let amp = 0.5;
+      let tot = 0;
+      for (const { n, g } of layers) {
+        const fx = (x / S) * n;
+        const fy = (y / S) * n;
+        const ix = Math.floor(fx);
+        const iy = Math.floor(fy);
+        const tx = fx - ix;
+        const ty = fy - iy;
+        const sx = tx * tx * (3 - 2 * tx);
+        const sy = ty * ty * (3 - 2 * ty);
+        const at = (a, b) => g[((b + n) % n) * n + ((a + n) % n)];
+        const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * sx;
+        const bot = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * sx;
+        v += (top + (bot - top) * sy) * amp;
+        tot += amp;
+        amp *= 0.5;
+      }
+      const i = (y * S + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = Math.round((v / tot) * 255);
+      data[i + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 const vert = /* glsl */ `
 attribute vec3 aPos;
 attribute vec4 aN;     // xyz: pháp tuyến lớn của cụm trong đám mây, w: độ cao tương đối trong đám (0 đáy → 1 đỉnh)
 attribute float aSize;
 attribute float aRot;
+attribute vec2 aCloud;  // x: độ cao đáy đám mây, y: chiều dày đám
 uniform float uFogDensity;
+varying vec2 vCloud;
+varying float vSeed;
 varying vec2 vUv;
 varying vec2 vRot;
 varying vec4 vN;
@@ -145,6 +195,8 @@ void main() {
   vUv = uv;
   vRot = vec2(c, s);
   vN = aN;
+  vCloud = aCloud;
+  vSeed = fract(aRot * 7.31);
   float d = -mv.z;
   // mờ dần khi camera đi xuyên qua để không bị che kín màn hình
   vNear = smoothstep(aSize * 0.15, aSize * 1.4, d);
@@ -164,6 +216,9 @@ uniform vec3 uSunCol;
 uniform vec3 uSkyAmb;
 uniform vec3 uSeaAmb;
 uniform float uOpacity;
+uniform sampler2D uNoise;
+varying vec2 vCloud;
+varying float vSeed;
 varying vec2 vUv;
 varying vec2 vRot;
 varying vec4 vN;
@@ -172,7 +227,14 @@ varying float vNear;
 varying vec3 vWorld;
 void main() {
   vec4 tx = texture2D(uMap, vUv);
-  float dens = tx.a * uOpacity * vNear;
+  if (tx.a < 0.01) discard;
+  // bào mòn mép: chỗ mỏng bị nhiễu ăn vào thành tua xơ, lõi dày giữ nguyên
+  float nz = texture2D(uNoise, vUv * 1.4 + vSeed * 3.7).r * 0.6 + texture2D(uNoise, vUv * 3.3 - vSeed * 5.1).r * 0.4;
+  float a = smoothstep(nz * 0.45, nz * 0.45 + 0.6, tx.a);
+  // đáy phẳng: cắt dưới độ cao ngưng tụ của đám, mép cắt hơi gợn
+  float hb = vWorld.y - vCloud.x;
+  a *= smoothstep(-4.0, 34.0, hb + (nz - 0.5) * 24.0);
+  float dens = a * uOpacity * vNear;
   if (dens < 0.004) discard;
   // pháp tuyến nhỏ (mặt súp lơ) trong hệ toạ độ màn hình, xoay theo tấm, rồi đổi ra hệ thế giới
   vec2 p = (vUv - 0.5) * 2.0;
@@ -187,13 +249,14 @@ void main() {
   float ndl = dot(N, uSunDir);
   float wrap = clamp(ndl * 0.6 + 0.4, 0.0, 1.0);
   // phần dày (đáy, lõi) tự che nắng; đỉnh cao và mép mỏng sáng hơn
-  float h = vN.w;
-  float occl = mix(0.45, 1.0, smoothstep(0.0, 0.85, h)) * mix(0.75, 1.0, tx.r);
+  // độ cao thật trong đám (0 đáy → 1 đỉnh): đáy dày tự che nắng, xám; đỉnh trắng
+  float h = clamp(hb / max(vCloud.y, 1.0), 0.0, 1.0);
+  float occl = mix(0.38, 1.0, smoothstep(0.0, 0.75, h)) * mix(0.72, 1.0, tx.r) * mix(0.85, 1.0, nz);
   vec3 V = normalize(cameraPosition - vWorld);
   float toSun = max(dot(-V, uSunDir), 0.0);
   // nhìn ngược nắng: cả đám mây hửng sáng (tán xạ thuận), phần mỏng sáng rực hơn
   float thin = 1.0 - smoothstep(0.0, 1.0, tx.a);
-  float silver = pow(toSun, 8.0) * (0.5 + 2.2 * thin) + pow(toSun, 3.0) * 0.3;
+  float silver = pow(toSun, 8.0) * (0.6 + 1.1 * thin) + pow(toSun, 3.0) * 0.3;
   vec3 amb = mix(uSeaAmb, uSkyAmb, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
   vec3 col = amb * mix(0.65, 1.0, occl) + uSunCol * (wrap * wrap * occl * 1.25 + silver);
   col = mix(col, uFogColor, vFog);
@@ -215,18 +278,19 @@ export function createClouds(U, { count = 38, puffs = 20, radius = 7500, seed = 
     const tall = r() < 0.25;
     const w = 280 + r() * 420;
     const h = tall ? 380 + r() * 300 : 120 + r() * 200;
-    const n = Math.round((puffs - 4 + r() * 8) * (tall ? 1.4 : 1));
+    const n = Math.round((puffs - 4 + r() * 8) * (tall ? 1.4 : 1) * 1.5);
     for (let i = 0; i < n; i++) {
       const ox = (r() - 0.5) * 1.7 * w;
       const oz = (r() - 0.5) * 1.7 * w * 0.6;
       // càng gần tâm đám mây càng cao: đỉnh tròn cuộn lên, đáy phẳng
       const center = 1 - Math.min(1, Math.hypot(ox / w, oz / (w * 0.6)));
       const oy = Math.pow(r(), 0.8) * h * (0.25 + center * 0.9);
-      const size = (0.55 + r() * 0.45) * w * (0.6 + center * 0.55);
+      const size = (0.55 + r() * 0.45) * w * (0.6 + center * 0.55) * 0.82;
       const hy = Math.min(1, oy / (h * 0.9));
       // pháp tuyến lớn: hướng ra ngoài tâm đám, nghiêng lên theo độ cao
       const n3 = new THREE.Vector3(ox / w, hy * 1.4 - 0.35, oz / (w * 0.6)).normalize();
-      items.push({ x: cx + ox, y: base + oy + size * 0.22, z: cz + oz, size, rot: r() * 6.28, n: n3, h: hy, d: 0 });
+      // cụm thấp thò xuống dưới đáy rồi bị cắt phẳng trong shader
+      items.push({ x: cx + ox, y: base + oy + size * 0.08, z: cz + oz, size, rot: r() * 6.28, n: n3, h: hy, base, ch: h + w * 0.35, d: 0 });
     }
   }
   CLOUD_SHADOW.uCloudTex.value = shadowTexture(items, CLOUD_SHADOW.uCloudSpan.value);
@@ -241,7 +305,8 @@ export function createClouds(U, { count = 38, puffs = 20, radius = 7500, seed = 
   const aN = attr(4);
   const aSize = attr(1);
   const aRot = attr(1);
-  for (const [k, v] of Object.entries({ aPos, aN, aSize, aRot })) geo.setAttribute(k, v);
+  const aCloud = attr(2);
+  for (const [k, v] of Object.entries({ aPos, aN, aSize, aRot, aCloud })) geo.setAttribute(k, v);
   geo.instanceCount = items.length;
   const uni = {
     uMap: { value: puffMap(5) },
@@ -252,6 +317,7 @@ export function createClouds(U, { count = 38, puffs = 20, radius = 7500, seed = 
     uSkyAmb: { value: new THREE.Color() },
     uSeaAmb: { value: new THREE.Color() },
     uOpacity: { value: 0.92 },
+    uNoise: { value: noiseMap(11) },
   };
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: uni, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, fog: false,
@@ -277,8 +343,9 @@ export function createClouds(U, { count = 38, puffs = 20, radius = 7500, seed = 
       aN.array.set([it.n.x, it.n.y, it.n.z, it.h], i * 4);
       aSize.array[i] = it.size;
       aRot.array[i] = it.rot;
+      aCloud.array.set([it.base, it.ch], i * 2);
     });
-    for (const at of [aPos, aN, aSize, aRot]) at.needsUpdate = true;
+    for (const at of [aPos, aN, aSize, aRot, aCloud]) at.needsUpdate = true;
   }
 
   let frame = 0;
