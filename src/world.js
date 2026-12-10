@@ -522,11 +522,16 @@ export function createWorld(canvas) {
     const sw = o.userData.sweep;
     if (sw && a.swing != null) sw(a.swing);
     else if (sw && a.speed != null) {
+      // chậm hơn tốc độ hành trình một chút (lượn gắt, chuẩn bị hạ cánh) thì xoè hết 20°, gần tốc độ tối đa thì cụp hết 68°
       const st = AIRCRAFT[o.userData.type].stats;
-      const lo = st.cruise * 0.8;
-      const want = (a.gear ?? 0) > 0.02 ? 0 : Math.max(0, Math.min(1, (a.speed - lo) / (st.max - lo)));
+      const lo = st.cruise * 0.9;
+      const hi = st.max * 0.95;
+      const want = (a.gear ?? 0) > 0.02 ? 0 : Math.max(0, Math.min(1, (a.speed - lo) / (hi - lo)));
       const k = (o.userData.swingK ??= want);
-      o.userData.swingK = k + (want - k) * 0.04;
+      const dt = Math.max(0, Math.min(0.1, t - (o.userData.swingT ?? t)));
+      o.userData.swingT = t;
+      // cánh thật xoay khoảng 12°/giây: hết hành trình mất 4 giây
+      o.userData.swingK = k + Math.max(-dt * 0.25, Math.min(dt * 0.25, want - k));
       sw(o.userData.swingK);
     }
     const gear = o.userData.gear;
@@ -1172,6 +1177,7 @@ export function createWorld(canvas) {
   return {
     render, renderHangar, hangarView, fx, project, resize, setQuality, setScale, stats, setPreset, killCam, scene: startScene,
     get tier() { return tier; },
+    get playerModel() { return playerModel; },
     get view() { return view; },
     setView(v) { view = v === 'cockpit' ? 'cockpit' : 'chase'; },
     get killCamOn() { return !!kc; },
