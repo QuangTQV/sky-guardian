@@ -52,6 +52,7 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 - **Đồng đội:** tiêm kích phe ta bay ngang cánh khi vắng địch, tự chọn mục tiêu, bắn pháo và tên lửa. Địch đôi khi quay sang đánh đồng đội; đồng đội bị hạ được bổ sung ở đợt sau.
 - **Vật phẩm:** địch bị hạ có thể rơi quả cầu sáng: xanh lá sửa chữa, vàng +2 tên lửa, xanh dương pháo quá tải 10 giây (bắn nhanh, sát thương gấp đôi). Bay qua để nhặt, vật phẩm tự hút về khi tới gần.
 - **Bộ đàm:** chỉ huy giao nhiệm vụ, khen liên hoàn, cảnh báo khi hư hại; đồng đội và át chủ bài cũng lên tiếng (phụ đề góc dưới bên trái).
+- **Âm thanh:** tổng hợp hoàn toàn bằng code. Động cơ nhiều lớp (gầm, hú tua-bin, buồng đốt tăng lực lách tách), vòng tua có quán tính; gió và rung khung theo tốc độ, lực G; trong buồng lái tiếng ngoài nghẹt lại, nghe tiếng thở qua mặt nạ. Tiếng nổ to nhỏ, trái phải theo vị trí và tới trễ theo tốc độ âm thanh, có tiếng vang ngoài trời; máy bay vụt qua và tên lửa lao tới có hiệu ứng Doppler.
 - **Quân hàm:** điểm mọi ván cộng dồn thành kinh nghiệm, thăng từ Học viên tới Đại tá, hiện ở nhà chứa máy bay và màn kết thúc.
 - **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.
 - **Né tên lửa:** tên lửa địch bám bạn mà hụt thì được cộng 150 điểm.

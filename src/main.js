@@ -411,7 +411,7 @@ function loop(now) {
     world.renderHangar(planeId(), hangarT);
   }
   drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[touchDevice ? mode : 'keys'], keys: !touchDevice, view: world.killCamOn ? 'chase' : world.view, scene: world.sceneKind });
-  audio.update(running && !paused ? game : null, dtReal);
+  audio.update(running && !paused ? game : null, dtReal, { view: world.killCamOn ? 'chase' : world.view });
   syncKeys();
   requestAnimationFrame(loop);
 }
