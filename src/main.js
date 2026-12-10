@@ -7,6 +7,7 @@ import { drawHud } from './hud.js';
 import { createAudio } from './audio.js';
 import { bindTouch, createInput, requestTiltPermission } from './input.js';
 import { AIRCRAFT, AIRCRAFT_ORDER } from './aircraft.js';
+import { LANGS, getLang, setLang, t } from './i18n.js';
 
 const BEST_KEY = 'sky-guardian:best';
 const PLANE_KEY = 'sky-guardian:plane';
@@ -14,6 +15,35 @@ const CAREER_KEY = 'sky-guardian:career';
 const VIEW_KEY = 'sky-guardian:view';
 const KEYS_KEY = 'sky-guardian:keys';
 const DAILY_KEY = 'sky-guardian:daily';
+const LANG_KEY = 'sky-guardian:lang';
+
+// ---------- ngôn ngữ: mặc định theo trình duyệt, nhớ lựa chọn ----------
+setLang(localStorage.getItem(LANG_KEY) ?? (/^vi\b/i.test(navigator.language ?? '') ? 'vi' : 'en'));
+// Chữ tĩnh trong index.html: giữ bản gốc tiếng Việt của từng nút chữ và thuộc tính, dịch lại mỗi lần đổi ngôn ngữ.
+const htmlOrig = new WeakMap();
+const ATTRS = ['aria-label', 'title'];
+function applyHtml() {
+  const lang = getLang();
+  document.documentElement.lang = lang;
+  document.title = t('Sky Guardian – Bảo vệ bầu trời');
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement?.closest('script, [data-dyn]')) continue;
+    if (!htmlOrig.has(n)) htmlOrig.set(n, n.nodeValue);
+    const orig = htmlOrig.get(n);
+    const m = orig.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    if (m[2]) n.nodeValue = m[1] + t(m[2]) + m[3];
+  }
+  for (const el of document.querySelectorAll('[aria-label], [title]')) {
+    for (const a of ATTRS) {
+      if (!el.hasAttribute(a) || (a === 'title' && el.hasAttribute('data-dyn'))) continue;
+      const k = `data-orig-${a}`;
+      if (!el.hasAttribute(k)) el.setAttribute(k, el.getAttribute(a));
+      el.setAttribute(a, t(el.getAttribute(k)));
+    }
+  }
+}
+applyHtml();
 
 // ---------- thử thách hằng ngày: cùng hạt giống và biến thể cho mọi người trong ngày ----------
 function today() {
@@ -44,6 +74,8 @@ const getCareer = () => {
   }
 };
 const $ = (id) => document.getElementById(id);
+const touchDevice = matchMedia('(pointer: coarse)').matches;
+const simpleStart = !('DeviceOrientationEvent' in window) || !touchDevice;
 
 const world = createWorld($('game'));
 const hudCanvas = $('hud');
@@ -67,7 +99,7 @@ function syncKeys() {
 }
 function syncView() {
   $('viewBtn').setAttribute('aria-pressed', String(world.view === 'cockpit'));
-  $('viewBtn').title = world.view === 'cockpit' ? 'Đang trong buồng lái' : 'Đang bám đuôi';
+  $('viewBtn').title = t(world.view === 'cockpit' ? 'Đang trong buồng lái' : 'Đang bám đuôi');
 }
 syncView();
 $('viewBtn').addEventListener('click', (e) => {
@@ -107,10 +139,15 @@ function show(id) {
 const getBest = () => Number(localStorage.getItem(BEST_KEY) ?? 0);
 const planeId = () => AIRCRAFT_ORDER[planeIdx];
 
+const rankLine = (r, xp) =>
+  t('Quân hàm: {rank}', { rank: r.name }) + (r.next ? t(' · còn {n} điểm tới {rank}', { n: r.next.xp - xp, rank: r.next.name }) : '');
+
 function renderCard() {
   const a = AIRCRAFT[planeId()];
   $('planeName').textContent = a.name;
-  $('planeMeta').textContent = `${a.origin} · ${a.maker} · bay lần đầu ${a.firstFlight} · ${a.role} · tối đa ${a.topSpeed}${a.stealth ? ' · Tàng hình: địch khó khoá bạn' : ''}`;
+  // Tiếng Anh viết số thập phân bằng dấu chấm (Mach 1,6 → Mach 1.6).
+  const top = getLang() === 'en' ? a.topSpeed.replace(/(\d),(\d)/g, '$1.$2') : a.topSpeed;
+  $('planeMeta').textContent = t('{origin} · {maker} · bay lần đầu {year} · {role} · tối đa {top}', { origin: a.origin, maker: a.maker, year: String(a.firstFlight), role: a.role, top }) + (a.stealth ? t(' · Tàng hình: địch khó khoá bạn') : '');
   const all = AIRCRAFT_ORDER.map((id) => AIRCRAFT[id].stats);
   const rel = (k) => a.stats[k] / Math.max(...all.map((s) => s[k]));
   const rows = [
@@ -122,7 +159,7 @@ function renderCard() {
   $('planeStats').replaceChildren(
     ...rows.flatMap(([label, v]) => {
       const l = document.createElement('span');
-      l.textContent = label;
+      l.textContent = t(label);
       const bar = document.createElement('div');
       bar.className = 'bar';
       const fill = document.createElement('i');
@@ -131,23 +168,25 @@ function renderCard() {
       return [l, bar];
     }),
   );
-  $('planeFact').textContent = a.facts[factIdx % a.facts.length];
+  $('planeFact').textContent = t(a.facts[factIdx % a.facts.length]);
   localStorage.setItem(PLANE_KEY, planeId());
   const best = getBest();
-  $('bestStart').textContent = best ? `Điểm cao nhất: ${best}` : '';
+  $('bestStart').textContent = best ? t('Điểm cao nhất: {n}', { n: best }) : '';
   const c = getCareer();
   const r = rankOf(c.xp);
   const ds = dailySpec();
   const db = getDaily();
   $('dailyBtn').setAttribute('aria-pressed', String(daily));
-  $('dailyBtn').textContent = `📅 Thử thách hôm nay: ${daily ? 'Bật' : 'Tắt'}`;
-  $('dailyInfo').textContent = daily ? `${MODS[ds.mod].name}: ${MODS[ds.mod].desc} · cùng một trận cho mọi người trong ngày${db.best ? ` · điểm cao hôm nay ${db.best}` : ''}` : '';
-  $('rankStart').textContent = `Quân hàm: ${r.name}${r.next ? ` · còn ${r.next.xp - c.xp} điểm tới ${r.next.name}` : ''}${c.games ? ` · ${c.games} ván, hạ ${c.kills} máy bay` : ''}`;
+  $('dailyBtn').textContent = t('📅 Thử thách hôm nay: {v}', { v: daily ? 'Bật' : 'Tắt' });
+  $('dailyInfo').textContent = daily
+    ? t('{name}: {desc} · cùng một trận cho mọi người trong ngày', { name: MODS[ds.mod].name, desc: MODS[ds.mod].desc }) + (db.best ? t(' · điểm cao hôm nay {n}', { n: db.best }) : '')
+    : '';
+  $('rankStart').textContent = rankLine(r, c.xp) + (c.games ? t(' · {games} ván, hạ {kills} máy bay', { games: c.games, kills: c.kills }) : '');
 }
 renderCard();
 setInterval(() => {
   factIdx++;
-  if (!running) $('planeFact').textContent = AIRCRAFT[planeId()].facts[factIdx % AIRCRAFT[planeId()].facts.length];
+  if (!running) $('planeFact').textContent = t(AIRCRAFT[planeId()].facts[factIdx % AIRCRAFT[planeId()].facts.length]);
 }, 5000);
 $('prevPlane').addEventListener('click', () => {
   planeIdx = (planeIdx + AIRCRAFT_ORDER.length - 1) % AIRCRAFT_ORDER.length;
@@ -221,7 +260,7 @@ function tuneQuality(raw) {
   const ms = (quality.time / quality.frames) * 1000;
   if (fpsBox) {
     const s = world.stats();
-    fpsBox.textContent = `${Math.round(1000 / ms)} FPS · tier ${s.tier} · ${Math.round(s.scale * 100)}% · ${s.calls} lượt vẽ · ${Math.round(s.triangles / 1000)}k tam giác`;
+    fpsBox.textContent = `${Math.round(1000 / ms)} FPS · tier ${s.tier} · ${Math.round(s.scale * 100)}% · ${s.calls} draw calls · ${Math.round(s.triangles / 1000)}k tris`;
   }
   quality.frames = 0;
   quality.time = 0;
@@ -260,7 +299,7 @@ let perkShown = false;
 function showPerks() {
   perkShown = true;
   input.reset();
-  $('perkTitle').textContent = `Hoàn thành đợt ${game.wave} · Chọn nâng cấp`;
+  $('perkTitle').textContent = t('Hoàn thành đợt {wave} · Chọn nâng cấp', { wave: game.wave });
   $('perkCards').classList.toggle('four', game.choice.options.length > 3);
   $('perkCards').replaceChildren(
     ...game.choice.options.map((id, i) => {
@@ -270,9 +309,9 @@ function showPerks() {
       const cur = game.perks[id] ?? 0;
       b.innerHTML = `<span class="icon"></span><b></b><small></small><span class="lvl"></span>`;
       b.querySelector('.icon').textContent = P.icon;
-      b.querySelector('b').textContent = `${i + 1}. ${P.name}`;
-      b.querySelector('small').textContent = P.desc;
-      b.querySelector('.lvl').textContent = P.max > 1 ? `Cấp ${cur + 1}/${P.max}` : 'Một lần';
+      b.querySelector('b').textContent = `${i + 1}. ${t(P.name)}`;
+      b.querySelector('small').textContent = t(P.desc);
+      b.querySelector('.lvl').textContent = P.max > 1 ? t('Cấp {n}/{max}', { n: cur + 1, max: P.max }) : t('Một lần');
       b.addEventListener('click', () => pickPerk(id));
       return b;
     }),
@@ -393,20 +432,20 @@ function gameOver() {
   const isBest = score > best;
   if (isBest && dailyRun) localStorage.setItem(DAILY_KEY, JSON.stringify({ day: db.day, best: score }));
   else if (isBest) localStorage.setItem(BEST_KEY, String(score));
-  $('overTitle').textContent = isBest ? 'Kỷ lục mới!' : OVER_TITLE[game.overReason] ?? 'Hết nhiệm vụ';
+  $('overTitle').textContent = t(isBest ? 'Kỷ lục mới!' : OVER_TITLE[game.overReason] ?? 'Hết nhiệm vụ');
   const acc = game.shots ? Math.round((game.hits / game.shots) * 100) : 0;
-  $('overExtra').textContent = `Liên hoàn tốt nhất x${game.bestStreak} · Bắn trúng ${acc}% · Né ${game.dodges} tên lửa · Thử thách phụ ${game.bonusDone}`;
+  $('overExtra').textContent = t('Liên hoàn tốt nhất x{streak} · Bắn trúng {acc}% · Né {dodges} tên lửa · Thử thách phụ {bonus}', { streak: game.bestStreak, acc, dodges: game.dodges, bonus: game.bonusDone });
   $('overScore').textContent = score;
   $('overWave').textContent = game.wave;
   $('overKills').textContent = game.kills;
-  $('overBest').textContent = isBest ? (dailyRun ? 'Điểm cao nhất của thử thách hôm nay!' : '') : `${dailyRun ? 'Điểm cao hôm nay' : 'Điểm cao nhất'}: ${best}`;
+  $('overBest').textContent = isBest ? (dailyRun ? t('Điểm cao nhất của thử thách hôm nay!') : '') : t(dailyRun ? 'Điểm cao hôm nay: {n}' : 'Điểm cao nhất: {n}', { n: best });
   const run = addRun(getCareer(), { score, kills: game.kills, wave: game.wave });
   localStorage.setItem(CAREER_KEY, JSON.stringify(run.career));
   const r = run.after;
   $('overRank').textContent = r.index > run.before.index
-    ? `🎖️ Thăng cấp: ${r.name}!`
-    : `Quân hàm: ${r.name}${r.next ? ` · còn ${r.next.xp - run.career.xp} điểm tới ${r.next.name}` : ''}`;
-  $('overTip').textContent = `Mẹo: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`;
+    ? t('🎖️ Thăng cấp: {rank}!', { rank: r.name })
+    : rankLine(r, run.career.xp);
+  $('overTip').textContent = t('Mẹo: {tip}', { tip: TIPS[Math.floor(Math.random() * TIPS.length)] });
   show('over');
 }
 
@@ -424,7 +463,7 @@ async function playTilt() {
 }
 
 function fallbackToTouch() {
-  alert('Không đọc được cảm biến nghiêng (máy không hỗ trợ, chưa cho phép, hoặc trang không chạy HTTPS). Chuyển sang cần lái ảo.');
+  alert(t('Không đọc được cảm biến nghiêng (máy không hỗ trợ, chưa cho phép, hoặc trang không chạy HTTPS). Chuyển sang cần lái ảo.'));
   start('touch');
 }
 
@@ -463,12 +502,15 @@ function syncSettings() {
   for (const b of document.querySelectorAll('[data-sens]')) b.setAttribute('aria-pressed', String(b.dataset.sens === level));
   for (const b of document.querySelectorAll('[data-invert]')) {
     b.setAttribute('aria-pressed', String(input.getInvert()));
-    b.textContent = `Đảo lên/xuống: ${input.getInvert() ? 'Bật' : 'Tắt'}`;
+    b.textContent = t('Đảo lên/xuống: {v}', { v: input.getInvert() ? 'Bật' : 'Tắt' });
   }
-  for (const b of document.querySelectorAll('[data-gfx]')) b.textContent = `Đồ hoạ: ${GFX[gfx]}`;
+  for (const b of document.querySelectorAll('[data-gfx]')) b.textContent = t('Đồ hoạ: {v}', { v: GFX[gfx] });
+  for (const b of document.querySelectorAll('[data-lang]')) b.textContent = `🌐 ${LANGS[getLang()]}`;
+  $('recenterBtn').textContent = t('Đặt lại tư thế giữa');
+  $('playTouch').textContent = t(simpleStart ? 'Bắt đầu bay' : 'Bay bằng cần lái ảo');
   for (const b of document.querySelectorAll('[data-sound]')) {
     b.setAttribute('aria-pressed', String(!audio.muted));
-    b.textContent = `Âm thanh: ${audio.muted ? 'Tắt' : 'Bật'}`;
+    b.textContent = t('Âm thanh: {v}', { v: audio.muted ? 'Tắt' : 'Bật' });
   }
 }
 for (const b of document.querySelectorAll('[data-sens]')) b.addEventListener('click', () => (input.setSensitivity(b.dataset.sens), syncSettings()));
@@ -483,12 +525,24 @@ for (const b of document.querySelectorAll('[data-gfx]')) {
     syncSettings();
   });
 }
+// Đổi ngôn ngữ: dịch lại chữ tĩnh, thẻ máy bay và các nút cài đặt ngay tại chỗ.
+for (const b of document.querySelectorAll('[data-lang]')) {
+  b.addEventListener('click', () => {
+    const ids = Object.keys(LANGS);
+    setLang(ids[(ids.indexOf(getLang()) + 1) % ids.length]);
+    localStorage.setItem(LANG_KEY, getLang());
+    applyHtml();
+    renderCard();
+    syncSettings();
+    syncView();
+  });
+}
 syncSettings();
 
 $('recenterBtn').addEventListener('click', () => {
   input.calibrate();
-  $('recenterBtn').textContent = 'Đã lấy tư thế hiện tại làm giữa';
-  setTimeout(() => ($('recenterBtn').textContent = 'Đặt lại tư thế giữa'), 1500);
+  $('recenterBtn').textContent = t('Đã lấy tư thế hiện tại làm giữa');
+  setTimeout(() => ($('recenterBtn').textContent = t('Đặt lại tư thế giữa')), 1500);
 });
 $('playTilt').addEventListener('click', playTilt);
 $('dailyBtn').addEventListener('click', () => {
@@ -514,11 +568,9 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Máy tính: ẩn nút nghiêng máy và các nút chạm.
-const touchDevice = matchMedia('(pointer: coarse)').matches;
-if (!('DeviceOrientationEvent' in window) || !touchDevice) {
+if (simpleStart) {
   $('playTilt').classList.add('hidden');
   $('playTouch').classList.add('primary');
-  $('playTouch').textContent = 'Bắt đầu bay';
   $('sensStart').classList.add('hidden');
 }
 if (!touchDevice) $('controls').style.display = 'none';

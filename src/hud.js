@@ -3,6 +3,7 @@
 import { ACE_NAMES, ARENA_R, MODS, PERKS, STREAK_WINDOW, fwdOf } from './game.js';
 import { add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
+import { t } from './i18n.js';
 
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
@@ -11,7 +12,7 @@ const ALLY = '#5eead4';
 const PICK = { repair: ['#4ade80', '+'], missile: ['#fbbf24', 'TL'], overdrive: ['#60a5fa', '⚡'] };
 const enemyColor = (e) => (e.boss ? GOLD : e.kind === 'drone' || e.kind === 'cruise' ? '#ffb24d' : RED);
 const LABEL = { drone: 'UAV', bomber: 'OANH TẠC', awacs: '★ CẢNH BÁO SỚM', carrier: '★ TÀU SÂN BAY', destroyer: 'KHU TRỤC', cruise: 'TL HÀNH TRÌNH' };
-const enemyLabel = (e) => (e.ace ? `★ ${e.callsign}` : LABEL[e.kind] ?? e.name.split(' ')[0]);
+const enemyLabel = (e) => (e.ace ? `★ ${t(e.callsign)}` : LABEL[e.kind] ? t(LABEL[e.kind]) : e.name.split(' ')[0]);
 /** Độ lớn khung đánh dấu theo cỡ mục tiêu. */
 const MARK = { bomber: 16000, awacs: 20000, carrier: 60000, destroyer: 35000, cruise: 5000 };
 const FONT = 'system-ui, -apple-system, sans-serif';
@@ -76,7 +77,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene 
     ctx.textAlign = 'center';
     ctx.font = `900 ${22 * k * pop}px ${FONT}`;
     ctx.fillStyle = g.killMult > 1 ? GOLD : '#fff';
-    ctx.fillText(g.killMult > 1 ? `HẠ GỤC x${g.killMult}` : 'HẠ GỤC', aim.x, aim.y + 48 * k);
+    ctx.fillText(g.killMult > 1 ? `${t('HẠ GỤC')} x${g.killMult}` : t('HẠ GỤC'), aim.x, aim.y + 48 * k);
     ctx.globalAlpha = 1;
   }
 
@@ -113,7 +114,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene 
     if (e.man) {
       ctx.font = `800 ${11 * k}px ${FONT}`;
       ctx.fillStyle = GOLD;
-      ctx.fillText(MANEUVERS[e.man.id].name.toUpperCase(), s.x, s.y - r - 9 * k);
+      ctx.fillText(t(MANEUVERS[e.man.id].name).toUpperCase(), s.x, s.y - r - 9 * k);
     }
     if (e.hitT != null && g.t - e.hitT < 0.15) {
       ctx.fillStyle = '#fff';
@@ -126,7 +127,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene 
         diamond(ctx, s.x, s.y, r + 8 * k);
         ctx.fillStyle = RED;
         ctx.font = `800 ${11 * k}px ${FONT}`;
-        ctx.fillText('KHOÁ', s.x, s.y - r - 14 * k);
+        ctx.fillText(t('KHOÁ'), s.x, s.y - r - 14 * k);
       } else {
         // Vòng thu nhỏ dần trong lúc đang khoá.
         const prog = Math.min(1, p.lock.t / (p.lock.need ?? 1));
@@ -150,7 +151,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene 
     ctx.fillStyle = ALLY;
     ctx.font = `600 ${10 * k}px ${FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillText(a.name, s.x, s.y + 19 * k);
+    ctx.fillText(t(a.name), s.x, s.y + 19 * k);
   }
   // Vật phẩm: hình thoi màu theo loại, chỉ hướng ở mép nếu ngoài màn hình.
   for (const it of g.pickups) {
@@ -193,10 +194,10 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene 
   // Cảnh báo.
   const blink = Math.floor(g.t * 4) % 2 === 0;
   const warns = [];
-  if (g.warn.missile) warns.push('TÊN LỬA ĐANG BÁM! THẢ MỒI NHIỆT');
-  else if (g.warn.locked) warns.push('BỊ RADAR KHOÁ! RẼ GẮT ĐỂ THOÁT');
-  if (g.warn.low) warns.push('ĐỘ CAO THẤP, KÉO LÊN!');
-  if (g.warn.out) warns.push('NGOÀI VÙNG TÁC CHIẾN, ĐANG QUAY VỀ');
+  if (g.warn.missile) warns.push(t('TÊN LỬA ĐANG BÁM! THẢ MỒI NHIỆT'));
+  else if (g.warn.locked) warns.push(t('BỊ RADAR KHOÁ! RẼ GẮT ĐỂ THOÁT'));
+  if (g.warn.low) warns.push(t('ĐỘ CAO THẤP, KÉO LÊN!'));
+  if (g.warn.out) warns.push(t('NGOÀI VÙNG TÁC CHIẾN, ĐANG QUAY VỀ'));
   ctx.textAlign = 'center';
   warns.forEach((txt, i) => {
     if (!blink && i === 0 && (g.warn.missile || g.warn.locked)) return;
@@ -217,7 +218,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene 
     ctx.roundRect(w / 2 - tw / 2, y - 12 * k, tw, 24 * k, 12 * k);
     ctx.fill();
     ctx.fillStyle = '#fff';
-    ctx.fillText(tt.text, w / 2, y);
+    ctx.fillText(t(tt.text, tt.params), w / 2, y);
     ctx.globalAlpha = 1;
   });
 
@@ -248,10 +249,10 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene 
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.font = `700 ${14 * k}px ${FONT}`;
-    ctx.fillText(hint[0], w / 2, h * 0.62 + 20 * k);
+    ctx.fillText(t(hint[0]), w / 2, h * 0.62 + 20 * k);
     ctx.font = `${12 * k}px ${FONT}`;
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(hint[1], w / 2, h * 0.62 + 40 * k);
+    ctx.fillText(t(hint[1]), w / 2, h * 0.62 + 40 * k);
     ctx.globalAlpha = 1;
   }
 }
@@ -262,11 +263,12 @@ function drawRadio(ctx, g, w, h, k) {
   if (!r || g.t > r.until) return;
   const age = g.t - r.at;
   const alpha = Math.min(1, age * 5, (r.until - g.t) * 2.5);
-  const shown = r.text.slice(0, Math.ceil(age * 45));
+  const text = t(r.text);
+  const shown = text.slice(0, Math.ceil(age * 45));
   const enemy = ACE_NAMES.includes(r.who);
   ctx.globalAlpha = alpha;
   ctx.font = `600 ${12 * k}px ${FONT}`;
-  const tw = Math.min(w * 0.5, Math.max(ctx.measureText(r.text).width, 120) + 24);
+  const tw = Math.min(w * 0.5, Math.max(ctx.measureText(text).width, 120) + 24);
   const x = 14;
   const y = h - 66 * k;
   ctx.shadowBlur = 0;
@@ -274,12 +276,12 @@ function drawRadio(ctx, g, w, h, k) {
   ctx.beginPath();
   ctx.roundRect(x, y, tw, 44 * k, 8);
   ctx.fill();
-  ctx.fillStyle = enemy ? '#f87171' : r.who === 'Chỉ huy' ? '#fde68a' : ALLY;
+  ctx.fillStyle = enemy ? '#f87171' : r.who === 'Chỉ huy' ? '#fde68a' : ALLY; // so khoá gốc (chưa dịch)
   ctx.fillRect(x, y, 3, 44 * k);
   ctx.shadowBlur = 4;
   ctx.textAlign = 'left';
   ctx.font = `800 ${10.5 * k}px ${FONT}`;
-  ctx.fillText(`📻 ${r.who.toUpperCase()}`, x + 12, y + 13 * k);
+  ctx.fillText(`📻 ${t(r.who).toUpperCase()}`, x + 12, y + 13 * k);
   ctx.fillStyle = '#f1f5f9';
   ctx.font = `600 ${12 * k}px ${FONT}`;
   ctx.fillText(shown, x + 12, y + 31 * k, tw - 20);
@@ -302,21 +304,21 @@ function drawCine(ctx, g, w, h, k) {
   ctx.fillText(g.spec.name, x, y);
   ctx.fillStyle = GOLD;
   ctx.font = `700 ${12 * k}px ${FONT}`;
-  ctx.fillText(g.cine.kind === 'land' ? 'HẠ CÁNH THẲNG ĐỨNG' : 'CẤT CÁNH THẲNG ĐỨNG', x, y + 20 * k);
+  ctx.fillText(t(g.cine.kind === 'land' ? 'HẠ CÁNH THẲNG ĐỨNG' : 'CẤT CÁNH THẲNG ĐỨNG'), x, y + 20 * k);
   ctx.fillStyle = '#cbd5e1';
   ctx.font = `${11.5 * k}px ${FONT}`;
   const agl = Math.max(0, Math.round(g.player.pos.y - 20));
-  ctx.fillText(`${g.cine.phase ?? ''} · ${agl} m · ${Math.round(g.player.speed * 3.6)} km/h`, x, y + 38 * k);
+  ctx.fillText(`${t(g.cine.phase ?? '')} · ${agl} m · ${Math.round(g.player.speed * 3.6)} km/h`, x, y + 38 * k);
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
   ctx.font = `600 ${11 * k}px ${FONT}`;
-  ctx.fillText('Chạm màn hình để bỏ qua ›', w - 24 * k, h - bar / 2);
+  ctx.fillText(t('Chạm màn hình để bỏ qua ›'), w - 24 * k, h - bar / 2);
   ctx.textAlign = 'center';
   ctx.font = `600 ${13 * k}px ${FONT}`;
   g.toasts.forEach((tt, i) => {
     ctx.globalAlpha = Math.min(1, (tt.until - g.t) * 3);
     ctx.fillStyle = '#fff';
-    ctx.fillText(tt.text, w / 2, bar + 26 * k + i * 22 * k);
+    ctx.fillText(t(tt.text, tt.params), w / 2, bar + 26 * k + i * 22 * k);
     ctx.globalAlpha = 1;
   });
 }
@@ -341,7 +343,7 @@ function drawTopBar(ctx, g, w, k) {
   ctx.font = `700 ${11 * k}px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
-  ctx.fillText(`Tên lửa ${p.missiles}   Mồi nhiệt ∞`, 20, 18 + 28 * k);
+  ctx.fillText(t('Tên lửa {n}   Mồi nhiệt ∞', { n: p.missiles }), 20, 18 + 28 * k);
   // Nâng cấp đã có (biểu tượng + cấp) và pháo quá tải còn bao lâu.
   const icons = Object.entries(g.perks).filter(([, l]) => l > 0).map(([id, l]) => PERKS[id].icon + (l > 1 ? l : '')).join(' ');
   if (icons) {
@@ -351,7 +353,7 @@ function drawTopBar(ctx, g, w, k) {
   if (g.t < p.overUntil) {
     ctx.fillStyle = '#60a5fa';
     ctx.font = `800 ${11 * k}px ${FONT}`;
-    ctx.fillText(`⚡ PHÁO QUÁ TẢI ${Math.ceil(p.overUntil - g.t)}s`, 20, 18 + (icons ? 68 : 52) * k);
+    ctx.fillText(t('⚡ PHÁO QUÁ TẢI {s}s', { s: Math.ceil(p.overUntil - g.t) }), 20, 18 + (icons ? 68 : 52) * k);
   }
 
   ctx.textAlign = 'center';
@@ -361,14 +363,15 @@ function drawTopBar(ctx, g, w, k) {
   ctx.font = `600 ${11 * k}px ${FONT}`;
   ctx.fillStyle = '#cbd5e1';
   const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến', awacs: 'Săn cảnh báo sớm', carrier: 'Săn tàu sân bay' };
-  ctx.fillText(`Đợt ${g.wave || 1} · ${MISSION[g.mission] ?? ''} · Còn ${g.enemies.length} địch${g.mod ? ` · Thử thách ngày: ${MODS[g.mod].name}` : ''}`, w / 2, 42 * k);
+  ctx.fillText(t('Đợt {wave} · {mission} · Còn {n} địch', { wave: g.wave || 1, mission: MISSION[g.mission] ?? '', n: g.enemies.length }) + (g.mod ? t(' · Thử thách ngày: {name}', { name: MODS[g.mod].name }) : ''), w / 2, 42 * k);
   // Thử thách phụ của đợt: tiến độ, đạt (xanh), hỏng (xám).
   const b = g.bonus;
   if (b) {
-    let txt = `🎯 ${b.text}`;
-    if (b.done) txt = `✓ ${b.text}`;
-    else if (b.failed) txt = `✗ ${b.text}`;
-    else if (b.id === 'fast') txt += ` · còn ${Math.max(0, Math.ceil(b.limit - (g.t - b.start)))}s`;
+    const bt = t(b.text);
+    let txt = `🎯 ${bt}`;
+    if (b.done) txt = `✓ ${bt}`;
+    else if (b.failed) txt = `✗ ${bt}`;
+    else if (b.id === 'fast') txt += t(' · còn {s}s', { s: Math.max(0, Math.ceil(b.limit - (g.t - b.start))) });
     else if (b.need > 1) txt += ` (${b.n}/${b.need})`;
     ctx.font = `700 ${11 * k}px ${FONT}`;
     ctx.fillStyle = b.done ? '#4ade80' : b.failed ? 'rgba(203,213,225,0.55)' : GOLD;
@@ -406,7 +409,7 @@ function drawTopBar(ctx, g, w, k) {
     ctx.font = `700 ${10 * k}px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#e2e8f0';
-    ctx.fillText(`Căn cứ ${Math.round(f * 100)}%`, w / 2, by + 3 * k);
+    ctx.fillText(t('Căn cứ {p}%', { p: Math.round(f * 100) }), w / 2, by + 3 * k);
     barY += 26 * k;
   }
   // Thanh máu mục tiêu chính: tàu sân bay, máy bay cảnh báo sớm, át chủ bài.
@@ -425,8 +428,8 @@ function drawTopBar(ctx, g, w, k) {
     ctx.font = `700 ${10 * k}px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde68a';
-    const tag = boss.kind === 'awacs' && boss.state === 'flee' ? ' · ĐANG THÁO CHẠY' : '';
-    ctx.fillText(`${boss.ace ? boss.callsign : boss.name}${tag}`, w / 2, barY + 3 * k);
+    const tag = boss.kind === 'awacs' && boss.state === 'flee' ? t(' · ĐANG THÁO CHẠY') : '';
+    ctx.fillText(`${t(boss.ace ? boss.callsign : boss.name)}${tag}`, w / 2, barY + 3 * k);
   }
 }
 
@@ -614,12 +617,12 @@ function drawScene(ctx, g, w, h, k, scene) {
   ctx.textAlign = 'center';
   ctx.fillStyle = GOLD;
   ctx.font = `900 ${15 * k}px ${FONT}`;
-  ctx.fillText(SCENE_LABEL[scene] ?? '', w / 2, h - bar / 2);
+  ctx.fillText(t(SCENE_LABEL[scene] ?? ''), w / 2, h - bar / 2);
   ctx.font = `600 ${12 * k}px ${FONT}`;
   g.toasts.slice(-2).forEach((tt, i) => {
     ctx.globalAlpha = Math.min(1, (tt.until - g.t) * 3);
     ctx.fillStyle = '#fff';
-    ctx.fillText(tt.text, w / 2, bar + 20 * k + i * 20 * k);
+    ctx.fillText(t(tt.text, tt.params), w / 2, bar + 20 * k + i * 20 * k);
   });
   ctx.globalAlpha = 1;
 }

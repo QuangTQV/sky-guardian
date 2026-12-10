@@ -16,7 +16,7 @@
     <canvas id="hud" aria-hidden="true"></canvas>
 
     <button id="pauseBtn" class="hud-btn hidden" aria-label="Tạm dừng">❚❚</button>
-    <button id="viewBtn" class="hud-btn view hidden" aria-label="Đổi góc nhìn (phím V)">👁</button>
+    <button id="viewBtn" data-dyn class="hud-btn view hidden" aria-label="Đổi góc nhìn (phím V)">👁</button>
     <aside id="keyHelp" class="key-help hidden" aria-label="Bảng phím">
       <div class="key-head">Phím điều khiển <small>H để ẩn</small></div>
       <table class="keytable">
@@ -47,38 +47,39 @@
         <div class="hangar">
           <button id="prevPlane" class="arrow" aria-label="Máy bay trước">‹</button>
           <div class="card">
-            <h2 id="planeName"></h2>
-            <p id="planeMeta" class="meta"></p>
-            <div id="planeStats" class="bars"></div>
-            <p id="planeFact" class="fact"></p>
+            <h2 id="planeName" data-dyn></h2>
+            <p id="planeMeta" data-dyn class="meta"></p>
+            <div id="planeStats" data-dyn class="bars"></div>
+            <p id="planeFact" data-dyn class="fact"></p>
           </div>
           <button id="nextPlane" class="arrow" aria-label="Máy bay sau">›</button>
         </div>
         <div class="actions">
           <button id="playTilt" class="btn primary">Bay bằng nghiêng máy</button>
-          <button id="playTouch" class="btn">Bay bằng cần lái ảo</button>
-          <button id="dailyBtn" class="toggle daily" aria-pressed="false">📅 Thử thách hôm nay: Tắt</button>
-          <p id="dailyInfo" class="daily-info"></p>
+          <button id="playTouch" data-dyn class="btn"></button>
+          <button id="dailyBtn" data-dyn class="toggle daily" aria-pressed="false"></button>
+          <p id="dailyInfo" data-dyn class="daily-info"></p>
         </div>
         <div class="settings">
           <div class="sens" id="sensStart" role="group" aria-label="Độ nhạy nghiêng máy">
             <span>Độ nhạy</span>
             <button data-sens="low">Thấp</button><button data-sens="mid">Vừa</button><button data-sens="high">Cao</button>
           </div>
-          <button class="toggle" data-invert aria-pressed="false">Đảo lên/xuống: Tắt</button>
-          <button class="toggle" data-sound aria-pressed="true">Âm thanh: Bật</button>
-          <button class="toggle" data-gfx>Đồ hoạ: Tự động</button>
+          <button class="toggle" data-invert data-dyn aria-pressed="false"></button>
+          <button class="toggle" data-sound data-dyn aria-pressed="true"></button>
+          <button class="toggle" data-gfx data-dyn></button>
+          <button class="toggle" data-lang data-dyn aria-label="Ngôn ngữ / Language"></button>
         </div>
         <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt, V đổi góc nhìn, H xem bảng phím</p>
-        <p id="bestStart" class="best"></p>
-        <p id="rankStart" class="rank"></p>
+        <p id="bestStart" data-dyn class="best"></p>
+        <p id="rankStart" data-dyn class="rank"></p>
       </div>
     </section>
 
     <section id="calibrate" class="screen hidden">
       <h2>Cầm ngang máy như tay cầm chơi game</h2>
       <p>Giữ máy ở tư thế thoải mái và yên tay. Xoay như vô lăng để nghiêng cánh, kéo mép trên về phía mình để ngóc mũi lên.</p>
-      <div id="countdown" class="countdown">3</div>
+      <div id="countdown" data-dyn class="countdown">3</div>
     </section>
 
     <section id="pause" class="screen hidden">
@@ -89,10 +90,11 @@
       </div>
       <div class="actions">
         <button id="resumeBtn" class="btn primary">Bay tiếp</button>
-        <button id="recenterBtn" class="btn">Đặt lại tư thế giữa</button>
-        <button class="btn" data-invert aria-pressed="false">Đảo lên/xuống: Tắt</button>
-        <button class="btn" data-sound aria-pressed="true">Âm thanh: Bật</button>
-        <button class="btn" data-gfx>Đồ hoạ: Tự động</button>
+        <button id="recenterBtn" data-dyn class="btn"></button>
+        <button class="btn" data-invert data-dyn aria-pressed="false"></button>
+        <button class="btn" data-sound data-dyn aria-pressed="true"></button>
+        <button class="btn" data-gfx data-dyn></button>
+        <button class="btn" data-lang data-dyn aria-label="Ngôn ngữ / Language"></button>
         <button id="quitBtn" class="btn ghost">Về nhà chứa máy bay</button>
       </div>
       <div id="pauseKeys" class="pause-keys">
@@ -113,22 +115,22 @@
     </section>
 
     <section id="perk" class="screen hidden">
-      <h2 id="perkTitle">Chọn nâng cấp</h2>
+      <h2 id="perkTitle" data-dyn>Chọn nâng cấp</h2>
       <p class="tip">Chạm một thẻ (phím số). Nâng cấp giữ tới hết ván.</p>
-      <div id="perkCards" class="perk-cards"></div>
+      <div id="perkCards" data-dyn class="perk-cards"></div>
     </section>
 
     <section id="over" class="screen hidden">
-      <h2 id="overTitle">Hết nhiệm vụ</h2>
+      <h2 id="overTitle" data-dyn>Hết nhiệm vụ</h2>
       <div class="stats">
         <div><span id="overScore">0</span><small>điểm</small></div>
         <div><span id="overWave">0</span><small>đợt</small></div>
         <div><span id="overKills">0</span><small>máy bay địch bị hạ</small></div>
       </div>
-      <p id="overExtra" class="tip"></p>
-      <p id="overRank" class="rank"></p>
-      <p id="overBest" class="best"></p>
-      <p id="overTip" class="tip"></p>
+      <p id="overExtra" data-dyn class="tip"></p>
+      <p id="overRank" data-dyn class="rank"></p>
+      <p id="overBest" data-dyn class="best"></p>
+      <p id="overTip" data-dyn class="tip"></p>
       <div class="actions row">
         <button id="againBtn" class="btn primary">Bay lại</button>
         <button id="homeBtn" class="btn">Đổi máy bay</button>

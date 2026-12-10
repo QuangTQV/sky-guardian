@@ -10,6 +10,7 @@ Hướng dẫn cho AI agent và người mới khi sửa code dự án này. Mô
 - **Không có yếu tố cờ bạc** (quay thưởng, hộp ngẫu nhiên trả tiền).
 - **Tự làm 100% mô hình, hoạ tiết, âm thanh** bằng code. Không sao chép hình ảnh, giao diện hay màn chơi của game có sẵn.
 - Chữ hiển thị và chú thích code viết tiếng Việt có dấu.
+- Song ngữ: câu tiếng Việt gốc là khoá dịch. Mọi chữ hiển thị đi qua `t()` (src/i18n.js), tham số viết `{tên}` thay vì ghép chuỗi (`t('Hạ {label} +{pts}', { label, pts })`), và thêm bản tiếng Anh vào `src/lang/en.js`. Logic game (game.js) chỉ lưu khoá + tham số (`toast(g, text, kind, params)`, `{ k, p }` cho chữ lồng), HUD và main.js dịch lúc hiển thị. Chữ tĩnh trong index.html được `applyHtml()` dịch tự động; phần tử JS tự điền chữ thì gắn `data-dyn`. `test/i18n.test.js` báo thiếu bản dịch.
 
 ## Kiến trúc
 
@@ -50,4 +51,4 @@ Sau khi sửa phần hiển thị hoặc điều khiển, mở game trên trình
 - Cảm biến nghiêng cần HTTPS; iPhone phải gọi `DeviceOrientationEvent.requestPermission()` ngay trong sự kiện bấm nút.
 - Không tạo hình học hay vật liệu mới mỗi khung hình. Hiệu ứng mới thì đi qua `smoke.emit` / `fire.emit` thay vì tạo mesh.
 - Chất lượng: `main.js` đo mỗi giây; nếu khung hình > 19 ms thì giảm độ phân giải (tối thiểu 60%), hết mức mới hạ tier (3: như 2 + bóng 4096 + làm nét mạnh, vẽ ở 1,25–1,5 lần độ phân giải; 2: khử răng cưa + bloom + bóng 2048 + tia nắng; 1: bloom + bóng; 0: vẽ thẳng). Cài đặt người chơi `sky-guardian:gfx` (`auto`, `ultra`, `high`, `low`, xem `applyGfx` trong main.js); khoá mức thì không tự điều chỉnh. Hoạ tiết mới gắn vào cảnh sau khi khởi tạo nên đi qua `sharpenTextures()` (lọc dị hướng). `?fps` hiện FPS, số lượt vẽ, số tam giác; `?quality=0|1|2|3` khoá mức để so sánh hoặc chụp ảnh kiểm thử. Ngân sách hiện tại khoảng 45–60 lượt vẽ, 500–700 nghìn tam giác (phần lớn là cây; giảm `count` trong `forest()` nếu cần nhẹ hơn). Mặt phẳng nằm sát mặt đất (đường băng) phải dùng `polygonOffset` để khỏi nhấp nháy.
-- localStorage: `sky-guardian:best`, `:career`, `:plane`, `:sensitivity`, `:invert`, `:muted`, `:view` (góc nhìn), `:daily` (điểm cao thử thách hôm nay), `:keys` (ẩn/hiện bảng phím trên máy tính), `:gfx` (mức đồ hoạ).
+- localStorage: `sky-guardian:best`, `:career`, `:plane`, `:sensitivity`, `:invert`, `:muted`, `:view` (góc nhìn), `:daily` (điểm cao thử thách hôm nay), `:keys` (ẩn/hiện bảng phím trên máy tính), `:gfx` (mức đồ hoạ), `:lang` (`vi` / `en`).

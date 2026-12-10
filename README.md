@@ -55,7 +55,7 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 - **Địa hình thật:** đâm vào núi là rơi. Có cảnh báo "KÉO LÊN" trước 2,5 giây. Tên lửa cũng nổ khi chạm núi, nên lượn sát sườn đồi là một cách cắt đuôi tên lửa.
 - **Cảm giác bắn:** dấu X ở tâm ngắm khi đạn trúng, chữ "HẠ GỤC" (kèm hệ số liên hoàn), chậm thời gian một nhịp khi hạ bằng tên lửa, hạ át chủ bài hoặc hạ chiếc cuối đợt, rung màn hình khi trúng đạn hay có vụ nổ gần.
 
-Có thể đổi độ nhạy, đảo chiều lên/xuống và bật/tắt âm thanh ở màn hình chính hoặc màn tạm dừng.
+Có thể đổi độ nhạy, đảo chiều lên/xuống, bật/tắt âm thanh, mức đồ hoạ và **ngôn ngữ (Tiếng Việt / English)** ở màn hình chính hoặc màn tạm dừng. Lần đầu mở, game chọn ngôn ngữ theo trình duyệt (trình duyệt tiếng Việt thì tiếng Việt, còn lại tiếng Anh).
 
 ## Máy bay
 
@@ -111,6 +111,7 @@ src/hud.js              Tâm ngắm, khung đánh dấu địch, radar, cảnh b
 src/input.js            Nghiêng máy khi cầm ngang, cần lái ảo, bàn phím
 src/audio.js            Âm thanh tổng hợp bằng WebAudio
 src/main.js             Vòng lặp, màn hình, lưu điểm cao
+src/i18n.js             Hàm t() dịch chữ hiển thị; bản tiếng Anh ở src/lang/en.js
 test/                   Test logic và phép tính nghiêng máy
 ```
 

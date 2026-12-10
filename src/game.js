@@ -105,12 +105,12 @@ const CMD = 'Chỉ huy';
  * kind 'count': đạt `need` lần trong đợt; 'keep': giữ điều kiện tới hết đợt (vi phạm là hỏng).
  */
 export const BONUS = {
-  gun: { kind: 'count', need: 3, text: (n) => `Hạ ${n} địch bằng pháo` },
-  streak: { kind: 'count', need: 3, text: (n) => `Đạt liên hoàn x${n}` },
-  low: { kind: 'count', need: 2, text: (n) => `Hạ ${n} địch khi bay dưới 200 m` },
-  noHit: { kind: 'keep', text: () => 'Không trúng đòn cả đợt' },
-  noMissile: { kind: 'keep', text: () => 'Hết đợt mà không bắn tên lửa' },
-  fast: { kind: 'keep', text: (n) => `Hết đợt trong ${n} giây` },
+  gun: { kind: 'count', need: 3, text: 'Hạ {n} địch bằng pháo' },
+  streak: { kind: 'count', need: 3, text: 'Đạt liên hoàn x{n}' },
+  low: { kind: 'count', need: 2, text: 'Hạ {n} địch khi bay dưới 200 m' },
+  noHit: { kind: 'keep', text: 'Không trúng đòn cả đợt' },
+  noMissile: { kind: 'keep', text: 'Hết đợt mà không bắn tên lửa' },
+  fast: { kind: 'keep', text: 'Hết đợt trong {n} giây' },
 };
 const BONUS_FOR = {
   dogfight: ['gun', 'streak', 'low', 'noHit', 'noMissile', 'fast'],
@@ -274,8 +274,9 @@ function updateCine(g, dt) {
 const rand = (g, lo, hi) => lo + g.rng() * (hi - lo);
 const pick = (g, arr) => arr[Math.floor(g.rng() * arr.length)];
 
-function toast(g, text, kind = 'info') {
-  g.toasts.push({ text, kind, until: g.t + 2.4 });
+/** Thông báo ngắn. text là câu tiếng Việt gốc (khoá dịch), params điền vào {tên}; HUD dịch lúc vẽ (i18n.js). */
+function toast(g, text, kind = 'info', params) {
+  g.toasts.push({ text, params, kind, until: g.t + 2.4 });
   if (g.toasts.length > 3) g.toasts.shift();
 }
 
@@ -556,7 +557,7 @@ function playerEvade(g, forced) {
   const id = g.spec.supermaneuver ? 'cobra' : 'roll';
   startManeuver(p, id, Math.sign(p.bank) || (g.rng() < 0.5 ? -1 : 1));
   p.manCd = g.t + EVADE.cooldown;
-  toast(g, `${MANEUVERS[id].name}!`, 'good');
+  toast(g, '{name}!', 'good', { name: MANEUVERS[id].name });
   g.events.push({ type: 'maneuver', id, player: true });
   return true;
 }
@@ -607,7 +608,7 @@ function damageEnemy(g, e, amount, by) {
     const pts = enemyScore(e);
     g.score += pts;
     g.kills += 1;
-    toast(g, `Đồng đội hạ ${e.kind === 'drone' ? 'UAV' : e.name} +${pts}`, 'good');
+    toast(g, 'Đồng đội hạ {label} +{pts}', 'good', { label: e.kind === 'drone' ? 'UAV' : e.ace ? e.callsign : e.name, pts });
     g.events.push({ type: 'explode', pos: { ...e.pos }, big: e.kind !== 'drone', by });
     g.events.push({ type: 'kill', by, mult: 1, ace: !!e.ace, slow: false });
     const a = g.allies.find((o) => o.target === e);
@@ -633,14 +634,14 @@ function damageEnemy(g, e, amount, by) {
   g.kills += 1;
   g.killT = g.t;
   g.killMult = mult;
-  const label = e.kind === 'drone' ? 'UAV' : e.name;
+  const label = e.kind === 'drone' ? 'UAV' : e.ace ? e.callsign : e.name;
   if (e.ship) g.wrecks.push({ id: g.nextId++, type: e.type, pos: { ...e.pos }, yaw: e.yaw, t: 0, boomT: 0, len: e.size * 1.8 });
-  toast(g, `Hạ ${label} +${pts}${mult > 1 ? ` (liên hoàn x${mult})` : ''}`, 'good');
+  toast(g, mult > 1 ? 'Hạ {label} +{pts} (liên hoàn x{mult})' : 'Hạ {label} +{pts}', 'good', { label, pts, mult });
   g.events.push({ type: 'explode', pos: { ...e.pos }, big: e.kind !== 'drone', by });
   const last = g.enemies.every((o) => o === e || o.hp <= 0 || o.gone);
   // Chậm thời gian một chút cho những pha đáng xem: hạ bằng tên lửa, hạ trùm, hạ chiếc cuối của đợt.
   g.events.push({ type: 'kill', by, mult, ace: !!e.ace, slow: by === 'missile' || e.ace || e.boss || last, pos: { ...e.pos }, boss: !!(e.boss || e.ship), size: e.size ?? 12 });
-  if (e.ace) toast(g, `Đã hạ át chủ bài "${e.callsign}"!`, 'good');
+  if (e.ace) toast(g, 'Đã hạ át chủ bài "{callsign}"!', 'good', { callsign: e.callsign });
   if (e.kind === 'carrier') {
     toast(g, 'Tàu sân bay địch đang chìm!', 'good');
     radio(g, CMD, pick(g, LINES.carrierSunk), 2);
@@ -719,7 +720,7 @@ function updateMissiles(g, dt) {
     if (m.life <= 0 && m.atPlayer && !m.hitPlayer && !g.over) {
       g.dodges += 1;
       g.score += DODGE_BONUS;
-      toast(g, `Né tên lửa +${DODGE_BONUS}`, 'good');
+      toast(g, 'Né tên lửa +{pts}', 'good', { pts: DODGE_BONUS });
       g.events.push({ type: 'dodge' });
     }
   }
@@ -879,7 +880,7 @@ function updateBomber(g, e, dt) {
     for (const km of [2, 1]) {
       if (hd < km * 1000 + BOMBER.bombRange && e.warned < 3 - km) {
         e.warned = 3 - km;
-        toast(g, `Oanh tạc cơ còn ${km} km tới căn cứ!`, 'bad');
+        toast(g, 'Oanh tạc cơ còn {km} km tới căn cứ!', 'bad', { km });
         g.events.push({ type: 'baseWarn' });
       }
     }
@@ -910,7 +911,7 @@ function hitBase(g, dmg, booms, msg) {
   g.base.hp = Math.max(0, g.base.hp - dmg);
   for (let i = 0; i < booms; i++) g.events.push({ type: 'explode', pos: v3(rand(g, -150, 300), 30, rand(g, -400, 400)), big: true });
   g.events.push({ type: 'baseHit' });
-  toast(g, `${msg} Còn ${g.base.hp}%`, 'bad');
+  toast(g, '{msg} Còn {hp}%', 'bad', { msg, hp: g.base.hp });
   radio(g, CMD, pick(g, LINES.baseHit), 1);
   if (g.base.hp <= 0) {
     toast(g, 'Căn cứ bị phá huỷ!', 'bad');
@@ -1259,7 +1260,7 @@ function updateWaves(g) {
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3);
     p.missiles = p.maxMissiles;
     g.lowSaid = false;
-    toast(g, `Hoàn thành đợt ${g.wave} +${bonus}`, 'good');
+    toast(g, 'Hoàn thành đợt {wave} +{bonus}', 'good', { wave: g.wave, bonus });
     const extra = bonusFinish(g);
     g.events.push({ type: 'wave_clear', wave: g.wave });
     g.nextWaveAt = g.t + 4;
@@ -1286,13 +1287,13 @@ function updateWaves(g) {
     if (w.carrier) spawnCarrierGroup(g, w.destroyers);
     let ace = null;
     if (w.ace) ace = spawnAce(g);
-    if (w.type === 'intercept') toast(g, `Đợt ${g.wave} – ĐÁNH CHẶN: tổ bay ${w.bombers} oanh tạc cơ, ${w.escorts} tiêm kích hộ tống đang tới căn cứ!`, 'warn');
-    else if (w.type === 'awacs') toast(g, `Đợt ${g.wave} – SĂN MÁY BAY CẢNH BÁO SỚM: hạ nó trước khi nó tháo chạy!`, 'warn');
-    else if (w.type === 'carrier') toast(g, `Đợt ${g.wave} – SĂN TÀU SÂN BAY: đánh chìm cụm tàu địch. Bay sát mặt biển để tránh pháo!`, 'warn');
-    else if (w.type === 'ace') toast(g, `Đợt ${g.wave} – ÁT CHỦ BÀI "${ace.callsign}" xuất hiện!`, 'warn');
+    if (w.type === 'intercept') toast(g, 'Đợt {wave} – ĐÁNH CHẶN: tổ bay {bombers} oanh tạc cơ, {escorts} tiêm kích hộ tống đang tới căn cứ!', 'warn', { wave: g.wave, bombers: w.bombers, escorts: w.escorts });
+    else if (w.type === 'awacs') toast(g, 'Đợt {wave} – SĂN MÁY BAY CẢNH BÁO SỚM: hạ nó trước khi nó tháo chạy!', 'warn', { wave: g.wave });
+    else if (w.type === 'carrier') toast(g, 'Đợt {wave} – SĂN TÀU SÂN BAY: đánh chìm cụm tàu địch. Bay sát mặt biển để tránh pháo!', 'warn', { wave: g.wave });
+    else if (w.type === 'ace') toast(g, 'Đợt {wave} – ÁT CHỦ BÀI "{callsign}" xuất hiện!', 'warn', { wave: g.wave, callsign: ace.callsign });
     radio(g, CMD, pick(g, LINES[w.type]));
     if (ace) g.aceTauntAt = g.t + 4.5;
-    else toast(g, `Đợt ${g.wave}: ${w.fighters ? `${w.fighters} tiêm kích, ` : ''}${w.drones} UAV`, 'warn');
+    else toast(g, w.fighters ? 'Đợt {wave}: {fighters} tiêm kích, {drones} UAV' : 'Đợt {wave}: {drones} UAV', 'warn', { wave: g.wave, fighters: w.fighters, drones: w.drones });
     g.events.push({ type: 'wave', wave: g.wave, mission: w.type });
     ensureAllies(g);
     bonusStart(g);
@@ -1318,7 +1319,7 @@ function bonusStart(g) {
   const foes = g.enemies.filter((e) => !e.ship && e.kind !== 'cruise').length;
   const need = id === 'gun' ? Math.max(1, Math.min(B.need, foes - 1)) : id === 'low' ? Math.min(B.need, Math.max(1, foes)) : B.need;
   const limit = id === 'fast' ? 40 + foes * 9 : 0;
-  g.bonus = { id, need, n: 0, done: false, failed: false, start: g.t, limit, text: B.text(id === 'fast' ? limit : need) };
+  g.bonus = { id, need, n: 0, done: false, failed: false, start: g.t, limit, text: { k: B.text, p: { n: id === 'fast' ? limit : need } } };
 }
 
 /** Thử thách loại đếm: tăng tiến độ (hoặc đặt bằng `value`), đủ thì hoàn thành ngay. */
@@ -1333,7 +1334,7 @@ function bonusFail(g, id) {
   const b = g.bonus;
   if (!b || b.id !== id || b.done || b.failed) return;
   b.failed = true;
-  toast(g, `Thử thách phụ thất bại: ${b.text}`, 'info');
+  toast(g, 'Thử thách phụ thất bại: {text}', 'info', { text: b.text });
 }
 
 function bonusWin(g) {
@@ -1342,7 +1343,7 @@ function bonusWin(g) {
   g.bonusDone += 1;
   const pts = 150 * g.wave;
   g.score += pts;
-  toast(g, `Hoàn thành thử thách phụ +${pts}${g.perksOn ? ' · thêm 1 thẻ nâng cấp' : ''}`, 'good');
+  toast(g, g.perksOn ? 'Hoàn thành thử thách phụ +{pts} · thêm 1 thẻ nâng cấp' : 'Hoàn thành thử thách phụ +{pts}', 'good', { pts });
   g.events.push({ type: 'bonus' });
   radio(g, CMD, pick(g, LINES.bonus));
 }
@@ -1384,7 +1385,7 @@ export function choosePerk(g, id) {
   } else if (id === 'engine') {
     g.pstats = { ...s, max: s.max * (1 + 0.08 * L) };
   } else if (id === 'wingman') ensureAllies(g);
-  toast(g, `Nâng cấp: ${PERKS[id].name}${PERKS[id].max > 1 ? ` (cấp ${L})` : ''}`, 'good');
+  toast(g, PERKS[id].max > 1 ? 'Nâng cấp: {name} (cấp {L})' : 'Nâng cấp: {name}', 'good', { name: PERKS[id].name, L });
   g.events.push({ type: 'perk', id });
   if (g.pendingLand) {
     g.pendingLand = false;
@@ -1428,7 +1429,7 @@ function damageAlly(g, a, amount) {
   a.hitT = g.t;
   if (a.hp > 0) return;
   g.events.push({ type: 'explode', pos: { ...a.pos }, big: true });
-  toast(g, `${a.name} bị bắn hạ!`, 'bad');
+  toast(g, '{name} bị bắn hạ!', 'bad', { name: a.name });
   radio(g, a.name, pick(g, LINES.allyDown), 1);
 }
 
@@ -1515,7 +1516,7 @@ function updatePickups(g, dt) {
       if (it.kind === 'repair') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
       else if (it.kind === 'missile') p.missiles = Math.min(p.maxMissiles, p.missiles + 2);
       else p.overUntil = g.t + 10;
-      toast(g, `Nhặt: ${PICKUPS[it.kind].name}`, 'good');
+      toast(g, 'Nhặt: {name}', 'good', { name: PICKUPS[it.kind].name });
       g.events.push({ type: 'pickup', kind: it.kind });
     }
   }
