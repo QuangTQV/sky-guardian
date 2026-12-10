@@ -31,7 +31,9 @@ const MATS = {
   missile: MISSILE,
   pilot: () => mat('#3c4031', { roughness: 0.85, metalness: 0 }),
   visor: () => mat('#141414', { roughness: 0.1, metalness: 0.8 }),
+  hud: () => hudMat ??= new THREE.MeshBasicMaterial({ color: '#4dff9a', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
 };
+let hudMat = null;
 const glassCache = new Map();
 function glass(gold) {
   if (!glassCache.has(gold)) {
@@ -79,7 +81,7 @@ function sectionAt(st, z) {
  * wings, fins, nozzles, missiles, pitot, extra
  */
 function jet(spec) {
-  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [] };
+  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [] };
   const body = spec.body;
   const r = spec.radome ?? 0;
   if (r > 1) {
@@ -124,6 +126,20 @@ function jet(spec) {
       const rest = loft([[z + 0.22, 0.17, 0.25, 0.25], [z + 0.36, 0.17, 0.25, 0.25, 0, 5]], { seg: 12, sub: 1 });
       rest.translate(0, head - 0.05, 0);
       P.frame.push(rest);
+    }
+  }
+
+  // Bệ thiết bị (màu tối, che sau kính) và kính HUD nghiêng trước ghế trước: nhìn qua kính buồng lái thấy rõ.
+  if (spec.canopy && spec.seats?.length) {
+    const z = spec.seats[0];
+    const [, w, ht, , y] = sectionAt(spec.canopy, z - 0.7);
+    if (w > 0.15) {
+      const cw = Math.min(w * 0.82, 0.36);
+      P.frame.push(loft([[z - 1.05, cw * 0.9, ht * 0.28, 0.05, y, 3], [z - 0.62, cw, ht * 0.34, 0.05, y, 3]], { seg: 16, sub: 1 }));
+      const hud = new THREE.PlaneGeometry(cw * 0.75, ht * 0.32);
+      hud.rotateX(-0.35);
+      hud.translate(0, y + ht * 0.34 + ht * 0.15, z - 0.72);
+      P.hud.push(hud);
     }
   }
 
@@ -601,6 +617,7 @@ export function aircraftModel(type, color, enemy = false) {
   // Máy bay địch thường ở xa: gộp bớt vật liệu nhỏ để đỡ lượt vẽ.
   if (enemy) {
     parts.frame.push(...parts.pilot.splice(0), ...parts.visor.splice(0), ...parts.radome.splice(0));
+    parts.hud.length = 0;
     parts.dark.push(...parts.inner.splice(0));
   }
   let box = null;
@@ -608,9 +625,10 @@ export function aircraftModel(type, color, enemy = false) {
     if (!list.length) continue;
     const geo = mergeGeos(list);
     const m = new THREE.Mesh(geo, matFor[key] ?? MATS[key]());
-    m.castShadow = key !== 'glass';
-    m.receiveShadow = key !== 'glass';
+    m.castShadow = key !== 'glass' && key !== 'hud';
+    m.receiveShadow = key !== 'glass' && key !== 'hud';
     if (key === 'glass') m.renderOrder = 1;
+    if (key === 'hud') m.renderOrder = 2;
     m.userData.part = key;
     g.add(m);
     if (key === 'paint') {

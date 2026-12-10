@@ -49,7 +49,9 @@ function heightToNormal(hc, strength = 2) {
 }
 
 // Lưới tấm vỏ dùng chung: mỗi ô hoạ tiết ứng với 6 m trên thân máy bay.
+// Bố cục tính trên lưới 512, vẽ ra ảnh gấp RES lần để rãnh ghép và đinh tán sắc nét khi nhìn gần.
 const SIZE = 512;
+const RES = 2;
 let panelLayout = null;
 function panels() {
   if (panelLayout) return panelLayout;
@@ -76,8 +78,9 @@ let normalCache = null;
 /** Pháp tuyến cho rãnh tấm và đinh tán (dùng chung mọi máy bay). */
 export function panelNormal() {
   if (normalCache) return normalCache;
-  const hc = canvas(SIZE);
+  const hc = canvas(SIZE * RES);
   const x = hc.getContext('2d');
+  x.scale(RES, RES);
   x.fillStyle = '#fff';
   x.fillRect(0, 0, SIZE, SIZE);
   x.strokeStyle = '#8a8a8a';
@@ -90,7 +93,7 @@ export function panelNormal() {
       x.fillRect(p.x + k, p.y + p.h - 4, 1.5, 1.5);
     }
   }
-  normalCache = tex(heightToNormal(hc, 1.6), false);
+  normalCache = tex(heightToNormal(hc, 1.6 / RES), false);
   return normalCache;
 }
 
@@ -101,8 +104,9 @@ let detailCache = null;
  */
 export function panelDetail() {
   if (detailCache) return detailCache;
-  const c = canvas(SIZE);
+  const c = canvas(SIZE * RES);
   const x = c.getContext('2d');
+  x.scale(RES, RES);
   const r = rng(29);
   x.fillStyle = 'rgb(255,128,0)';
   x.fillRect(0, 0, SIZE, SIZE);
@@ -153,22 +157,48 @@ export function oceanNormal() {
   const ctx = c.getContext('2d');
   const img = ctx.createImageData(N, N);
   const r = rng(3);
-  const waves = Array.from({ length: 14 }, (_, i) => {
-    const kx = Math.round((r() - 0.5) * (4 + i * 2));
-    const ky = Math.round((r() - 0.5) * (4 + i * 2)) || 1;
-    return { kx, ky, a: 1 / (1 + i * 0.55), ph: r() * Math.PI * 2 };
+  // Nhiều sóng, hướng rải đều quanh một hướng gió chính (±80°), bước sóng trải rộng, biên độ giảm theo tần số
+  // như phổ sóng biển thật: không còn vệt sọc thẳng lặp lại.
+  const waves = [];
+  const seen = new Set();
+  while (waves.length < 56) {
+    const i = waves.length;
+    const k = 3 + Math.pow(i / 55, 1.4) * 42;
+    const ang = 0.5 + (r() - 0.5) * 2.8;
+    const kx = Math.round(Math.cos(ang) * k);
+    const ky = Math.round(Math.sin(ang) * k);
+    const key = `${kx},${ky}`;
+    if ((!kx && !ky) || seen.has(key)) continue;
+    seen.add(key);
+    waves.push({ kx, ky, a: 0.55 / Math.pow(Math.hypot(kx, ky), 1.15) * (0.6 + r() * 0.8), ph: r() * Math.PI * 2 });
+  }
+  // cos(a + b) = cos a·cos b − sin a·sin b: bảng sẵn theo x và theo y, khỏi gọi hàm lượng giác cho từng điểm ảnh.
+  const M = waves.length;
+  const cx = new Float32Array(M * N);
+  const sx = new Float32Array(M * N);
+  const cy = new Float32Array(M * N);
+  const sy = new Float32Array(M * N);
+  waves.forEach((w, i) => {
+    for (let k = 0; k < N; k++) {
+      const ax = (2 * Math.PI * w.kx * k) / N + w.ph;
+      const ay = (2 * Math.PI * w.ky * k) / N;
+      cx[i * N + k] = Math.cos(ax);
+      sx[i * N + k] = Math.sin(ax);
+      cy[i * N + k] = Math.cos(ay);
+      sy[i * N + k] = Math.sin(ay);
+    }
   });
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       let dx = 0;
       let dy = 0;
-      for (const w of waves) {
-        const t = (2 * Math.PI * (w.kx * x + w.ky * y)) / N + w.ph;
-        const d = Math.cos(t) * w.a;
+      for (let i = 0; i < M; i++) {
+        const w = waves[i];
+        const d = (cx[i * N + x] * cy[i * N + y] - sx[i * N + x] * sy[i * N + y]) * w.a;
         dx += d * w.kx;
         dy += d * w.ky;
       }
-      const s = 0.035;
+      const s = 0.13;
       const l = Math.hypot(dx * s, dy * s, 1);
       const i = (y * N + x) * 4;
       img.data[i] = (-dx * s / l) * 127 + 128;

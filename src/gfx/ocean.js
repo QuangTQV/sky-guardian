@@ -3,6 +3,8 @@
 
 import * as THREE from '../../vendor/three/three.module.js';
 import { oceanNormal } from './textures.js';
+import { CLOUD_SHADOW, CLOUD_SHADOW_GLSL } from './clouds.js';
+import { noiseTexture } from './terrain.js';
 
 const MAX_ISLANDS = 12;
 
@@ -26,7 +28,9 @@ uniform float uFogDensity;
 uniform vec3 uDeep;
 uniform vec3 uShallow;
 uniform vec4 uIslands[${MAX_ISLANDS}];
+uniform sampler2D uNoise;
 varying vec3 vWorld;
+${CLOUD_SHADOW_GLSL}
 
 vec3 wave(vec2 uv) {
   vec3 t = texture2D(uNormal, uv).xyz * 2.0 - 1.0;
@@ -54,6 +58,10 @@ void main() {
          + wave(p3 / 33.0 + vec2(uTime * 0.019, -uTime * 0.016)) * 0.55 * w3
          + wave(p4 / 9.0 + vec2(-uTime * 0.03, -uTime * 0.025)) * 0.3 * w4;
   float detail = clamp(w1 * 0.4 + w2 * 0.35 + w3 * 0.25, 0.08, 1.0);
+  // Vùng gió mạnh/yếu trôi chậm trên mặt biển: sóng lăn tăn nhiều ít khác nhau, phá vẻ đều đặn.
+  float gust = texture2D(uNoise, p / 5200.0 + vec2(uTime * 0.0012, uTime * 0.0007)).r;
+  gust = smoothstep(0.25, 0.75, gust * 0.7 + texture2D(uNoise, p / 1700.0 - vec2(uTime * 0.002, 0.0)).r * 0.3);
+  n.xz *= mix(0.55, 1.35, gust);
   // các lớp mờ hết (rất xa) thì mặt biển phẳng, không chia cho 0
   n.y = max(n.y, 0.6 * (w1 + w2 * 0.8 + w3 * 0.55 + w4 * 0.3) + 1.0);
   n.xz *= 0.9;
@@ -77,6 +85,8 @@ void main() {
   sky += uSunColor * pow(rs, 40.0) * 0.6;
 
   float sunUp = clamp(uSunDir.y * 2.0, 0.25, 1.0);
+  float cs = cloudShadow(vWorld);
+  sunUp *= 1.0 - cs * 0.55;
   vec3 body = mix(uDeep, uShallow, shallow * 0.85) * sunUp;
   // ánh sáng tán xạ dưới mặt nước ở sườn sóng
   body += uShallow * 0.06 * max(n.y - 0.9, 0.0) * 10.0 * sunUp;
@@ -85,7 +95,7 @@ void main() {
   // lấp lánh mặt trời (rất sáng để bloom bắt); xa thì nhoè thành vệt sáng rộng thay vì lấm tấm
   float sharpK = mix(60.0, 900.0, detail);
   float spec = pow(rs, sharpK) * mix(6.0, 60.0, detail) + pow(rs, 120.0) * 1.2;
-  col += uSunColor * spec;
+  col += uSunColor * spec * (1.0 - cs);
 
 
   float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
@@ -104,6 +114,8 @@ export function createOcean(U, islands) {
     uDeep: { value: new THREE.Color('#0b3b5e') },
     uShallow: { value: new THREE.Color('#2fc0c0') },
     uIslands: { value: list },
+    uNoise: { value: noiseTexture() },
+    ...CLOUD_SHADOW,
   };
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader: frag, fog: false });
   const SIZE = 40000;

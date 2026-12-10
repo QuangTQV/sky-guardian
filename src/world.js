@@ -632,7 +632,7 @@ export function createWorld(canvas) {
     tracerGeo.attributes.color.needsUpdate = true;
 
     const inside = view === 'cockpit' && !g.over;
-    for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor') m.visible = !inside || !!g.cine || !!kc;
+    for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor' || m.userData.part === 'hud') m.visible = !inside || !!g.cine || !!kc;
     if (g.cine) {
       cineCamera(g, dt);
       finishFrame();
@@ -861,7 +861,7 @@ export function createWorld(canvas) {
     const pos = { x: 0, y: 2300, z: -t * 60 };
     placePlane(playerModel, { pos, yaw: 0, pitch: 0.05, bank: Math.sin(t * 0.6) * 0.25 }, t);
     playerModel.visible = true;
-    for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor') m.visible = true;
+    for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor' || m.userData.part === 'hud') m.visible = true;
     setFlames(flames, 0.55 + 0.45 * Math.max(0, Math.sin(t * 0.4)), playerFlame);
     const L = AIRCRAFT[type].length;
     const a = hangarView.angle ?? t * 0.25;

@@ -129,9 +129,9 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0 } = {}) {
   if (cache.has(key)) return cache.get(key);
   const col = (h) => new THREE.Color(h ?? liv.c[0]);
   const m = new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', map: panelDetail(), normalMap: panelNormal(), normalScale: new THREE.Vector2(0.3, 0.3),
+    color: '#ffffff', map: panelDetail(), normalMap: panelNormal(), normalScale: new THREE.Vector2(0.38, 0.38),
     metalness: liv.metal ?? 0.04, roughness: liv.rough ?? 0.55,
-    clearcoat: liv.coat ?? (liv.metal ? 0 : 0.22), clearcoatRoughness: 0.38, envMapIntensity: 0.75, vertexColors: true,
+    clearcoat: liv.coat ?? (liv.metal ? 0 : 0.32), clearcoatRoughness: 0.28, envMapIntensity: 1.0, vertexColors: true,
   });
   const U = {
     uC0: { value: col(liv.c[0]) }, uC1: { value: col(liv.c[1]) }, uC2: { value: col(liv.c[2]) }, uC3: { value: col(liv.c[3]) },

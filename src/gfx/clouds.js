@@ -10,6 +10,56 @@ function rng(seed) {
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
 
+/**
+ * Bóng mây trên biển và đảo: bản đồ độ che phủ nhìn từ trên xuống (vẽ một lần từ vị trí các cụm mây),
+ * mỗi điểm trên mặt đất lấy mẫu theo hướng mặt trời lên tới độ cao mây. Đồng phục dùng chung cho ocean và terrain.
+ */
+export const CLOUD_SHADOW = {
+  uCloudTex: { value: null },
+  uCloudShadow: { value: 0 },
+  uCloudSpan: { value: 18000 },
+  uCloudH: { value: 1150 },
+  uCloudSun: { value: new THREE.Vector3(0, 1, 0) },
+};
+export const CLOUD_SHADOW_GLSL = /* glsl */ `
+uniform sampler2D uCloudTex;
+uniform float uCloudShadow;
+uniform float uCloudSpan;
+uniform float uCloudH;
+uniform vec3 uCloudSun;
+float cloudShadow(vec3 wp) {
+  if (uCloudShadow <= 0.0) return 0.0;
+  vec2 q = wp.xz + uCloudSun.xz / max(uCloudSun.y, 0.2) * max(uCloudH - wp.y, 0.0);
+  vec2 uv = q / uCloudSpan + 0.5;
+  float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+  return texture2D(uCloudTex, uv).r * uCloudShadow * inside;
+}`;
+
+function shadowTexture(items, span) {
+  const N = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, N, N);
+  ctx.filter = 'blur(2px)';
+  const k = N / span;
+  for (const it of items) {
+    const x = (it.x / span + 0.5) * N;
+    const y = (it.z / span + 0.5) * N;
+    const r = it.size * 0.42 * k;
+    const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,0.32)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.18)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
 export function createClouds(U, { count = 30, puffs = 14, radius = 7000, seed = 7 } = {}) {
   const r = rng(seed);
   const items = [];
@@ -32,6 +82,7 @@ export function createClouds(U, { count = 30, puffs = 14, radius = 7000, seed = 
       items.push({ x: cx + ox, y: base + oy + size * 0.25, z: cz + oz, size, rot: r() * 6.28, ox, oy: oy / h - 0.4, oz, d: 0 });
     }
   }
+  CLOUD_SHADOW.uCloudTex.value = shadowTexture(items, CLOUD_SHADOW.uCloudSpan.value);
   const bb = billboardMesh(items.length, { map: puffTexture(5), U, nearFade: 1.4 });
   bb.mesh.renderOrder = 1;
   const lit = new THREE.Color();
@@ -42,6 +93,9 @@ export function createClouds(U, { count = 30, puffs = 14, radius = 7000, seed = 
   /** Tính lại màu từng cụm theo hướng và màu nắng của thời điểm hiện tại. */
   function relight() {
     const sun = U.uSunDir.value;
+    // Bóng mây rõ khi nắng cao, mờ dần lúc mặt trời gần chân trời.
+    CLOUD_SHADOW.uCloudSun.value.copy(sun);
+    CLOUD_SHADOW.uCloudShadow.value = 0.55 * Math.min(1, Math.max(0, (sun.y - 0.08) * 3));
     lit.copy(U.uSunColor.value).lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(1.12);
     shade.copy(U.uHorizon.value).lerp(U.uTop.value, 0.5).multiplyScalar(0.5);
     for (const it of items) {

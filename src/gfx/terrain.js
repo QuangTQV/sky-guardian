@@ -3,6 +3,7 @@
 
 import * as THREE from '../../vendor/three/three.module.js';
 import { makeIslandHeight } from '../islands.js';
+import { CLOUD_SHADOW, CLOUD_SHADOW_GLSL } from './clouds.js';
 
 function rng(seed) {
   let s = (seed * 16807) % 2147483647 || 1;
@@ -62,11 +63,12 @@ function terrainMaterial() {
   terrainMat.onBeforeCompile = (sh) => {
     sh.uniforms.uNoise = { value: noiseTexture() };
     sh.uniforms.uTime = TERRAIN_U.uTime;
+    Object.assign(sh.uniforms, CLOUD_SHADOW);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTPos;\nvarying vec3 vTN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uNoise;\nuniform float uTime;\nvarying vec3 vTPos;\nvarying vec3 vTN;')
+      .replace('#include <common>', `#include <common>\nuniform sampler2D uNoise;\nuniform float uTime;\nvarying vec3 vTPos;\nvarying vec3 vTN;\n${CLOUD_SHADOW_GLSL}`)
       .replace('#include <map_fragment>', `
   float hgt = vTPos.y;
   float slope = 1.0 - normalize(vTN).y;
@@ -80,8 +82,16 @@ function terrainMaterial() {
   vec3 forest = vec3(0.05, 0.13, 0.04);
   vec3 dry = vec3(0.3, 0.29, 0.13);
   vec3 rock = vec3(0.3, 0.28, 0.25);
-  vec3 col = mix(grass, forest, smoothstep(0.38, 0.62, n1 + n2 * 0.25));
-  col = mix(col, dry, smoothstep(0.62, 0.8, n2) * 0.6);
+  // Cỏ: ba tầng nhiễu (mảng lớn, bụi cỏ, ngọn cỏ) cho mặt đất lốm đốm tự nhiên thay vì một màu phẳng.
+  float n4 = texture2D(uNoise, mat2(0.6, 0.8, -0.8, 0.6) * vTPos.xz * 0.11).r;
+  float n5 = texture2D(uNoise, mat2(-0.3, 0.95, -0.95, -0.3) * vTPos.xz * 0.37).r;
+  vec3 lush = vec3(0.12, 0.25, 0.05);
+  vec3 col = mix(grass, lush, mix(0.5, smoothstep(0.35, 0.65, n4), 1.0 - smoothstep(0.15, 0.8, length(fwidth(vTPos.xz)) * 0.11)));
+  col = mix(col, forest, smoothstep(0.38, 0.62, n1 + n2 * 0.25));
+  col = mix(col, dry, smoothstep(0.64, 0.82, n2 * 0.8 + n4 * 0.2) * 0.45);
+  // tầng ngọn cỏ chỉ hiện khi nhìn gần (mờ dần theo cỡ điểm ảnh để không sinh vân moiré ở xa)
+  float fade5 = 1.0 - smoothstep(0.08, 0.6, length(fwidth(vTPos.xz)) * 0.37);
+  col *= 1.0 + (0.28 * n5 - 0.14) * fade5;
   float beach = smoothstep(2.0, 7.0, hgt + (n2 - 0.5) * 6.0);
   col = mix(mix(wet, sand, smoothstep(-0.5, 1.5, hgt)), col, beach);
   col = mix(col, rock * (0.8 + 0.4 * n3), smoothstep(0.32, 0.5, slope + (n2 - 0.5) * 0.2));
@@ -93,7 +103,19 @@ function terrainMaterial() {
   float foamBand = smoothstep(swash + 0.45, swash, hgt) * smoothstep(-0.05, 0.3, hgt);
   float breakup = smoothstep(0.42, 0.7, n3 + 0.2 * sin(dot(vTPos.xz, vec2(0.11, 0.07)) * 3.0 - uTime * 1.3));
   col = mix(col, vec3(0.86, 0.89, 0.9), foamBand * (0.35 + 0.65 * breakup) * 0.9);
+  // Bóng mây trôi trên đảo.
+  col *= 1.0 - cloudShadow(vTPos) * 0.6;
   diffuseColor.rgb = col;`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+  // Gồ ghề nhỏ của mặt đất từ nhiễu (không cần bản đồ pháp tuyến): nghiêng pháp tuyến theo độ dốc của nhiễu.
+  {
+    vec2 bp = vTPos.xz * 0.043;
+    float e = 0.02;
+    float hx = texture2D(uNoise, bp + vec2(e, 0.0)).r - texture2D(uNoise, bp - vec2(e, 0.0)).r;
+    float hz = texture2D(uNoise, bp + vec2(0.0, e)).r - texture2D(uNoise, bp - vec2(0.0, e)).r;
+    float land = smoothstep(1.0, 4.0, vTPos.y) * (1.0 - smoothstep(0.1, 0.7, length(fwidth(vTPos.xz)) * 0.043));
+    normal = normalize(normal + (viewMatrix * vec4(-hx, 0.0, -hz, 0.0)).xyz * 2.2 * land);
+  }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.95, 0.55, smoothstep(1.5, -0.5, vTPos.y));');
   };
   terrainMat.customProgramCacheKey = () => 'terrain';
@@ -250,6 +272,83 @@ function runwayTexture() {
 }
 
 /** Đảo căn cứ: địa hình có vùng san phẳng, đường băng, đường lăn, sân đỗ, nhà chứa, tháp chỉ huy, bồn nhiên liệu. */
+/** Bê tông sân bay: tấm 5 m có khe co giãn, vệt dầu và bánh xe, mỗi tấm một tông. Một ô hoạ tiết = 20 m. */
+let concreteTex = null;
+function concreteTexture() {
+  if (concreteTex) return concreteTex;
+  const N = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const x = c.getContext('2d');
+  const r = rng(41);
+  const cell = N / 4;
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      const v = 138 + Math.floor(r() * 22);
+      x.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      x.fillRect(i * cell, j * cell, cell, cell);
+    }
+  }
+  for (let k = 0; k < 4000; k++) {
+    const v = 110 + Math.floor(r() * 70);
+    x.fillStyle = `rgba(${v},${v},${v},0.25)`;
+    x.fillRect(r() * N, r() * N, 1 + r() * 2, 1 + r() * 2);
+  }
+  for (let k = 0; k < 14; k++) {
+    const gx = r() * N;
+    const gy = r() * N;
+    const rr = 8 + r() * 30;
+    const gr = x.createRadialGradient(gx, gy, 0, gx, gy, rr);
+    gr.addColorStop(0, 'rgba(40,38,34,0.35)');
+    gr.addColorStop(1, 'rgba(40,38,34,0)');
+    x.fillStyle = gr;
+    x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2);
+  }
+  x.strokeStyle = 'rgba(55,57,60,0.85)';
+  x.lineWidth = 2;
+  for (let i = 0; i <= 4; i++) {
+    x.beginPath();
+    x.moveTo(i * cell, 0);
+    x.lineTo(i * cell, N);
+    x.moveTo(0, i * cell);
+    x.lineTo(N, i * cell);
+    x.stroke();
+  }
+  concreteTex = new THREE.CanvasTexture(c);
+  concreteTex.colorSpace = THREE.SRGBColorSpace;
+  concreteTex.wrapS = concreteTex.wrapT = THREE.RepeatWrapping;
+  concreteTex.anisotropy = 8;
+  return concreteTex;
+}
+
+/** Tôn sóng cho mái vòm nhà chứa máy bay: sọc sáng tối theo chu vi. */
+let ribTex = null;
+function ribTexture() {
+  if (ribTex) return ribTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 16;
+  const x = c.getContext('2d');
+  for (let i = 0; i < 256; i++) {
+    const v = Math.round(150 + 60 * Math.sin((i / 256) * Math.PI * 2 * 32));
+    x.fillStyle = `rgb(${v},${v},${v})`;
+    x.fillRect(i, 0, 1, 16);
+  }
+  ribTex = new THREE.CanvasTexture(c);
+  ribTex.colorSpace = THREE.SRGBColorSpace;
+  ribTex.wrapS = ribTex.wrapT = THREE.RepeatWrapping;
+  ribTex.repeat.set(3, 1);
+  return ribTex;
+}
+
+/** Mặt phẳng nằm ngang có toạ độ hoạ tiết theo mét (20 m một ô bê tông). */
+function slab(w, h) {
+  const geo = new THREE.PlaneGeometry(w, h);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 20, (uv.getY(i) * h) / 20);
+  return geo;
+}
+
 export function baseIsland(isl) {
   const FLAT_Y = isl.flatY;
   const t = islandTerrain(isl.seed, isl.R, isl.H, { flat: isl.flat, flatY: FLAT_Y, seg: 88 });
@@ -258,7 +357,7 @@ export function baseIsland(isl) {
   // mặt đường nằm sát mặt đất: đẩy lên trước trong bộ đệm độ sâu để không nhấp nháy khi nhìn từ xa
   const lift = (m, k) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k * 2 });
   const std = (color, rough = 0.85, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-  const concrete = lift(std('#8d9096', 0.9), 2);
+  const concrete = lift(new THREE.MeshStandardMaterial({ map: concreteTexture(), roughness: 0.9 }), 2);
   const y = FLAT_Y + 0.8;
   const runway = new THREE.Mesh(new THREE.PlaneGeometry(50, 1400), lift(new THREE.MeshStandardMaterial({ map: runwayTexture(), roughness: 0.85 }), 4));
   runway.rotation.x = -Math.PI / 2;
@@ -269,22 +368,22 @@ export function baseIsland(isl) {
   shoulder.rotation.x = -Math.PI / 2;
   shoulder.position.y = y;
   g.add(shoulder);
-  const taxi = new THREE.Mesh(new THREE.PlaneGeometry(22, 1100), concrete);
+  const taxi = new THREE.Mesh(slab(22, 1100), concrete);
   taxi.rotation.x = -Math.PI / 2;
   taxi.position.set(110, y + 0.15, 0);
   g.add(taxi);
   for (const z of [-500, 0, 500]) {
-    const link = new THREE.Mesh(new THREE.PlaneGeometry(90, 18), concrete);
+    const link = new THREE.Mesh(slab(90, 18), concrete);
     link.rotation.x = -Math.PI / 2;
     link.position.set(65, y + 0.2, z);
     g.add(link);
   }
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(130, 420), concrete);
+  const apron = new THREE.Mesh(slab(130, 420), concrete);
   apron.rotation.x = -Math.PI / 2;
   apron.position.set(200, y + 0.1, -60);
   g.add(apron);
   // nhà chứa máy bay mái vòm
-  const hangarMat = std('#7c848c', 0.6, 0.4);
+  const hangarMat = new THREE.MeshStandardMaterial({ color: '#b4bac0', map: ribTexture(), roughness: 0.6, metalness: 0.12 });
   const doorMat = std('#3d4248', 0.7, 0.3);
   for (let i = 0; i < 5; i++) {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(20, 20, 46, 20, 1, false, 0, Math.PI), hangarMat);
@@ -314,5 +413,7 @@ export function baseIsland(isl) {
     tank.position.set(240 + i * 24, y + 5, 330);
     g.add(tank);
   }
+  // mặt bê tông nhận bóng nhà chứa, tháp và máy bay đỗ
+  for (const m of g.children) if (m.material === concrete) m.receiveShadow = true;
   return { group: g, terrain: t, clear: 780 };
 }
