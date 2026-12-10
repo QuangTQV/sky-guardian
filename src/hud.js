@@ -2,6 +2,7 @@
 
 import { ACE_NAMES, ARENA_R, MODS, PERKS, STREAK_WINDOW, fwdOf } from './game.js';
 import { add, forwardOf, scale } from './math.js';
+import { MANEUVERS } from './maneuvers.js';
 
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
@@ -15,7 +16,7 @@ const enemyLabel = (e) => (e.ace ? `★ ${e.callsign}` : LABEL[e.kind] ?? e.name
 const MARK = { bomber: 16000, awacs: 20000, carrier: 60000, destroyer: 35000, cruise: 5000 };
 const FONT = 'system-ui, -apple-system, sans-serif';
 
-export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view }) {
+export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene }) {
   ctx.clearRect(0, 0, w, h);
   if (!g) return;
   const p = g.player;
@@ -37,6 +38,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view }) {
   }
   if (g.over) return;
   if (g.cine) return drawCine(ctx, g, w, h, k);
+  if (scene) return drawScene(ctx, g, w, h, k, scene);
   drawGForce(ctx, p.gl ?? 1, w, h);
   if (view === 'cockpit') drawLadder(ctx, g, w, h, k, project);
 
@@ -107,6 +109,12 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view }) {
     ctx.textAlign = 'center';
     if (e.ace) ctx.font = `800 ${11.5 * k}px ${FONT}`;
     ctx.fillText(`${enemyLabel(e)} ${(d / 1000).toFixed(1)} km`, s.x, s.y + r + 10 * k);
+    // Đang thao diễn: tên thao diễn phía trên khung.
+    if (e.man) {
+      ctx.font = `800 ${11 * k}px ${FONT}`;
+      ctx.fillStyle = GOLD;
+      ctx.fillText(MANEUVERS[e.man.id].name.toUpperCase(), s.x, s.y - r - 9 * k);
+    }
     if (e.hitT != null && g.t - e.hitT < 0.15) {
       ctx.fillStyle = '#fff';
       ctx.fillRect(s.x - 3, s.y - 3, 6, 6);
@@ -186,11 +194,12 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view }) {
   const blink = Math.floor(g.t * 4) % 2 === 0;
   const warns = [];
   if (g.warn.missile) warns.push('TÊN LỬA ĐANG BÁM! THẢ MỒI NHIỆT');
+  else if (g.warn.locked) warns.push('BỊ RADAR KHOÁ! RẼ GẮT ĐỂ THOÁT');
   if (g.warn.low) warns.push('ĐỘ CAO THẤP, KÉO LÊN!');
   if (g.warn.out) warns.push('NGOÀI VÙNG TÁC CHIẾN, ĐANG QUAY VỀ');
   ctx.textAlign = 'center';
   warns.forEach((txt, i) => {
-    if (!blink && i === 0 && g.warn.missile) return;
+    if (!blink && i === 0 && (g.warn.missile || g.warn.locked)) return;
     ctx.font = `800 ${15 * k}px ${FONT}`;
     ctx.fillStyle = RED;
     ctx.fillText(txt, w / 2, h * 0.24 + i * 22 * k);
@@ -589,4 +598,28 @@ function drawLadder(ctx, g, w, h, k, project) {
     ctx.fillText(`${(p.gl ?? 1).toFixed(1)} G`, c.x, c.y + 34 * k);
   }
   ctx.restore();
+}
+
+const SCENE_LABEL = { nearMiss: 'NÉ SÁT NÚT!', missileCam: 'TÊN LỬA ĐANG LAO TỚI MỤC TIÊU', merge: 'GIAO ĐẦU!', kill: 'MỤC TIÊU BỊ HẠ' };
+
+/** Phân cảnh không chiến: viền đen điện ảnh, tên phân cảnh, thông báo và bộ đàm. */
+function drawScene(ctx, g, w, h, k, scene) {
+  const bar = h * 0.08;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.85)';
+  ctx.fillRect(0, 0, w, bar);
+  ctx.fillRect(0, h - bar, w, bar);
+  ctx.restore();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = GOLD;
+  ctx.font = `900 ${15 * k}px ${FONT}`;
+  ctx.fillText(SCENE_LABEL[scene] ?? '', w / 2, h - bar / 2);
+  ctx.font = `600 ${12 * k}px ${FONT}`;
+  g.toasts.slice(-2).forEach((tt, i) => {
+    ctx.globalAlpha = Math.min(1, (tt.until - g.t) * 3);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(tt.text, w / 2, bar + 20 * k + i * 20 * k);
+  });
+  ctx.globalAlpha = 1;
 }

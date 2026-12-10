@@ -181,7 +181,7 @@ test('máy bay tàng hình: địch khó khoá hơn; người chơi tàng hình 
     h.wave = 4;
     const p = h.player;
     const pos = add(p.pos, scale(fwdOf(p), 2000));
-    const foe = spawnEnemy(h, 'fighter', { pos, yaw: p.yaw + Math.PI, missileCd: 0 });
+    const foe = spawnEnemy(h, 'fighter', { pos, yaw: p.yaw + Math.PI, missileCd: 0, lockT: 5 });
     foe.stats.turn = 0;
     step(h, idle, 1 / 60);
     assert.equal(h.missiles.some((m) => m.enemy), expect, plane);
@@ -626,4 +626,108 @@ test('lực G tăng khi lượn gắt và về 1 khi bay thẳng', () => {
   assert.ok(g.player.gl > 4.5, `G ${g.player.gl}`);
   run(g, 6);
   assert.ok(g.player.gl < 2, `G ${g.player.gl}`);
+});
+
+// ---------- thao diễn và phân cảnh không chiến ----------
+import { ENEMY_LOCK } from '../src/game.js';
+import { MANEUVERS, poseFrom, startManeuver, stepManeuver, upOf } from '../src/maneuvers.js';
+
+test('tư thế từ hướng mũi và hướng trên khớp ngược với yaw/pitch/bank', () => {
+  for (const [yaw, pitch, bank] of [[0.3, 0.2, 0.5], [-2, -0.4, -1.2], [1, 0.7, 2.5]]) {
+    const q = poseFrom(forwardOf(yaw, pitch), upOf(yaw, pitch, bank));
+    assert.ok(Math.abs(wrapAngle(q.yaw - yaw)) < 1e-6 && Math.abs(q.pitch - pitch) < 1e-6 && Math.abs(wrapAngle(q.bank - bank)) < 1e-6);
+  }
+});
+
+function flyManeuver(id) {
+  const o = { pos: v3(0, 2000, 0), yaw: 0.5, pitch: 0, bank: 0, speed: 200 };
+  startManeuver(o, id, 1);
+  let minSpeed = o.speed;
+  let maxNose = 0;
+  for (let i = 0; i < 1000 && o.man; i++) {
+    stepManeuver(o, 1 / 60);
+    minSpeed = Math.min(minSpeed, o.speed);
+    if (o.pose) maxNose = Math.max(maxNose, o.pose.pitch);
+    for (const k of ['yaw', 'pitch', 'bank']) assert.ok(Number.isFinite(o[k]), `${id} ${k}`);
+  }
+  assert.equal(o.man, null, `${id} phải kết thúc`);
+  return { o, minSpeed, maxNose };
+}
+
+test('lăn thùng: xong vẫn giữ hướng cũ, cánh thăng bằng', () => {
+  const { o } = flyManeuver('roll');
+  assert.ok(Math.abs(wrapAngle(o.yaw - 0.5)) < 0.05 && Math.abs(o.bank) < 0.05);
+});
+
+test('Split-S quay ngược hướng và mất độ cao; Immelmann quay ngược và lên cao', () => {
+  const s = flyManeuver('split').o;
+  assert.ok(Math.abs(wrapAngle(s.yaw - 0.5 - Math.PI)) < 0.1 && s.pos.y < 1800, `split y ${s.pos.y}`);
+  const im = flyManeuver('immel').o;
+  assert.ok(Math.abs(wrapAngle(im.yaw - 0.5 - Math.PI)) < 0.1 && im.pos.y > 2150, `immel y ${im.pos.y}`);
+});
+
+test('rắn hổ mang dựng mũi quá 80° và mất tốc độ; lá vàng rơi mất tốc độ và tụt độ cao', () => {
+  const c = flyManeuver('cobra');
+  assert.ok(c.maxNose > 80 * DEG && c.minSpeed < 120);
+  const l = flyManeuver('leaf');
+  assert.ok(l.minSpeed < 110 && l.o.pos.y < 2000);
+});
+
+test('địch phải khoá đủ lâu mới phóng tên lửa; người chơi thấy cảnh báo bị khoá', () => {
+  const g = quietGame('f16');
+  g.wave = 4;
+  const p = g.player;
+  const foe = spawnEnemy(g, 'fighter', { pos: add(p.pos, scale(fwdOf(p), 2000)), yaw: p.yaw + Math.PI, missileCd: 0 });
+  foe.stats.turn = 0;
+  step(g, idle, 1 / 60);
+  assert.equal(g.missiles.some((m) => m.enemy), false, 'chưa khoá xong thì chưa bắn');
+  run(g, 0.5);
+  assert.equal(g.warn.locked, true);
+  run(g, ENEMY_LOCK.normal);
+  assert.equal(g.missiles.some((m) => m.enemy), true);
+});
+
+test('thả mồi nhiệt khi tên lửa địch tới gần thì tự lăn thùng né; Su-57 làm rắn hổ mang; có thời gian nghỉ', () => {
+  for (const [plane, id] of [['f16', 'roll'], ['su57', 'cobra']]) {
+    const g = quietGame(plane);
+    const p = g.player;
+    g.missiles.push({ id: 900, enemy: true, pos: add(p.pos, scale(fwdOf(p), -800)), dir: fwdOf(p), speed: 300, target: p, life: 8, atPlayer: true });
+    step(g, { ...idle, flare: true }, 1 / 60);
+    assert.equal(p.man?.id, id, plane);
+    run(g, 3);
+    assert.equal(p.man, null);
+    step(g, { ...idle, evade: true }, 1 / 60);
+    assert.equal(p.man, null, 'còn trong thời gian nghỉ');
+  }
+  const h = quietGame('f16');
+  step(h, { ...idle, flare: true }, 1 / 60);
+  assert.equal(h.player.man, null, 'không có tên lửa thì thả mồi nhiệt không thao diễn');
+  step(h, { ...idle, evade: true }, 1 / 60);
+  assert.equal(h.player.man?.id, 'roll', 'phím Q luôn thao diễn');
+});
+
+test('địch thao diễn né khi tên lửa của người chơi lao tới', () => {
+  const g = quietGame();
+  g.rng = () => 0.1; // luôn chọn lăn thùng và tên lửa mất dấu
+  const e = enemyAhead(g, 1000, 'fighter');
+  e.pos.y = 2000;
+  g.missiles.push({ id: 901, pos: add(e.pos, v3(0, 0, 900)), dir: v3(0, 0, -1), speed: 400, target: e, life: 8 });
+  step(g, idle, 1 / 60);
+  assert.equal(e.man?.id, 'roll');
+  assert.equal(g.missiles[0].target, null, 'tên lửa mất dấu');
+});
+
+test('tên lửa địch mất dấu lướt sát qua thì có sự kiện né sát nút', () => {
+  const g = quietGame();
+  const p = g.player;
+  const f = fwdOf(p);
+  // Tên lửa đã mất dấu bay ngược chiều, sát bên cạnh người chơi.
+  g.missiles.push({ id: 902, enemy: true, pos: add(add(p.pos, scale(f, 400)), v3(30, 0, 0)), dir: scale(f, -1), speed: 400, target: null, life: 5, atPlayer: true });
+  const seen = [];
+  for (let i = 0; i < 120; i++) {
+    step(g, idle, 1 / 60);
+    seen.push(...g.events.map((e) => e.type));
+    g.events.length = 0;
+  }
+  assert.ok(seen.includes('nearMiss'));
 });

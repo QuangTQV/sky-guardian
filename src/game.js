@@ -3,8 +3,9 @@
 
 import { AIRCRAFT, AIRCRAFT_ORDER } from './aircraft.js';
 import {
-  DEG, add, angleBetween, clamp, dist, forwardOf, len, makeRng, norm, rotateToward, scale, sub, v3, wrapAngle, yawPitchOf,
+  DEG, add, angleBetween, clamp, dist, dot, forwardOf, len, makeRng, norm, rotateToward, scale, sub, v3, wrapAngle, yawPitchOf,
 } from './math.js';
+import { MANEUVERS, startManeuver, stepManeuver } from './maneuvers.js';
 import { groundHeight } from './islands.js';
 import { CINE, vtolPose } from './vtol.js';
 
@@ -33,6 +34,12 @@ export const ACE_NAMES = ['Bão Thép', 'Diều Hâu Đen', 'Sói Xám', 'Rắn 
 /** Hạ địch liên tiếp trong khoảng này (giây) thì tăng hệ số điểm, tối đa x5. */
 export const STREAK_WINDOW = 7;
 const DODGE_BONUS = 150;
+/** Địch phải giữ người chơi trong vòng ngắm chừng này giây (khoá radar) mới phóng được tên lửa. */
+export const ENEMY_LOCK = { normal: 1.6, ace: 1.1, warn: 0.25 };
+/** Thao diễn né của người chơi: thả mồi nhiệt khi tên lửa địch ở gần (hoặc phím Q), nghỉ giữa hai lần. */
+const EVADE = { range: 1200, cooldown: 5 };
+/** Khoảng nghỉ tối thiểu giữa hai phân cảnh camera (giây trận). */
+const SCENE_GAP = { missileCam: 18, merge: 14 };
 /** Máy bay cảnh báo sớm (hư cấu): bay vòng tuần tra xa căn cứ, thấy người chơi thì tháo chạy. */
 const AWACS = { speed: 140, flee: 185, hp: 140, score: 1500, orbitR: 1300, alt: 2600, spotR: 3600, callEvery: 22 };
 /** Cụm tàu hư cấu: tàu sân bay phóng tiêm kích, khu trục hạm có pháo phòng không, tên lửa phòng không và tên lửa hành trình. */
@@ -85,6 +92,10 @@ const LINES = {
   allyDown: ['Tôi trúng đạn! Phải nhảy dù!', 'Mất động cơ! Tôi rời đội hình!'],
   awacsFlee: ['Nó đang tháo chạy! Đuổi theo ngay!'],
   carrierSunk: ['Tàu sân bay địch đã chìm! Làm tốt lắm!'],
+  leaf: ['Nó đang thả lá vàng rơi! Đừng vượt lên trước nó!', 'Lá vàng rơi! Giảm tốc, giữ khoảng cách!'],
+  cobra: ['Rắn hổ mang! Nó cố cho bạn lao qua mặt!', 'Nó dựng mũi đứng hình rắn hổ mang, giảm tốc ngay!'],
+  split: ['Nó lật ngửa bổ nhào Split-S, bám theo xuống dưới!'],
+  immel: ['Nó lộn Immelmann quay đầu lại kìa, chuẩn bị giao đầu!'],
   bonus: ['Đúng như mong đợi. Bộ chỉ huy ghi nhận!', 'Pha xử lý đẹp, đã ghi vào hồ sơ!', 'Xuất sắc, nhận thêm phần thưởng!'],
 };
 const CMD = 'Chỉ huy';
@@ -148,6 +159,10 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
       stovl: 0,
       gear: 0,
       fan: 0,
+      /** Thao diễn đang chạy (maneuvers.js) và lúc được thao diễn tiếp. */
+      man: null,
+      manCd: 0,
+      pose: null,
     },
     enemies: [],
     missiles: [],
@@ -161,7 +176,7 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     toasts: [],
     /** Sự kiện một lần cho lớp hiển thị và âm thanh; main.js đọc rồi xoá. */
     events: [],
-    warn: { missile: false, low: false, out: false },
+    warn: { missile: false, low: false, out: false, locked: false },
     over: false,
     /** Căn cứ trên đảo ở gốc toạ độ: oanh tạc cơ lọt tới thì mất máu, hết máu là thua. */
     base: { hp: 100, max: 100 },
@@ -286,7 +301,11 @@ export function step(g, input, dtRaw) {
   updateGun(g, dt);
   if (input.fire) fireMissile(g);
   if (input.flare) dropFlares(g);
+  if (input.evade) playerEvade(g, true);
   for (const e of g.enemies) updateEnemy(g, e, dt);
+  const wasLocked = g.warn.locked;
+  g.warn.locked = g.enemies.some((e) => e.target === g.player && (e.lockT ?? 0) > ENEMY_LOCK.warn);
+  if (g.warn.locked && !wasLocked) g.events.push({ type: 'lockWarn' });
   updateMissiles(g, dt);
   updateFlares(g, dt);
   g.tracers = g.tracers.filter((tr) => (tr.life -= dt) > 0);
@@ -338,7 +357,20 @@ function updatePlayer(g, input, dt) {
   }
   if (p.pos.y > CEILING) stickY = Math.min(stickY, -0.4);
   const v0 = fwdOf(p);
-  fly(p, s, stickX, stickY, wantBoost, dt);
+  if (p.man) {
+    p.boosting = false;
+    stepManeuver(p, dt);
+    // Trong lúc thao diễn, tên lửa địch ở gần có thể mất dấu (mỗi quả xét một lần).
+    const M = MANEUVERS[p.man?.id];
+    if (M) {
+      for (const m of g.missiles) {
+        if (m.enemy && m.target === p && !p.man.evaded.has(m) && dist(m.pos, p.pos) < 900) {
+          p.man.evaded.add(m);
+          if (g.rng() < M.evade) m.target = null;
+        }
+      }
+    }
+  } else fly(p, s, stickX, stickY, wantBoost, dt);
 
   const v = fwdOf(p);
   // Lực G (chỉ để hiển thị): tốc độ quay của véc-tơ vận tốc, quy về thang 1–9 G cho cảm giác.
@@ -503,12 +535,50 @@ function dropFlares(g) {
     made.push(f);
   }
   g.events.push({ type: 'flare' });
+  playerEvade(g, false);
   // Tên lửa địch đang bám có khả năng cao bị mồi nhiệt đánh lừa.
   for (const m of g.missiles) {
     if (m.enemy && m.target === p && dist(m.pos, p.pos) < 2500 && g.rng() < 0.8) {
       m.target = pick(g, made);
     }
   }
+}
+
+/**
+ * Thao diễn né của người chơi: lăn thùng (hoặc rắn hổ mang với máy bay có động cơ đổi hướng phụt).
+ * Thả mồi nhiệt chỉ kích hoạt khi có tên lửa địch ở gần; phím Q thì luôn kích hoạt (nếu hết thời gian nghỉ).
+ */
+function playerEvade(g, forced) {
+  const p = g.player;
+  if (p.man || g.t < p.manCd || g.cine) return false;
+  const near = g.missiles.some((m) => m.enemy && m.target === p && dist(m.pos, p.pos) < EVADE.range);
+  if (!near && !forced) return false;
+  if (p.pos.y - groundHeight(p.pos.x, p.pos.z) < 120) return false;
+  const id = g.spec.supermaneuver ? 'cobra' : 'roll';
+  startManeuver(p, id, Math.sign(p.bank) || (g.rng() < 0.5 ? -1 : 1));
+  p.manCd = g.t + EVADE.cooldown;
+  toast(g, `${MANEUVERS[id].name}!`, 'good');
+  g.events.push({ type: 'maneuver', id, player: true });
+  return true;
+}
+
+/** Địch chọn thao diễn phù hợp độ cao; trả về true nếu bắt đầu. */
+function enemyManeuver(g, e, id) {
+  const agl = e.pos.y - groundHeight(e.pos.x, e.pos.z);
+  if ((id === 'split' && agl < 900) || (id === 'leaf' && agl < 650) || agl < 300) return false;
+  startManeuver(e, id, g.rng() < 0.5 ? -1 : 1);
+  e.state = 'attack';
+  e.stateT = 0;
+  // Tên lửa của người chơi đang bám ở gần có thể mất dấu.
+  for (const m of g.missiles) {
+    if (!m.enemy && m.target === e && dist(m.pos, e.pos) < 1500 && g.rng() < MANEUVERS[id].evade) m.target = null;
+  }
+  g.events.push({ type: 'maneuver', id, pos: { ...e.pos } });
+  if (LINES[id] && !g.saidMan?.[id]) {
+    g.saidMan = { ...g.saidMan, [id]: true };
+    radio(g, g.allies[0]?.name ?? CMD, pick(g, LINES[id]), 1);
+  }
+  return true;
 }
 
 function enemyScore(e) {
@@ -626,6 +696,27 @@ function updateMissiles(g, dt) {
     }
   }
   for (const m of g.missiles) {
+    // Né sát nút: tên lửa địch đã mất dấu lướt qua trong vòng 90 m.
+    if (m.atPlayer && m.target !== p && !m.nearDone && !g.over) {
+      const d = dist(m.pos, p.pos);
+      if (m.minD == null || d <= m.minD) m.minD = d;
+      else if (m.minD < 90) {
+        m.nearDone = true;
+        toast(g, 'Né sát nút!', 'good');
+        g.events.push({ type: 'nearMiss', missile: m });
+      } else if (d > m.minD + 200) m.nearDone = true;
+    }
+    // Tên lửa của người chơi sắp trúng tiêm kích hay oanh tạc cơ: phân cảnh bám theo tên lửa (thỉnh thoảng).
+    const tg = m.target;
+    if (!m.enemy && !m.ally && !m.camDone && tg?.hp > 0 && (tg.kind === 'fighter' || tg.kind === 'bomber' || tg.kind === 'awacs') && m.life > 0) {
+      if (dist(m.pos, tg.pos) < m.speed * 0.9) {
+        m.camDone = true;
+        if (!g.warn.missile && g.t > (g.missileCamAt ?? -99) + SCENE_GAP.missileCam && g.rng() < 0.6) {
+          g.missileCamAt = g.t;
+          g.events.push({ type: 'missileCam', missile: m, target: tg });
+        }
+      }
+    }
     if (m.life <= 0 && m.atPlayer && !m.hitPlayer && !g.over) {
       g.dodges += 1;
       g.score += DODGE_BONUS;
@@ -1013,6 +1104,20 @@ function updateEnemy(g, e, dt) {
     return;
   }
 
+  // Đang thao diễn: bay theo kịch bản, không bắn.
+  if (e.man) {
+    stepManeuver(e, dt);
+    return;
+  }
+  // Tên lửa của người chơi lao tới: lăn thùng, Split-S hoặc (át chủ bài) rắn hổ mang. Mỗi quả xét một lần.
+  for (const m of g.missiles) {
+    if (m.enemy || m.ally || m.target !== e || m.seenBy || dist(m.pos, e.pos) > 1300) continue;
+    m.seenBy = e.id;
+    const r = g.rng();
+    const id = e.ace ? (r < 0.5 ? 'cobra' : r < 0.8 ? 'roll' : 'split') : r < 0.4 ? 'roll' : r < 0.6 ? 'split' : null;
+    if (id && enemyManeuver(g, e, id)) return;
+  }
+
   // Mục tiêu: thường là người chơi, đôi khi quay sang đồng đội.
   e.retargetT = (e.retargetT ?? 0) - dt;
   if (e.retargetT <= 0 || (e.target && e.target !== p && e.target.hp <= 0)) {
@@ -1027,13 +1132,25 @@ function updateEnemy(g, e, dt) {
   const playerBehind = angleBetween(scale(v, -1), toP) < 40 * DEG && d < 1200;
   // Át chủ bài phản ứng nhanh hơn khi bị bám đuôi.
   if (e.state === 'attack' && playerBehind && e.stateT <= 0 && g.rng() < (e.ace ? 1.6 : 0.6) * dt * 3) {
+    // Bị bám đuôi ở cự ly gần: đôi khi giảm tốc đột ngột (lá vàng rơi, rắn hổ mang) cho kẻ bám đuôi vượt lên.
+    const r = g.rng();
+    if (T === p && d < 900 && r < (e.ace ? 0.55 : 0.3) && enemyManeuver(g, e, e.ace && r < 0.3 ? 'cobra' : 'leaf')) return;
     e.state = 'evade';
     e.stateT = rand(g, 1.8, 3);
     e.breakDir = g.rng() < 0.5 ? -1 : 1;
   } else if (e.state === 'attack' && d < 220) {
     e.state = 'extend';
     e.stateT = rand(g, 1.5, 2.5);
-  } else if (e.state !== 'attack' && e.stateT <= 0) e.state = 'attack';
+  } else if (e.state !== 'attack' && e.stateT <= 0) {
+    // Hết pha bay xa: đôi khi lộn Immelmann để quay đầu tấn công lại.
+    if (e.state === 'extend' && g.rng() < 0.35 && enemyManeuver(g, e, 'immel')) return;
+    e.state = 'attack';
+  }
+  // Giao đầu: lướt qua nhau ở cự ly rất gần, ngược chiều.
+  if (T === p && d < 160 && dot(v, fwdOf(p)) < -0.6 && g.t > (g.mergeAt ?? -99) + SCENE_GAP.merge) {
+    g.mergeAt = g.t;
+    g.events.push({ type: 'merge', enemy: e });
+  }
 
   let want;
   if (e.state === 'evade') {
@@ -1067,7 +1184,12 @@ function updateEnemy(g, e, dt) {
   // Máy bay cảnh báo sớm còn sống thì dẫn đường cho địch: tầm phóng xa hơn.
   const awacs = g.enemies.some((o) => o.kind === 'awacs' && o.hp > 0);
   const range = (g.spec.stealth ? 1500 : 2600) * (awacs ? 1.35 : 1);
-  if (e.skill.missiles && ang < 15 * DEG && d > 600 && d < range && e.missileCd <= 0 && inAir < 2 && !g.over) {
+  // Khoá radar: phải giữ mục tiêu trong vòng ngắm đủ lâu; người chơi rẽ gắt ra khỏi vòng là mất khoá.
+  const canShoot = e.skill.missiles && d < range && e.missileCd <= 0 && inAir < 2 && !g.over;
+  if (canShoot && ang < 15 * DEG && d > 600) e.lockT = (e.lockT ?? 0) + dt;
+  else e.lockT = Math.max(0, (e.lockT ?? 0) - dt * 2);
+  if (canShoot && ang < 15 * DEG && d > 600 && e.lockT >= (e.ace ? ENEMY_LOCK.ace : ENEMY_LOCK.normal)) {
+    e.lockT = 0;
     e.missileCd = e.ace ? rand(g, 6, 9) : rand(g, 10, 16);
     g.missiles.push({ id: g.nextId++, enemy: true, pos: add(e.pos, scale(v, 8)), dir: v, speed: e.speed, target: T, life: MISSILE.life, atPlayer: T === p });
     g.events.push({ type: 'missile', enemy: true });

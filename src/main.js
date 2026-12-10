@@ -293,7 +293,7 @@ function loop(now) {
     hangarT += dtReal;
     world.renderHangar(planeId(), hangarT);
   }
-  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[touchDevice ? mode : 'keys'], view: world.killCamOn ? 'chase' : world.view });
+  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[touchDevice ? mode : 'keys'], view: world.killCamOn ? 'chase' : world.view, scene: world.sceneKind });
   audio.update(running && !paused ? game : null, dtReal);
   syncKeys();
   requestAnimationFrame(loop);
@@ -310,6 +310,12 @@ function handleEvents() {
       world.killCam(e.pos, e.size);
       slowUntil = performance.now() + 1500;
     }
+    // Phân cảnh không chiến (camera ngắn + chậm thời gian).
+    if (e.type === 'nearMiss' && world.scene('nearMiss', e.missile)) slowUntil = performance.now() + 1000;
+    if (e.type === 'merge' && world.scene('merge', e.enemy)) slowUntil = performance.now() + 900;
+    if (e.type === 'missileCam' && world.scene('missileCam', e.missile, e.target)) slowUntil = performance.now() + 900;
+    if (e.type === 'lockWarn') navigator.vibrate?.(25);
+    if (e.type === 'nearMiss') navigator.vibrate?.([30, 30, 30]);
     if (e.type === 'hit') navigator.vibrate?.(60);
     else if (e.type === 'baseHit') navigator.vibrate?.([100, 50, 100]);
     else if (e.type === 'pickup') navigator.vibrate?.(30);
@@ -337,6 +343,10 @@ const TIPS = [
   'Pháo gần như không xuyên được vỏ tàu: dùng tên lửa, mỗi quả gây sát thương gấp ba lên tàu.',
   'Máy bay cảnh báo sớm thấy bạn là tháo chạy: giữ tăng tốc để đuổi kịp rồi khoá tên lửa.',
   'Tiêm kích hộ tống bay đội hình cho tới khi bạn tới gần: tấn công từ xa bằng tên lửa để chúng không kịp phản ứng.',
+  'Nghe bíp đôi và thấy "BỊ RADAR KHOÁ": rẽ gắt cho địch mất vòng ngắm trước khi nó kịp phóng tên lửa.',
+  'Thả mồi nhiệt khi tên lửa địch tới gần thì máy bay tự lăn thùng né (Su-35, Su-57 làm rắn hổ mang). Trên máy tính bấm Q.',
+  'Địch thả "lá vàng rơi" hay "rắn hổ mang" là để bạn lao vượt lên trước: thả tăng tốc, giữ khoảng cách rồi bắn.',
+  'Địch lộn Immelmann là sắp quay đầu giao đầu với bạn: chuẩn bị pháo.',
 ];
 
 const OVER_TITLE = { base: 'Căn cứ bị phá huỷ', crash: 'Máy bay bị rơi', shot: 'Máy bay bị bắn hạ' };

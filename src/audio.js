@@ -139,6 +139,20 @@ export function createAudio() {
       const base = 660 * (1 + Math.min(4, (e.mult ?? 1) - 1) * 0.12);
       [base, base * 1.5].forEach((f, i) => tone(f, { dur: 0.12, vol: 0.12, type: 'triangle', at: i * 0.08 }));
     },
+    // Giao đầu, né sát nút: tiếng rít lướt qua (Doppler).
+    merge() {
+      noise({ dur: 0.9, vol: 0.55, freq: 2600, type: 'bandpass', sweep: -2200 });
+      tone(320, { dur: 0.7, vol: 0.12, type: 'sawtooth', slide: -180 });
+    },
+    nearMiss() {
+      noise({ dur: 0.7, vol: 0.5, freq: 3600, type: 'bandpass', sweep: -3000 });
+    },
+    lockWarn() {
+      [600, 900].forEach((f, i) => tone(f, { dur: 0.09, vol: 0.12, type: 'square', at: i * 0.1 }));
+    },
+    maneuver(e) {
+      if (e.player) noise({ dur: 1.1, vol: 0.22, freq: 700, type: 'bandpass', sweep: 600 });
+    },
     dodge() {
       tone(500, { dur: 0.25, vol: 0.1, type: 'triangle', slide: 700 });
     },
@@ -194,6 +208,13 @@ export function createAudio() {
         if (beepT <= 0) {
           beepT = 0.16;
           tone(1000, { dur: 0.08, vol: 0.14, type: 'square' });
+        }
+      } else if (g.warn.locked) {
+        // Cảnh báo bị radar khoá: bíp đôi chậm hơn còi tên lửa.
+        if (beepT <= 0) {
+          beepT = 0.45;
+          tone(620, { dur: 0.07, vol: 0.1, type: 'square' });
+          tone(620, { dur: 0.07, vol: 0.1, type: 'square', at: 0.1 });
         }
       } else if (p.lock.target && !p.lock.locked && beepT <= 0) {
         beepT = 0.22;

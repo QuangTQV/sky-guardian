@@ -35,7 +35,7 @@ export function tiltAngles(beta, gamma, screenAngle) {
 const screenAngle = () => (screen.orientation?.angle ?? window.orientation ?? 0);
 
 export function createInput() {
-  const state = { stickX: 0, stickY: 0, boost: false, fire: false, flare: false, mode: 'touch' };
+  const state = { stickX: 0, stickY: 0, boost: false, fire: false, flare: false, evade: false, mode: 'touch' };
   let base = { roll: 0, pitch: 0 };
   let filt = { roll: 0, pitch: 0 };
   let hasData = false;
@@ -71,6 +71,7 @@ export function createInput() {
       e.preventDefault();
     }
     if (e.code === 'KeyF' || e.code === 'KeyE') state.flare = true;
+    if (e.code === 'KeyQ') state.evade = true;
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
 
@@ -108,6 +109,7 @@ export function createInput() {
     consume() {
       state.fire = false;
       state.flare = false;
+      state.evade = false;
       if (!keyStick().boost && !boostHeld.size) state.boost = false;
     },
     calibrate() {

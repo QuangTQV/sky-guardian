@@ -85,6 +85,8 @@ export const AIRCRAFT = {
   },
   su35: {
     id: 'su35',
+    /** Có động cơ đổi hướng phụt: thao diễn né là rắn hổ mang thay vì lăn thùng. */
+    supermaneuver: true,
     name: 'Su-35S',
     origin: 'Nga',
     maker: 'Sukhoi',
@@ -137,6 +139,8 @@ export const AIRCRAFT = {
   },
   su57: {
     id: 'su57',
+    /** Có động cơ đổi hướng phụt: thao diễn né là rắn hổ mang thay vì lăn thùng. */
+    supermaneuver: true,
     name: 'Su-57',
     origin: 'Nga',
     maker: 'Sukhoi',

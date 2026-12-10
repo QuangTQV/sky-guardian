@@ -394,9 +394,13 @@ export function createWorld(canvas) {
   const headE = new THREE.Euler(0, 0, 0, 'YXZ');
   let lookYaw = 0;
   let lookPitch = 0;
-  /** Camera cận cảnh khi hạ mục tiêu lớn: { pos, size, start, a0 }. */
+  /**
+   * Phân cảnh camera ngắn (thời gian thật, main.js làm chậm trận cùng lúc):
+   * kill (quay quanh vụ nổ trùm), nearMiss (bên cạnh máy bay nhìn tên lửa lướt qua),
+   * missileCam (bám sau tên lửa tới lúc trúng), merge (nhìn ngang lúc giao đầu).
+   */
   let kc = null;
-  const KILLCAM_MS = 1500;
+  const SCENE_MS = { kill: 1500, nearMiss: 1100, missileCam: 2200, merge: 1100 };
 
   // ---------- camera ----------
   const camPos = new THREE.Vector3(0, 900, 640);
@@ -409,7 +413,9 @@ export function createWorld(canvas) {
 
   function placePlane(o, a, t) {
     o.position.set(a.pos.x, a.pos.y, a.pos.z);
-    o.rotation.set(a.pitch, -a.yaw, -a.bank, 'YXZ');
+    // Đang thao diễn: vẽ theo tư thế riêng (mũi có thể khác hướng bay, như rắn hổ mang).
+    const q = a.pose ?? a;
+    o.rotation.set(q.pitch, -q.yaw, -q.bank, 'YXZ');
     if (o.userData.prop) o.userData.prop.rotation.z = t * 40;
     o.userData.stovl?.(a.stovl ?? 0, t);
     const gear = o.userData.gear;
@@ -592,10 +598,11 @@ export function createWorld(canvas) {
       return;
     }
     if (kc) {
-      const k = (performance.now() - kc.start) / KILLCAM_MS;
-      if (k >= 1 || g.over) kc = null;
+      const k = (performance.now() - kc.start) / SCENE_MS[kc.kind];
+      if (k >= 1 || g.over || (kc.kind === 'missileCam' && kc.endAt && performance.now() > kc.endAt)) kc = null;
       else {
-        killCamera(k);
+        if (kc.kind === 'kill') killCamera(k);
+        else sceneCamera(g, k);
         finishFrame();
         return;
       }
@@ -656,6 +663,56 @@ export function createWorld(canvas) {
     camera.updateProjectionMatrix();
   }
   const padY = padGround();
+
+  const lookPt = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  /** Các phân cảnh không chiến: đặt camera theo vị trí sống của máy bay / tên lửa. */
+  function sceneCamera(g, k) {
+    const p = g.player;
+    const v = fwdOf(p);
+    const f = new THREE.Vector3(v.x, v.y, v.z);
+    side.copy(f).cross(Y).normalize();
+    camera.up.set(0, 1, 0);
+    if (kc.kind === 'nearMiss') {
+      // Bên cạnh và hơi trước máy bay, nhìn về phía tên lửa đang lướt qua.
+      const m = kc.ref;
+      camera.position.set(p.pos.x, p.pos.y, p.pos.z).addScaledVector(side, kc.side * 16).addScaledVector(f, 10).add(tmp.set(0, 4, 0));
+      lookPt.set(p.pos.x, p.pos.y, p.pos.z);
+      if (m && m.life > 0) lookPt.lerp(tmp.set(m.pos.x, m.pos.y, m.pos.z), 0.5);
+      camera.lookAt(lookPt);
+      camera.fov = 58;
+    } else if (kc.kind === 'missileCam') {
+      // Sau lưng tên lửa, nhìn về mục tiêu; tên lửa nổ thì giữ máy quay thêm một nhịp.
+      const m = kc.ref;
+      const T = kc.target;
+      if (m.life > 0) {
+        camera.position.set(m.pos.x - m.dir.x * 5.5, m.pos.y - m.dir.y * 5.5 + 1.1, m.pos.z - m.dir.z * 5.5);
+        kc.last = camera.position.clone();
+      } else {
+        kc.endAt ??= performance.now() + 700;
+        camera.position.copy(kc.last ?? camera.position);
+      }
+      // nhìn chếch về mục tiêu nhưng vẫn giữ tên lửa trong khung (nửa dưới màn hình)
+      lookPt.set(T.pos.x, T.pos.y, T.pos.z);
+      if (m.life > 0) lookPt.lerp(tmp.set(m.pos.x + m.dir.x * 60, m.pos.y + m.dir.y * 60 + 6, m.pos.z + m.dir.z * 60), 0.5);
+      camera.lookAt(lookPt);
+      camera.fov = 55;
+    } else if (kc.kind === 'merge') {
+      // Máy quay đứng yên ở điểm giao đầu, nhìn ngang, lia theo máy bay người chơi.
+      if (!kc.at) {
+        const e = kc.ref;
+        kc.at = new THREE.Vector3((p.pos.x + e.pos.x) / 2, (p.pos.y + e.pos.y) / 2, (p.pos.z + e.pos.z) / 2).addScaledVector(side, 70).add(tmp.set(0, 12, 0));
+      }
+      camera.position.copy(kc.at);
+      const e = kc.ref;
+      lookPt.set(p.pos.x, p.pos.y, p.pos.z);
+      if (e.hp > 0) lookPt.lerp(tmp.set(e.pos.x, e.pos.y, e.pos.z), 0.5);
+      camera.lookAt(lookPt);
+      camera.fov = 45;
+    }
+    camPos.copy(camera.position);
+    camera.updateProjectionMatrix();
+  }
 
   /** Quay chậm quanh điểm nổ của mục tiêu lớn (trùm, tàu), rồi trả về góc nhìn cũ. */
   function killCamera(k) {
@@ -811,15 +868,22 @@ export function createWorld(canvas) {
   /** Bắt đầu cảnh quay cận khi hạ mục tiêu lớn (main.js gọi theo sự kiện kill có boss). */
   function killCam(pos, size = 20) {
     const off = tmp.set(camera.position.x - pos.x, 0, camera.position.z - pos.z);
-    kc = { pos: new THREE.Vector3(pos.x, pos.y, pos.z), size, start: performance.now(), a0: Math.atan2(off.x, off.z) };
+    kc = { kind: 'kill', pos: new THREE.Vector3(pos.x, pos.y, pos.z), size, start: performance.now(), a0: Math.atan2(off.x, off.z) };
+  }
+  /** Bắt đầu phân cảnh: kind 'nearMiss' | 'missileCam' | 'merge', ref là tên lửa hoặc máy bay địch. */
+  function startScene(kind, ref, target) {
+    if (kc && kc.kind === 'kill') return false;
+    kc = { kind, ref, target, start: performance.now(), side: Math.random() < 0.5 ? -1 : 1 };
+    return true;
   }
 
   return {
-    render, renderHangar, hangarView, fx, project, resize, setQuality, setScale, stats, setPreset, killCam,
+    render, renderHangar, hangarView, fx, project, resize, setQuality, setScale, stats, setPreset, killCam, scene: startScene,
     get tier() { return tier; },
     get view() { return view; },
     setView(v) { view = v === 'cockpit' ? 'cockpit' : 'chase'; },
     get killCamOn() { return !!kc; },
+    get sceneKind() { return kc?.kind ?? null; },
     islands,
   };
 }
