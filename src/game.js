@@ -1258,7 +1258,7 @@ function spawnFormation(g, lead, followers, escorts) {
 }
 
 function spawnAce(g) {
-  const spec = AIRCRAFT[pick(g, ['su57', 'f22', 'su35', 'rafale', 'j20', 'typhoon', 'f15c'])];
+  const spec = AIRCRAFT[pick(g, ['su57', 'f22', 'su35', 'rafale', 'j20', 'typhoon', 'f15c', 'su27', 'fa18e', 'kf21'])];
   const callsign = pick(g, ACE_NAMES);
   const st = spec.stats;
   return spawnEnemy(g, 'fighter', {

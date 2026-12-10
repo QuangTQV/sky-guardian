@@ -42,6 +42,14 @@ export const LIVERY = {
   typhoon: { pattern: 0, c: ['#8a9197'], under: '#959ca1', rough: 0.55 },
   // J-20: xám sẫm một màu, lớp phủ hấp thụ radar
   j20: { pattern: 0, c: ['#5c6268'], under: '#62686e', rough: 0.6, coat: 0.15 },
+  // Su-27: ba tông xanh da trời kiểu Nga
+  su27: { pattern: 2, c: ['#9fb3c6', '#7a93ab', '#c1ced9'], under: '#d0d8de', scale: 2.8, rough: 0.5 },
+  // F/A-18E: hai tông xám chiến thuật của hải quân, mép mềm
+  fa18e: { pattern: 1, c: ['#8c9399', '#737a80'], under: '#a5abaf', scale: 3.2, rough: 0.55, soft: 1 },
+  // JF-17: hai tông xám
+  jf17: { pattern: 1, c: ['#8f979c', '#727a80'], under: '#b0b6ba', scale: 2.4, rough: 0.55 },
+  // KF-21: xám sẫm một màu
+  kf21: { pattern: 0, c: ['#6f777d'], under: '#7d8489', rough: 0.58, coat: 0.15 },
   // Phe địch hư cấu: xám than hai tông, mép đuôi đỏ
   enemy: { pattern: 1, c: ['#4a4f55', '#373c41'], under: '#61666b', scale: 2.6, rough: 0.5, accent: '#8f2621' },
   drone: { pattern: 0, c: ['#bfc3c7'], under: '#c9cdd0', rough: 0.55 },

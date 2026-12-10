@@ -241,6 +241,29 @@ export const EN = {
   'Tàng hình khá': 'Fair stealth',
   ' · {level}': ' · {level}',
 
+  'Pakistan, Trung Quốc': 'Pakistan, China',
+  'PAC và Thành Đô (Chengdu)': 'PAC and Chengdu',
+  'Hàn Quốc': 'South Korea',
+  'Tiêm kích đa năng trên tàu sân bay': 'Carrier-based multirole fighter',
+  'Tiêm kích đa năng thế hệ 4,5': '4.5-generation multirole fighter',
+  'Pakistan và Trung Quốc cùng phát triển để có tiêm kích giá rẻ thay cho các máy bay đời cũ.':
+    'Developed jointly by Pakistan and China as an affordable fighter to replace older aircraft.',
+  'Dùng động cơ RD-93, một biến thể của động cơ RD-33 trên MiG-29.': "Powered by the RD-93, a variant of the MiG-29's RD-33 engine.",
+  'Cửa hút gió không vách ngăn (DSI) hai bên thân, một đuôi đứng.': 'Diverterless supersonic inlets (DSI) on both sides and a single fin.',
+  'Tiêm kích chủ lực trên tàu sân bay Mỹ; đầu cánh gập lên để chiếm ít chỗ trên boong.':
+    'The mainstay fighter on US aircraft carriers; its wingtips fold up to save deck space.',
+  'Lớn hơn khoảng 20% so với F/A-18 Hornet đời đầu, cửa hút gió hình chữ nhật thay cho hình chữ D.':
+    'About 20% larger than the original F/A-18 Hornet, with rectangular intakes instead of D-shaped ones.',
+  'Gờ gốc cánh rất lớn kéo dài tới buồng lái, hai đuôi đứng chếch ra ngoài.': 'Very large leading-edge extensions reaching the cockpit, and twin outward-canted tails.',
+  'Phi công Viktor Pugachev trình diễn thế "rắn hổ mang" trên Su-27 tại triển lãm Paris năm 1989, từ đó thế này mang tên ông.':
+    'Pilot Viktor Pugachev flew the "cobra" in a Su-27 at the 1989 Paris Air Show, and the maneuver has carried his name ever since.',
+  'Bay xa khoảng 3.500 km chỉ bằng nhiên liệu trong thân, không cần thùng dầu phụ.': 'It can fly about 3,500 km on internal fuel alone, without drop tanks.',
+  'Là gốc của cả họ Su-30, Su-33, Su-34 và Su-35.': 'It is the root of the whole Su-30, Su-33, Su-34 and Su-35 family.',
+  'Bay lần đầu tháng 7 năm 2022, là tiêm kích phản lực đầu tiên Hàn Quốc tự phát triển.': "First flown in July 2022, it is South Korea's first indigenously developed jet fighter.",
+  'Hình dáng góc cạnh giống máy bay tàng hình, nhưng bản đầu mang tên lửa bên ngoài, treo nửa chìm dưới bụng; khoang vũ khí trong để dành cho bản sau.':
+    'Its angular shape resembles a stealth fighter, but the first version carries missiles externally, semi-recessed under the belly; an internal bay is planned for later versions.',
+  'Dùng hai động cơ F414, cùng loại với F/A-18E Super Hornet.': 'It uses two F414 engines, the same type as the F/A-18E Super Hornet.',
+
   // ---------- quân hàm (career.js) ----------
   'Học viên': 'Cadet',
   'Thiếu uý': 'Second Lieutenant',

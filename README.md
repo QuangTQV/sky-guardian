@@ -63,14 +63,18 @@ Có thể đổi độ nhạy, đảo chiều lên/xuống, bật/tắt âm than
 |---|---|---|---|
 | F-5E Tiger II | Mỹ | 1972 | Nhẹ, rẽ gắt, ít tên lửa |
 | MiG-21bis | Liên Xô | 1955 | Nhanh, cơ động vừa |
+| JF-17 Thunder | Pakistan, Trung Quốc | 2003 | Nhẹ, rẻ, cơ động vừa |
 | F-16C Fighting Falcon | Mỹ | 1974 | Cân bằng, rẽ rất gắt |
 | JAS 39C Gripen | Thuỵ Điển | 1988 | Nhỏ, lăn nhanh, rẽ gắt |
 | J-10C | Trung Quốc | 1998 (dòng J-10) | Cân bằng, rẽ gắt |
 | MiG-29 | Liên Xô | 1977 | Nhanh, rẽ gắt |
+| F/A-18E Super Hornet | Mỹ | 1995 | Bền, nhiều tên lửa |
 | F-15C Eagle | Mỹ | 1972 | Rất nhanh, bền, nhiều tên lửa, rẽ kém hơn |
+| Su-27 | Liên Xô | 1977 | Nhanh, bền, né bằng rắn hổ mang |
 | Su-30MK2 | Nga | 1989 | Bền nhất, nhiều tên lửa |
 | Eurofighter Typhoon | Anh, Đức, Ý, Tây Ban Nha | 1994 | Rẽ gắt nhất nhóm tiêm kích thường, nhiều tên lửa |
 | Rafale | Pháp | 1986 | Linh hoạt, nhiều tên lửa |
+| KF-21 Boramae | Hàn Quốc | 2022 | Hình dáng giảm phản xạ radar (tàng hình hạn chế) |
 | Su-35S | Nga | 2008 | Nhanh, bền, rẽ gắt |
 | F-35A Lightning II | Mỹ | 2006 | Tàng hình tốt |
 | F-35B Lightning II | Mỹ | 2008 | Tàng hình tốt, cất cánh và hạ cánh thẳng đứng |
@@ -139,6 +143,6 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 ## Hướng phát triển
 
 - Nhiệm vụ thêm: hộ tống máy bay vận tải, phá trận địa tên lửa trên đảo.
-- Mở khoá máy bay theo tiến độ (hiện cả 16 chiếc đều chọn được ngay), thêm Su-27, F/A-18E, JF-17, KF-21.
+- Mở khoá máy bay theo tiến độ (hiện cả 20 chiếc đều chọn được ngay), thêm MiG-31, Mirage 2000, Tejas.
 - Chế độ huấn luyện: bay qua vòng, cất hạ cánh trên đường băng của đảo căn cứ.
 - Thời tiết: ban đêm, mây dày, mưa.

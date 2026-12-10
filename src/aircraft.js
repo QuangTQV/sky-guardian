@@ -51,6 +51,77 @@ export const AIRCRAFT = {
     stats: { cruise: 175, max: 270, turn: 50, roll: 240, hp: 100, missiles: 4, gun: 10 },
     color: '#9aa5ae',
   },
+  jf17: {
+    id: 'jf17',
+    name: 'JF-17 Thunder',
+    origin: 'Pakistan, Trung Quốc',
+    maker: 'PAC và Thành Đô (Chengdu)',
+    firstFlight: 2003,
+    role: 'Tiêm kích đa năng hạng nhẹ',
+    topSpeed: 'Mach 1,6',
+    length: 14.9,
+    facts: [
+      'Pakistan và Trung Quốc cùng phát triển để có tiêm kích giá rẻ thay cho các máy bay đời cũ.',
+      'Dùng động cơ RD-93, một biến thể của động cơ RD-33 trên MiG-29.',
+      'Cửa hút gió không vách ngăn (DSI) hai bên thân, một đuôi đứng.',
+    ],
+    stats: { cruise: 165, max: 255, turn: 50, roll: 230, hp: 90, missiles: 4, gun: 10 },
+    color: '#8f979c',
+  },
+  fa18e: {
+    id: 'fa18e',
+    name: 'F/A-18E Super Hornet',
+    origin: 'Mỹ',
+    maker: 'Boeing',
+    firstFlight: 1995,
+    role: 'Tiêm kích đa năng trên tàu sân bay',
+    topSpeed: 'Mach 1,8',
+    length: 18.3,
+    facts: [
+      'Tiêm kích chủ lực trên tàu sân bay Mỹ; đầu cánh gập lên để chiếm ít chỗ trên boong.',
+      'Lớn hơn khoảng 20% so với F/A-18 Hornet đời đầu, cửa hút gió hình chữ nhật thay cho hình chữ D.',
+      'Gờ gốc cánh rất lớn kéo dài tới buồng lái, hai đuôi đứng chếch ra ngoài.',
+    ],
+    stats: { cruise: 170, max: 260, turn: 51, roll: 215, hp: 115, missiles: 6, gun: 10 },
+    color: '#8c9399',
+  },
+  su27: {
+    id: 'su27',
+    /** Rắn hổ mang của Pugachev lần đầu trình diễn trước công chúng trên Su-27 (1989). */
+    supermaneuver: true,
+    name: 'Su-27',
+    origin: 'Liên Xô',
+    maker: 'Sukhoi',
+    firstFlight: 1977,
+    role: 'Tiêm kích chiếm ưu thế trên không hạng nặng',
+    topSpeed: 'Mach 2,35',
+    length: 21.9,
+    facts: [
+      'Phi công Viktor Pugachev trình diễn thế "rắn hổ mang" trên Su-27 tại triển lãm Paris năm 1989, từ đó thế này mang tên ông.',
+      'Bay xa khoảng 3.500 km chỉ bằng nhiên liệu trong thân, không cần thùng dầu phụ.',
+      'Là gốc của cả họ Su-30, Su-33, Su-34 và Su-35.',
+    ],
+    stats: { cruise: 178, max: 285, turn: 53, roll: 225, hp: 120, missiles: 6, gun: 12 },
+    color: '#9fb3c6',
+  },
+  kf21: {
+    id: 'kf21',
+    name: 'KF-21 Boramae',
+    origin: 'Hàn Quốc',
+    maker: 'KAI',
+    firstFlight: 2022,
+    role: 'Tiêm kích đa năng thế hệ 4,5',
+    topSpeed: 'Mach 1,8',
+    length: 16.9,
+    stealth: 0.2,
+    facts: [
+      'Bay lần đầu tháng 7 năm 2022, là tiêm kích phản lực đầu tiên Hàn Quốc tự phát triển.',
+      'Hình dáng góc cạnh giống máy bay tàng hình, nhưng bản đầu mang tên lửa bên ngoài, treo nửa chìm dưới bụng; khoang vũ khí trong để dành cho bản sau.',
+      'Dùng hai động cơ F414, cùng loại với F/A-18E Super Hornet.',
+    ],
+    stats: { cruise: 175, max: 275, turn: 52, roll: 230, hp: 110, missiles: 4, gun: 10 },
+    color: '#6f777d',
+  },
   gripen: {
     id: 'gripen',
     name: 'JAS 39C Gripen',
@@ -286,7 +357,10 @@ export const AIRCRAFT = {
 };
 
 /** Thứ tự trong nhà chứa: từ thế hệ cũ đến mới. */
-export const AIRCRAFT_ORDER = ['f5e', 'mig21', 'f16', 'gripen', 'j10c', 'mig29', 'f15c', 'su30', 'typhoon', 'rafale', 'su35', 'f35', 'f35b', 'j20', 'su57', 'f22'];
+export const AIRCRAFT_ORDER = [
+  'f5e', 'mig21', 'jf17', 'f16', 'gripen', 'j10c', 'mig29', 'fa18e', 'f15c', 'su27', 'su30',
+  'typhoon', 'rafale', 'kf21', 'su35', 'f35', 'f35b', 'j20', 'su57', 'f22',
+];
 
 /** Phe địch hư cấu, không gắn với quốc gia có thật. */
 export const ENEMY_FACTION = 'Liên minh Thép';
