@@ -1,6 +1,7 @@
 // HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
 
 import { ACE_NAMES, ARENA_R, MODS, PERKS, STREAK_WINDOW, fwdOf, radarRange } from './game.js';
+import { ESCORTEES } from './war.js';
 import { add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
 import { t } from './i18n.js';
@@ -12,10 +13,13 @@ const GOLD = '#ffd54a';
 const ALLY = '#5eead4';
 const PICK = { repair: ['#4ade80', '+'], missile: ['#fbbf24', 'TL'], overdrive: ['#60a5fa', '⚡'] };
 const enemyColor = (e) => (e.boss ? GOLD : e.kind === 'drone' || e.kind === 'cruise' ? '#ffb24d' : RED);
-const LABEL = { drone: 'UAV', bomber: 'OANH TẠC', awacs: '★ CẢNH BÁO SỚM', carrier: '★ TÀU SÂN BAY', destroyer: 'KHU TRỤC', cruise: 'TL HÀNH TRÌNH' };
+const LABEL = {
+  drone: 'UAV', bomber: 'OANH TẠC', awacs: '★ CẢNH BÁO SỚM', carrier: '★ TÀU SÂN BAY', destroyer: 'KHU TRỤC', cruise: 'TL HÀNH TRÌNH',
+  sam: 'TL PHÒNG KHÔNG', radar: 'RADAR', aaa: 'PHÁO PK', depot: 'KHO NHIÊN LIỆU', hangar: 'NHÀ CHỨA MB', command: '★ SỞ CHỈ HUY',
+};
 const enemyLabel = (e) => (e.ace ? `★ ${t(e.callsign)}` : LABEL[e.kind] ? t(LABEL[e.kind]) : e.name.split(' ')[0]);
 /** Độ lớn khung đánh dấu theo cỡ mục tiêu. */
-const MARK = { bomber: 16000, awacs: 20000, carrier: 60000, destroyer: 35000, cruise: 5000 };
+const MARK = { bomber: 16000, awacs: 20000, carrier: 60000, destroyer: 35000, cruise: 5000, sam: 12000, radar: 14000, aaa: 9000, depot: 22000, hangar: 26000, command: 30000 };
 const FONT = 'system-ui, -apple-system, sans-serif';
 
 export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene, keys }) {
@@ -129,7 +133,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
         diamond(ctx, s.x, s.y, r + 8 * k);
         ctx.fillStyle = RED;
         ctx.font = `800 ${11 * k}px ${FONT}`;
-        ctx.fillText(t('KHOÁ'), s.x, s.y - r - 14 * k);
+        ctx.fillText(t(e.ground ? 'KHOÁ · KHÔNG ĐỐI ĐẤT' : 'KHOÁ'), s.x, s.y - r - 14 * k);
       } else {
         // Vòng thu nhỏ dần trong lúc đang khoá.
         const prog = Math.min(1, p.lock.t / (p.lock.need ?? 1));
@@ -141,10 +145,47 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
       }
     }
   }
-  // Đồng đội: khung tròn xanh ngọc và tên.
+  // Khu mục tiêu của nhiệm vụ (đảo địch): hình thoi và khoảng cách, chỉ hướng ở mép màn hình.
+  if (g.op && !(g.op.kind === 'escort' && g.op.bombed)) {
+    const s = project({ x: g.op.x, y: 60, z: g.op.z }, w, h);
+    const d = Math.hypot(g.op.x - p.pos.x, g.op.z - p.pos.z);
+    if (s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h) edgeArrow(ctx, s, w, h, GOLD, k);
+    else if (d > 1200) {
+      ctx.strokeStyle = GOLD;
+      ctx.lineWidth = 1.5;
+      diamond(ctx, s.x, s.y, 12 * k);
+      ctx.fillStyle = GOLD;
+      ctx.font = `700 ${10 * k}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(t('KHU MỤC TIÊU {d} km', { d: (d / 1000).toFixed(1) }), s.x, s.y + 24 * k);
+    }
+  }
+  // Đồng đội: khung tròn xanh ngọc và tên. Oanh tạc cơ cần bảo vệ: có thanh máu, chỉ hướng khi ngoài màn hình.
   for (const a of g.allies) {
     const s = project(a.pos, w, h);
-    if (s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h) continue;
+    const off = s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h;
+    if (a.kind === 'escortee') {
+      if (off) {
+        edgeArrow(ctx, s, w, h, ALLY, k);
+        continue;
+      }
+      const f = Math.max(0, a.hp / a.maxHp);
+      ctx.strokeStyle = a.hitT != null && g.t - a.hitT < 0.3 ? RED : ALLY;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 14 * k, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fillRect(s.x - 20 * k, s.y + 18 * k, 40 * k, 3.5 * k);
+      ctx.fillStyle = f > 0.5 ? '#4ade80' : f > 0.25 ? '#facc15' : '#ef4444';
+      ctx.fillRect(s.x - 20 * k, s.y + 18 * k, 40 * k * f, 3.5 * k);
+      ctx.fillStyle = ALLY;
+      ctx.font = `700 ${10 * k}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`${t(a.name)} · ${ESCORTEES[a.type]?.name ?? ''}`, s.x, s.y + 32 * k);
+      continue;
+    }
+    if (off) continue;
     ctx.strokeStyle = ALLY;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -196,13 +237,15 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   // Cảnh báo.
   const blink = Math.floor(g.t * 4) % 2 === 0;
   const warns = [];
-  if (g.warn.missile) warns.push(t('TÊN LỬA ĐANG BÁM! THẢ MỒI NHIỆT'));
+  if (g.warn.samMissile) warns.push(t('TÊN LỬA PHÒNG KHÔNG! BAY THẤP, NẤP SAU NÚI'));
+  else if (g.warn.missile) warns.push(t('TÊN LỬA ĐANG BÁM! THẢ MỒI NHIỆT'));
+  else if (g.warn.sam) warns.push(t('RADAR PHÒNG KHÔNG KHOÁ! XUỐNG DƯỚI 70 M HOẶC NẤP SAU NÚI'));
   else if (g.warn.locked) warns.push(t('BỊ RADAR KHOÁ! RẼ GẮT ĐỂ THOÁT'));
   if (g.warn.low) warns.push(t('ĐỘ CAO THẤP, KÉO LÊN!'));
   if (g.warn.out) warns.push(t('NGOÀI VÙNG TÁC CHIẾN, ĐANG QUAY VỀ'));
   ctx.textAlign = 'center';
   warns.forEach((txt, i) => {
-    if (!blink && i === 0 && (g.warn.missile || g.warn.locked)) return;
+    if (!blink && i === 0 && (g.warn.missile || g.warn.locked || g.warn.sam)) return;
     ctx.font = `800 ${15 * k}px ${FONT}`;
     ctx.fillStyle = RED;
     ctx.fillText(txt, w / 2, h * 0.24 + i * 22 * k);
@@ -369,8 +412,12 @@ function drawTopBar(ctx, g, w, k) {
   ctx.fillText(String(g.score), w / 2, 22 * k);
   ctx.font = `600 ${11 * k}px ${FONT}`;
   ctx.fillStyle = '#cbd5e1';
-  const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến', awacs: 'Săn cảnh báo sớm', carrier: 'Săn tàu sân bay' };
-  ctx.fillText(t('Đợt {wave} · {mission} · Còn {n} địch', { wave: g.wave || 1, mission: MISSION[g.mission] ?? '', n: g.enemies.length }) + (g.mod ? t(' · Thử thách ngày: {name}', { name: MODS[g.mod].name }) : ''), w / 2, 42 * k);
+  const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến', awacs: 'Săn cảnh báo sớm', carrier: 'Săn tàu sân bay', escort: 'Hộ tống', sead: 'Chế áp phòng không', strike: 'Tấn công mặt đất' };
+  const op = g.op;
+  const extra = op?.kind === 'escort'
+    ? t(' · Oanh tạc cơ {n}/{total}', { n: op.total - op.lost, total: op.total }) + (op.bombed ? t(' · ĐÃ THẢ BOM, VỀ CĂN CỨ') : '')
+    : '';
+  ctx.fillText(t('Đợt {wave} · {mission} · Còn {n} địch', { wave: g.wave || 1, mission: MISSION[g.mission] ?? '', n: g.enemies.length }) + extra + (g.mod ? t(' · Thử thách ngày: {name}', { name: MODS[g.mod].name }) : ''), w / 2, 42 * k);
   // Thử thách phụ của đợt: tiến độ, đạt (xanh), hỏng (xám).
   const b = g.bonus;
   if (b) {
@@ -399,11 +446,12 @@ function drawTopBar(ctx, g, w, k) {
   }
 
   // Máu căn cứ khi có nhiệm vụ đánh chặn hoặc căn cứ đã bị đánh.
-  let barY = 54 * k;
+  // dưới dòng thử thách phụ (nếu có) để không đè chữ
+  let barY = (g.bonus ? 68 : 54) * k;
   const showBase = g.mission === 'intercept' || g.base.hp < g.base.max;
   if (showBase) {
     const bx = w / 2 - 80 * k;
-    const by = 54 * k;
+    const by = barY;
     const f = Math.max(0, g.base.hp / g.base.max);
     ctx.fillStyle = 'rgba(10,15,30,0.6)';
     ctx.beginPath();
@@ -490,14 +538,14 @@ function drawRadar(ctx, g, cx, cy, r) {
   }
   ctx.stroke();
   dot(0, 0, '#38bdf8', 8);
-  const DOT = { bomber: 8, awacs: 8, carrier: 11, destroyer: 8, cruise: 4 };
+  const DOT = { bomber: 8, awacs: 8, carrier: 11, destroyer: 8, cruise: 4, command: 8, hangar: 7, depot: 7 };
   // Địch tàng hình chỉ hiện khi đã vào tầm radar (F-22 phải tới rất gần).
   for (const e of g.enemies) {
     if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > radarRange(e, g)) continue;
     dot(e.pos.x, e.pos.z, enemyColor(e), e.ace ? 8 : DOT[e.kind] ?? 5);
   }
   for (const m of g.missiles) if (m.enemy) dot(m.pos.x, m.pos.z, '#fff', 3);
-  for (const a of g.allies) dot(a.pos.x, a.pos.z, ALLY, 5);
+  for (const a of g.allies) dot(a.pos.x, a.pos.z, ALLY, a.kind === 'escortee' ? 8 : 5);
   for (const it of g.pickups) dot(it.pos.x, it.pos.z, PICK[it.kind][0], 4);
   ctx.fillStyle = GREEN;
   ctx.beginPath();

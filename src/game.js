@@ -9,6 +9,10 @@ import { MANEUVERS, startManeuver, stepManeuver } from './maneuvers.js';
 import { groundHeight } from './islands.js';
 import { CINE, vtolPose } from './vtol.js';
 import { LEVELS, carrierCapable, startLanding, updateLanding } from './landing.js';
+import {
+  ESCORTEES, GROUND, GROUND_ARMOR, SAM, WAR_LINES, escorteeDown, groundDestroyed, groundUnit, guideSam, opBusy,
+  startEscort, startSead, startStrike, updateEscortOp, updateEscortee, updateGround,
+} from './war.js';
 
 /** Bán kính vùng tác chiến tính từ căn cứ (gốc toạ độ). */
 export const ARENA_R = 4500;
@@ -134,6 +138,9 @@ const BONUS_FOR = {
   awacs: ['noHit', 'fast', 'gun'],
   ace: ['noHit', 'gun', 'noMissile'],
   carrier: ['noHit', 'low'],
+  escort: ['noHit', 'gun', 'streak'],
+  sead: ['noHit', 'low'],
+  strike: ['noHit', 'low', 'gun'],
 };
 /** Biến thể của thử thách hằng ngày (cùng một biến thể cho mọi người chơi trong ngày). */
 export const MODS = {
@@ -143,7 +150,7 @@ export const MODS = {
 };
 
 /** Số đợt trong một vòng nhiệm vụ. */
-export const MISSION_CYCLE = 6;
+export const MISSION_CYCLE = 9;
 
 /** Cứ chừng này đợt thì phải về hạ cánh tiếp đạn (chiến dịch). */
 export const LAND_EVERY = 3;
@@ -201,6 +208,8 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     /** Căn cứ trên đảo ở gốc toạ độ: oanh tạc cơ lọt tới thì mất máu, hết máu là thua. */
     base: { hp: 100, max: 100 },
     mission: 'dogfight',
+    /** Nhiệm vụ mặt đất / hộ tống của đợt (war.js): { kind, x, z, R, ... } hoặc null. */
+    op: null,
     streak: { n: 0, until: 0 },
     bestStreak: 0,
     shots: 0,
@@ -306,6 +315,9 @@ function updateCine(g, dt) {
   g.nextWaveAt = g.t + 2;
 }
 
+/** Các hàm nội bộ cho war.js dùng (tránh xuất từng hàm lẻ). */
+export const warApi = () => ({ toast, radio, damagePlayer, steerToward, terrainSafe, formationFly });
+
 const rand = (g, lo, hi) => lo + g.rng() * (hi - lo);
 const pick = (g, arr) => arr[Math.floor(g.rng() * arr.length)];
 
@@ -341,8 +353,10 @@ export function step(g, input, dtRaw) {
   if (input.flare) dropFlares(g);
   if (input.evade) playerEvade(g, true);
   for (const e of g.enemies) updateEnemy(g, e, dt);
+  updateEscortOp(g);
   const wasLocked = g.warn.locked;
   g.warn.locked = g.enemies.some((e) => e.target === g.player && (e.lockT ?? 0) > ENEMY_LOCK.warn);
+  g.warn.sam = g.enemies.some((e) => e.kind === 'sam' && e.target === g.player && e.lockT > ENEMY_LOCK.warn);
   if (g.warn.locked && !wasLocked) g.events.push({ type: 'lockWarn' });
   updateMissiles(g, dt);
   updateFlares(g, dt);
@@ -350,7 +364,7 @@ export function step(g, input, dtRaw) {
   g.enemies = g.enemies.filter((e) => e.hp > 0 && !e.gone);
   updateWrecks(g, dt);
   for (const a of g.allies) updateAlly(g, a, dt);
-  g.allies = g.allies.filter((a) => a.hp > 0);
+  g.allies = g.allies.filter((a) => a.hp > 0 && !a.gone);
   updatePickups(g, dt);
   updatePerkEffects(g, dt);
   updateWaves(g);
@@ -581,7 +595,8 @@ function dropFlares(g) {
   playerEvade(g, false);
   // Tên lửa địch đang bám có khả năng cao bị mồi nhiệt đánh lừa.
   for (const m of g.missiles) {
-    if (m.enemy && m.target === p && dist(m.pos, p.pos) < 2500 && g.rng() < FLARE.decoy + 0.08 * L) {
+    // Tên lửa phòng không dẫn bằng radar: mồi nhiễu (thả cùng mồi nhiệt) ít tác dụng hơn.
+    if (m.enemy && m.target === p && dist(m.pos, p.pos) < 2500 && g.rng() < (FLARE.decoy + 0.08 * L) * (m.sam ? SAM.decoyK : 1)) {
       m.target = pick(g, made);
     }
   }
@@ -632,10 +647,16 @@ function enemyScore(e) {
   return FIGHTER_SCORE;
 }
 
+/** Gây sát thương cho địch hoặc đồng đội (dùng trong test và công cụ kiểm thử). */
+export function applyDamage(g, o, amount, by = 'gun') {
+  if (o.ally) damageAlly(g, o, amount);
+  else damageEnemy(g, o, amount, by);
+}
+
 function damageEnemy(g, e, amount, by) {
   if (e.hp <= 0) return;
   const byAlly = by.startsWith('ally');
-  if (e.ship) amount *= ARMOR[byAlly ? by.slice(4).toLowerCase() : by] ?? 1;
+  if (e.ship || e.ground) amount *= (e.ground ? GROUND_ARMOR : ARMOR)[byAlly ? by.slice(4).toLowerCase() : by] ?? 1;
   e.hp -= amount;
   e.hitT = g.t;
   if (!byAlly) g.hitMarkT = g.t;
@@ -657,6 +678,7 @@ function damageEnemy(g, e, amount, by) {
     const a = g.allies.find((o) => o.target === e);
     if (a) radio(g, a.name, pick(g, LINES.allyKill));
     if (e.ship) g.wrecks.push({ id: g.nextId++, type: e.type, pos: { ...e.pos }, yaw: e.yaw, t: 0, boomT: 0, len: e.size * 1.8 });
+    if (e.ground) groundDestroyed(g, e);
     if (g.player.lock.target === e) g.player.lock = { target: null, t: 0, locked: false };
     return;
   }
@@ -679,6 +701,7 @@ function damageEnemy(g, e, amount, by) {
   g.killMult = mult;
   const label = e.kind === 'drone' ? 'UAV' : e.ace ? e.callsign : e.name;
   if (e.ship) g.wrecks.push({ id: g.nextId++, type: e.type, pos: { ...e.pos }, yaw: e.yaw, t: 0, boomT: 0, len: e.size * 1.8 });
+  if (e.ground) groundDestroyed(g, e);
   toast(g, mult > 1 ? 'Hạ {label} +{pts} (liên hoàn x{mult})' : 'Hạ {label} +{pts}', 'good', { label, pts, mult });
   g.events.push({ type: 'explode', pos: { ...e.pos }, big: e.kind !== 'drone', by });
   const last = g.enemies.every((o) => o === e || o.hp <= 0 || o.gone);
@@ -698,14 +721,15 @@ function damageEnemy(g, e, amount, by) {
 function updateMissiles(g, dt) {
   const p = g.player;
   for (const m of g.missiles) {
-    m.speed = Math.min(MISSILE.speed, m.speed + 300 * dt);
+    if (m.sam) guideSam(g, m, dt);
+    else m.speed = Math.min(MISSILE.speed, m.speed + 300 * dt);
     const tgt = m.target;
     const alive = tgt && (tgt === p ? !g.over : tgt.life != null ? tgt.life > 0 : tgt.hp > 0);
     if (alive) {
       // Ngắm vượt trước một chút theo hướng bay của mục tiêu.
       const d = dist(tgt.pos, m.pos);
       const lead = tgt.vel ? scale(tgt.vel, Math.min(1, d / m.speed)) : tgt.yaw != null ? scale(fwdOf(tgt), tgt.speed * Math.min(1, d / m.speed)) : v3();
-      m.dir = rotateToward(m.dir, sub(add(tgt.pos, lead), m.pos), (m.enemy ? MISSILE.turnEnemy : MISSILE.turnPlayer) * dt);
+      m.dir = rotateToward(m.dir, sub(add(tgt.pos, lead), m.pos), (m.sam ? SAM.turn : m.enemy ? MISSILE.turnEnemy : MISSILE.turnPlayer) * dt);
       // Máy bay địch thả mồi nhiệt khi tên lửa của người chơi tới gần.
       if (!m.enemy && (tgt.kind === 'fighter' || tgt.kind === 'awacs') && !m.checked && d < 900) {
         m.checked = true;
@@ -723,7 +747,7 @@ function updateMissiles(g, dt) {
       m.life = 0;
       if (tgt === p) {
         m.hitPlayer = true;
-        damagePlayer(g, MISSILE.dmgEnemy);
+        damagePlayer(g, m.dmg ?? MISSILE.dmgEnemy);
         g.events.push({ type: 'explode', pos: { ...m.pos }, big: false });
         toast(g, 'Trúng tên lửa!', 'bad');
       } else if (tgt.ally) {
@@ -769,6 +793,7 @@ function updateMissiles(g, dt) {
   }
   g.missiles = g.missiles.filter((m) => m.life > 0);
   g.warn.missile = g.missiles.some((m) => m.enemy && m.target === p);
+  g.warn.samMissile = g.missiles.some((m) => m.sam && m.target === p);
 }
 
 function updateFlares(g, dt) {
@@ -836,6 +861,8 @@ export function spawnEnemy(g, kind, props = {}) {
       ...base, type: 'cruise', name: 'Tên lửa hành trình', speed: CRUISE.speed, hp: CRUISE.hp, score: CRUISE.score, size: 6,
       stats: { cruise: CRUISE.speed, max: CRUISE.speed, turn: 30, roll: 120 }, state: 'run',
     };
+  } else if (GROUND[kind]) {
+    e = groundUnit(g, base, kind);
   } else if (kind === 'drone') {
     e = { ...base, type: 'drone', name: 'UAV', speed: DRONE.speed, hp: DRONE.hp, stats: { cruise: DRONE.speed, max: DRONE.speed, turn: DRONE.turn, roll: 60 }, waypoint: null };
   } else {
@@ -1136,6 +1163,7 @@ function updateEnemy(g, e, dt) {
   if (e.ship) return updateShip(g, e, dt);
   if (e.kind === 'awacs') return updateAwacs(g, e, dt);
   if (e.kind === 'cruise') return updateCruise(g, e, dt);
+  if (e.ground) return updateGround(g, e, dt);
   if (e.state === 'escort' && !escortBreaks(g, e)) return formationFly(e, e.lead, dt);
   if (e.kind === 'drone') {
     // UAV bay tuần tra giữa các điểm ngẫu nhiên, không tấn công.
@@ -1164,9 +1192,12 @@ function updateEnemy(g, e, dt) {
 
   // Mục tiêu: thường là người chơi, đôi khi quay sang đồng đội.
   e.retargetT = (e.retargetT ?? 0) - dt;
-  if (e.retargetT <= 0 || (e.target && e.target !== p && e.target.hp <= 0)) {
+  if (e.retargetT <= 0 || (e.target && e.target !== p && (e.target.hp <= 0 || e.target.gone))) {
     e.retargetT = rand(g, 8, 14);
-    e.target = g.allies.length && g.rng() < 0.35 ? pick(g, g.allies) : p;
+    // Có oanh tạc cơ phe ta trên trời: địch ưu tiên lao vào chúng.
+    const prey = g.allies.filter((a) => a.kind === 'escortee' && a.hp > 0 && !a.gone);
+    const wing = g.allies.filter((a) => a.kind === 'ally');
+    e.target = prey.length && g.rng() < 0.6 ? pick(g, prey) : wing.length && g.rng() < 0.35 ? pick(g, wing) : p;
   }
   const T = e.target ?? p;
   const toP = sub(T.pos, e.pos);
@@ -1253,12 +1284,16 @@ function updateEnemy(g, e, dt) {
 export function waveSpec(n) {
   const c = ((n - 1) % MISSION_CYCLE) + 1;
   const round = Math.floor((n - 1) / MISSION_CYCLE);
-  const w = { type: 'dogfight', drones: 0, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0 };
+  const w = { type: 'dogfight', drones: 0, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0, sams: 0, targets: 0, escort: null, round };
   if (c === 1) return { ...w, drones: 4, fighters: Math.min(6, round * 2) };
   if (c === 2) return { ...w, drones: 2, fighters: Math.min(6, 1 + round * 2) };
   if (c === 3) return { ...w, type: 'intercept', bombers: 2 + round, escorts: 2 + round };
-  if (c === 4) return { ...w, type: 'awacs', awacs: 1, escorts: 2 + round, drones: 1 };
-  if (c === 5) return { ...w, type: 'ace', drones: 2, fighters: round, ace: 1 };
+  // Hộ tống: vòng chẵn B-1B, vòng lẻ B-2.
+  if (c === 4) return { ...w, type: 'escort', escort: round % 2 ? 'b2' : 'b1b', fighters: Math.min(6, 2 + round) };
+  if (c === 5) return { ...w, type: 'sead', sams: Math.min(5, 2 + round), fighters: Math.min(3, round) };
+  if (c === 6) return { ...w, type: 'awacs', awacs: 1, escorts: 2 + round, drones: 1 };
+  if (c === 7) return { ...w, type: 'strike', targets: Math.min(7, 5 + round), sams: Math.min(3, 1 + round), fighters: Math.min(3, round) };
+  if (c === 8) return { ...w, type: 'ace', drones: 2, fighters: round, ace: 1 };
   return { ...w, type: 'carrier', carrier: 1, destroyers: Math.min(3, 2 + round), fighters: 1 + round };
 }
 
@@ -1299,15 +1334,17 @@ function spawnAce(g) {
 
 function updateWaves(g) {
   if (g.over) return;
-  if (g.nextWaveAt == null && g.enemies.length === 0) {
-    // Hết địch: thưởng điểm, hồi một phần máu, nạp lại tên lửa.
+  if (g.nextWaveAt == null && g.enemies.length === 0 && !opBusy(g)) {
+    // Hết địch: thưởng điểm, hồi một phần máu, nạp lại tên lửa. Hộ tống thất bại thì không có thưởng.
     const p = g.player;
-    const bonus = 200 * g.wave;
+    const failed = !!g.op?.failed;
+    const bonus = failed ? 0 : 200 * g.wave;
     g.score += bonus;
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3);
     p.missiles = p.maxMissiles;
     g.lowSaid = false;
-    toast(g, 'Hoàn thành đợt {wave} +{bonus}', 'good', { wave: g.wave, bonus });
+    if (failed) toast(g, 'Kết thúc đợt {wave}', 'info', { wave: g.wave });
+    else toast(g, 'Hoàn thành đợt {wave} +{bonus}', 'good', { wave: g.wave, bonus });
     const extra = bonusFinish(g);
     g.events.push({ type: 'wave_clear', wave: g.wave });
     g.nextWaveAt = g.t + 4;
@@ -1328,6 +1365,10 @@ function updateWaves(g) {
     for (let i = 0; i < Math.round(w.drones * more); i++) spawnEnemy(g, 'drone');
     for (let i = 0; i < Math.round(w.fighters * more); i++) spawnEnemy(g, 'fighter');
     g.escortBroke = false;
+    g.op = null;
+    if (w.escort) startEscort(g, w);
+    if (w.type === 'sead') startSead(g, w);
+    if (w.type === 'strike') startStrike(g, w);
     if (w.bombers) spawnFormation(g, spawnEnemy(g, 'bomber'), w.bombers - 1, w.escorts);
     if (w.awacs) spawnFormation(g, spawnEnemy(g, 'awacs'), 0, w.escorts);
     if (w.carrier) spawnCarrierGroup(g, w.destroyers);
@@ -1337,9 +1378,12 @@ function updateWaves(g) {
     else if (w.type === 'awacs') toast(g, 'Đợt {wave} – SĂN MÁY BAY CẢNH BÁO SỚM: hạ nó trước khi nó tháo chạy!', 'warn', { wave: g.wave });
     else if (w.type === 'carrier') toast(g, 'Đợt {wave} – SĂN TÀU SÂN BAY: đánh chìm cụm tàu địch. Bay sát mặt biển để tránh pháo!', 'warn', { wave: g.wave });
     else if (w.type === 'ace') toast(g, 'Đợt {wave} – ÁT CHỦ BÀI "{callsign}" xuất hiện!', 'warn', { wave: g.wave, callsign: ace.callsign });
-    radio(g, CMD, pick(g, LINES[w.type]));
+    else if (w.type === 'escort') toast(g, 'Đợt {wave} – HỘ TỐNG: đưa 2 oanh tạc cơ {name} tới mục tiêu và về căn cứ an toàn!', 'warn', { wave: g.wave, name: ESCORTEES[w.escort].name });
+    else if (w.type === 'sead') toast(g, 'Đợt {wave} – CHẾ ÁP PHÒNG KHÔNG: phá radar và {n} bệ tên lửa trên đảo địch!', 'warn', { wave: g.wave, n: w.sams });
+    else if (w.type === 'strike') toast(g, 'Đợt {wave} – TẤN CÔNG MẶT ĐẤT: phá sở chỉ huy, kho nhiên liệu và nhà chứa máy bay!', 'warn', { wave: g.wave });
+    radio(g, CMD, pick(g, LINES[w.type] ?? WAR_LINES[w.type]));
     if (ace) g.aceTauntAt = g.t + 4.5;
-    else toast(g, w.fighters ? 'Đợt {wave}: {fighters} tiêm kích, {drones} UAV' : 'Đợt {wave}: {drones} UAV', 'warn', { wave: g.wave, fighters: w.fighters, drones: w.drones });
+    else if (w.type === 'dogfight' || w.type === 'intercept' || w.type === 'awacs' || w.type === 'carrier') toast(g, w.fighters ? 'Đợt {wave}: {fighters} tiêm kích, {drones} UAV' : 'Đợt {wave}: {drones} UAV', 'warn', { wave: g.wave, fighters: w.fighters, drones: w.drones });
     g.events.push({ type: 'wave', wave: g.wave, mission: w.type });
     ensureAllies(g);
     bonusStart(g);
@@ -1464,7 +1508,7 @@ function ensureAllies(g) {
   const want = lv(g, 'wingman');
   const p = g.player;
   const pool = AIRCRAFT_ORDER.filter((id) => !AIRCRAFT[id].stovl);
-  for (let i = g.allies.length; i < want; i++) {
+  for (let i = g.allies.filter((a) => a.kind === 'ally').length; i < want; i++) {
     const name = ALLY_NAMES.find((n) => !g.allies.some((a) => a.name === n)) ?? ALLY_NAMES[0];
     const spec = AIRCRAFT[pick(g, pool)];
     const idx = ALLY_NAMES.indexOf(name);
@@ -1487,10 +1531,12 @@ function damageAlly(g, a, amount) {
   if (a.hp > 0) return;
   g.events.push({ type: 'explode', pos: { ...a.pos }, big: true });
   toast(g, '{name} bị bắn hạ!', 'bad', { name: a.name });
-  radio(g, a.name, pick(g, LINES.allyDown), 1);
+  if (a.kind === 'escortee') escorteeDown(g, a);
+  else radio(g, a.name, pick(g, LINES.allyDown), 1);
 }
 
 function updateAlly(g, a, dt) {
+  if (a.kind === 'escortee') return updateEscortee(g, a, dt);
   const p = g.player;
   if (!a.target || a.target.hp <= 0 || a.target.gone || !g.enemies.includes(a.target)) {
     // địch gần đồng đội nhất, trong phạm vi 5 km quanh người chơi
@@ -1498,7 +1544,7 @@ function updateAlly(g, a, dt) {
     let bd = Infinity;
     for (const e of g.enemies) {
       if (dist(e.pos, p.pos) > 5000) continue;
-      const d = dist(e.pos, a.pos) * (e.ship ? 1.6 : 1);
+      const d = dist(e.pos, a.pos) * (e.ship || e.ground ? 1.6 : 1);
       if (d < bd) {
         bd = d;
         best = e;
@@ -1514,8 +1560,8 @@ function updateAlly(g, a, dt) {
   const toT = sub(t.pos, a.pos);
   const d = len(toT);
   const v = fwdOf(a);
-  let want = t.ship ? sub(add(t.pos, v3(0, Math.min(400, d * 0.25), 0)), a.pos) : sub(add(t.pos, scale(fwdOf(t), (t.speed ?? 0) * clamp(d / 700, 0, 1.5))), a.pos);
-  if (d < 180 && !t.ship) want = v;
+  let want = t.ship || t.ground ? sub(add(t.pos, v3(0, Math.min(400, d * 0.25), 0)), a.pos) : sub(add(t.pos, scale(fwdOf(t), (t.speed ?? 0) * clamp(d / 700, 0, 1.5))), a.pos);
+  if (d < 180 && !t.ship && !t.ground) want = v;
   if (a.pos.y < 200) want = add(norm(want), v3(0, 0.9, 0));
   want = terrainSafe(a, want, 250);
   if (Math.hypot(a.pos.x, a.pos.z) > ARENA_R) want = add(norm(want), norm(v3(-a.pos.x, 0, -a.pos.z)));

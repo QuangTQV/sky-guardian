@@ -53,6 +53,10 @@ export const LIVERY = {
   // Phe địch hư cấu: xám than hai tông, mép đuôi đỏ
   enemy: { pattern: 1, c: ['#4a4f55', '#373c41'], under: '#61666b', scale: 2.6, rough: 0.5, accent: '#8f2621' },
   drone: { pattern: 0, c: ['#bfc3c7'], under: '#c9cdd0', rough: 0.55 },
+  // B-2: xám sẫm một màu, lớp phủ hấp thụ radar
+  b2: { pattern: 0, c: ['#4a5056'], under: '#4e545a', rough: 0.62, coat: 0.12 },
+  // B-1B: xám sẫm một màu (gunship gray)
+  b1b: { pattern: 0, c: ['#50565b'], under: '#575d62', rough: 0.55 },
 };
 
 const GLSL = /* glsl */ `

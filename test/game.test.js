@@ -126,7 +126,7 @@ test('bay ra ngoài vùng tác chiến thì tự quay về', () => {
 });
 
 test('các đợt: đợt 1 chỉ có UAV, hết địch thì sang đợt mới và nạp lại vũ khí', () => {
-  assert.deepEqual(waveSpec(1), { type: 'dogfight', drones: 4, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0 });
+  assert.deepEqual(waveSpec(1), { type: 'dogfight', drones: 4, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0, sams: 0, targets: 0, escort: null, round: 0 });
   assert.ok(waveSpec(MISSION_CYCLE + 2).fighters >= 3);
   const g = createGame({ plane: 'mig21', seed: 1, perks: false });
   run(g, 2.5);
@@ -193,14 +193,14 @@ test('máy bay tàng hình: địch khó khoá hơn; người chơi tàng hình 
 import { ACE_NAMES, STREAK_WINDOW } from '../src/game.js';
 import { ISLANDS, groundHeight } from '../src/islands.js';
 
-test('các đợt lặp theo vòng: đợt 3 đánh chặn oanh tạc cơ, đợt 5 có át chủ bài', () => {
+test('các đợt lặp theo vòng: đợt 3 đánh chặn oanh tạc cơ, đợt 8 có át chủ bài', () => {
   assert.equal(waveSpec(3).type, 'intercept');
   assert.ok(waveSpec(3).bombers >= 2);
-  assert.equal(waveSpec(5).type, 'ace');
-  assert.equal(waveSpec(5).ace, 1);
-  assert.ok(waveSpec(9).bombers > waveSpec(3).bombers, 'vòng sau đông hơn');
+  assert.equal(waveSpec(8).type, 'ace');
+  assert.equal(waveSpec(8).ace, 1);
+  assert.ok(waveSpec(MISSION_CYCLE + 3).bombers > waveSpec(3).bombers, 'vòng sau đông hơn');
   const g = createGame({ plane: 'f16', seed: 7 });
-  g.wave = 4;
+  g.wave = 7;
   g.nextWaveAt = 0;
   step(g, idle, 1 / 60);
   const ace = g.enemies.find((e) => e.ace);
@@ -330,10 +330,10 @@ test('đường bay cất/hạ cánh liền mạch, không giật', () => {
 
 // ---------- màn chơi đa dạng ----------
 
-test('vòng nhiệm vụ đủ 6 loại màn và lặp lại', () => {
+test('vòng nhiệm vụ đủ 9 loại màn và lặp lại', () => {
   const types = Array.from({ length: MISSION_CYCLE }, (_, i) => waveSpec(i + 1).type);
-  assert.deepEqual(types, ['dogfight', 'dogfight', 'intercept', 'awacs', 'ace', 'carrier']);
-  assert.equal(waveSpec(MISSION_CYCLE + 4).type, 'awacs');
+  assert.deepEqual(types, ['dogfight', 'dogfight', 'intercept', 'escort', 'sead', 'awacs', 'strike', 'ace', 'carrier']);
+  assert.equal(waveSpec(MISSION_CYCLE + 6).type, 'awacs');
 });
 
 /** Chạy đợt thứ n (đặt người chơi ở chỗ an toàn, ra lệnh sinh đợt ngay). */
@@ -367,7 +367,7 @@ test('đánh chặn: oanh tạc cơ đi theo tổ, hộ tống giữ đội hìn
 });
 
 test('máy bay cảnh báo sớm bay vòng, thấy người chơi thì tháo chạy, thoát được thì biến mất', () => {
-  const g = startWave(4);
+  const g = startWave(6);
   const aw = g.enemies.find((e) => e.kind === 'awacs');
   assert.ok(aw && aw.boss);
   g.player.pos = v3(-aw.center.x, 3000, -aw.center.z); // phía đối diện vùng tác chiến
@@ -386,7 +386,7 @@ test('máy bay cảnh báo sớm bay vòng, thấy người chơi thì tháo ch�
 });
 
 test('săn tàu sân bay: cụm tàu ở trên biển, pháo ít tác dụng, tên lửa đánh chìm được', () => {
-  const g = startWave(6);
+  const g = startWave(9);
   const ships = g.enemies.filter((e) => e.ship);
   assert.equal(ships.filter((e) => e.kind === 'carrier').length, 1);
   assert.equal(ships.filter((e) => e.kind === 'destroyer').length, 2);

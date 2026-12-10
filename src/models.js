@@ -160,7 +160,7 @@ function jet(spec) {
   }
 
   details(P, spec);
-  surfaces(P, spec);
+  if (!spec.noSurf) surfaces(P, spec);
   sensors(P, spec);
   if (spec.canopy) canopySill(P, spec.canopy);
 
@@ -830,7 +830,60 @@ const kf21 = () => jet({
 });
 const su27 = () => flanker(false);
 
-const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, gripen, j10c, mig29, f15c, typhoon, j20, jf17, fa18e, kf21, su27, drone, bomber, awacs };
+// ---------- oanh tạc cơ phe ta (nhiệm vụ hộ tống, war.js) ----------
+
+/**
+ * B-2 Spirit (dài 21 m, sải 52,4 m, cao 5,2 m): cánh bay không đuôi, mép trước xuôi 33°, mép sau răng cưa
+ * (giữa nhọn ra sau, hai khấc lõm ngay sau miệng phụt rồi một mũi nhọn, ra đầu cánh thì vát về trước).
+ * Bốn động cơ chìm trong hai bướu lưng, cửa hút gió trên lưng, miệng phụt dạng rãnh trên mặt cánh.
+ */
+const b2 = () => jet({
+  body: [[-10.5, 0.05, 0.03, 0.03], [-9.6, 1.1, 0.42, 0.32, 0, 2.2], [-7.8, 2.0, 0.92, 0.55, 0, 2.4], [-5, 2.7, 1.2, 0.68, 0, 2.6], [-1.5, 2.9, 1.15, 0.68, 0, 2.6], [2.5, 2.5, 0.85, 0.55, 0, 2.5], [6.5, 1.5, 0.4, 0.32, 0, 2.4], [9.8, 0.4, 0.08, 0.08]],
+  pods: [{
+    st: [[-3.3, 0.85, 0.32, 0.08, 0.62, 3], [-2.2, 1.05, 0.5, 0.25, 0.5, 2.6], [2, 1.15, 0.48, 0.28, 0.42, 2.5], [5.6, 0.85, 0.22, 0.2, 0.3, 2.4], [7.4, 0.3, 0.04, 0.04, 0.22]],
+    mirror: true, open: true, x: 4.3,
+  }],
+  canopy: [[-8.4, 0.02, 0.02, 0.02, 0.78], [-8.0, 0.7, 0.26, 0.05, 0.78], [-7.2, 0.88, 0.32, 0.05, 0.84], [-6.5, 0.55, 0.12, 0.05, 0.9]],
+  frames: [-7.6],
+  wings: [[
+    [0, -10.5, 10.3, 0, 0.055],
+    [5.0, -7.25, 6.7, 0, 0.055],
+    [10.8, -3.5, 10.3, 0, 0.05],
+    [26.2, 6.5, 7.4, 0, 0.03],
+  ]],
+  noSurf: true,
+  extra(P) {
+    // rãnh xả khí phía sau hai bướu động cơ, nằm trên mặt cánh ngay trước khấc lõm
+    for (const sx of [-1, 1]) {
+      P.dark.push(new THREE.BoxGeometry(1.7, 0.08, 1.6).translate(sx * 4.3, 0.36, 6.0));
+      P.frame.push(new THREE.BoxGeometry(1.9, 0.05, 0.2).translate(sx * 4.3, 0.4, 6.85));
+    }
+  },
+});
+
+/**
+ * B-1B Lancer (dài 44,5 m, sải 41,8 m xoè / 24,1 m cụp, cao 10,4 m): thân dài hoà vào gốc cánh cố định,
+ * cánh cụp xoè (dựng ở góc xuôi trung bình), bốn động cơ trong hai bầu dưới gốc cánh, đuôi ngang xoay
+ * toàn bộ gắn thấp trên đuôi đứng, hai cánh nhỏ giảm rung ở mũi.
+ */
+const b1b = () => jet({
+  body: [[-22.2, 0.02], [-21, 0.45, 0.45, 0.4], [-19, 0.95, 0.95, 0.8], [-16, 1.35, 1.25, 1.1, 0, 2.2], [-12, 1.6, 1.4, 1.3, 0, 2.4], [-6, 2.0, 1.45, 1.4, 0, 2.6], [0, 2.3, 1.4, 1.4, 0, 2.6], [6, 2.0, 1.3, 1.3, 0, 2.5], [12, 1.5, 1.2, 1.1, 0.1, 2.3], [17, 1.0, 1.0, 0.8, 0.3, 2.2], [21, 0.5, 0.6, 0.4, 0.5], [22.3, 0.15, 0.2, 0.15, 0.6]],
+  radome: 3,
+  pods: [{ st: [[-3.5, 1.0, 0.55, 0.55, -1.95, 4], [-2, 1.15, 0.66, 0.66, -1.95, 4], [5, 1.15, 0.62, 0.62, -1.95, 3.5], [8.4, 1.05, 0.55, 0.55, -1.95, 3]], mirror: true, open: true, x: 3.2 }],
+  canopy: [[-17.8, 0.02, 0.02, 0.02, 1.1], [-17.2, 0.9, 0.35, 0.05, 1.15], [-16.2, 1.05, 0.45, 0.05, 1.2], [-15.0, 0.6, 0.2, 0.05, 1.3]],
+  frames: [-16.9, -16.3],
+  wings: [
+    [[1.5, -11, 6, 0, 0.06], [6.8, -2.5, 5, 0.05, 0.05]],
+    [[6.6, -2.0, 3.6, 0.1, 0.05], [17.5, 7.6, 9.6, 0.4, 0.035]],
+    [[0.4, 16.5, 21.5, 2.0, 0.04], [7.2, 20.5, 22.6, 2.0, 0.035]],
+    [[1.0, -18.3, -17.4, -0.2, 0.04], [2.0, -17.8, -17.3, -0.5, 0.04]],
+  ],
+  fins: [{ sec: [[-0.5, 12.5, 22.0, 0.045], [7.5, 19.5, 23.0, 0.04]], y: 1.0 }],
+  nozzles: [{ x: 2.62, y: -1.95, z: 8.35, r: 0.47, len: 0.9, petals: 14 }, { x: 3.78, y: -1.95, z: 8.35, r: 0.47, len: 0.9, petals: 14 }],
+  pitot: [-22.2, 0, 0.8],
+});
+
+const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, gripen, j10c, mig29, f15c, typhoon, j20, jf17, fa18e, kf21, su27, drone, bomber, awacs, b2, b1b };
 
 // Sơn theo từng loại (không có phù hiệu quốc gia). Kính phủ vàng cho các loại có lớp phủ thật.
 const GOLD_GLASS = new Set(['f16', 'f22', 'f35', 'f35b', 'j20', 'fa18e', 'kf21']);
@@ -913,7 +966,7 @@ export function aircraftModel(type, color, enemy = false) {
   if (type === 'f35b') stovlRig(g, matFor.paint);
   bakeAO(g, `${type}:${enemy}`);
   // Càng đáp thêm sau khi tính bóng khuất: lúc bay càng thu, không được làm tối bụng máy bay.
-  if (!enemy && type !== 'drone' && type !== 'f35b') gearRig(g, box, type);
+  if (!enemy && type !== 'drone' && type !== 'f35b' && type !== 'b2' && type !== 'b1b') gearRig(g, box, type);
   g.userData.tips = [right.clone(), right.clone().setX(-right.x)];
   g.userData.lights = lights;
   return g;
@@ -1601,6 +1654,110 @@ export function baseModel() {
     h.rotation.y = Math.PI / 2;
     h.position.set(110, 30, -300 + i * 90);
     g.add(h);
+  }
+  return g;
+}
+
+// ---------- mục tiêu mặt đất của địch (hư cấu, nhiệm vụ chế áp phòng không và tấn công mặt đất) ----------
+
+const GROUND_MATS = () => ({
+  olive: mat('#565b45', { roughness: 0.8, metalness: 0.15 }),
+  dark: mat('#2b2e2a', { roughness: 0.85, metalness: 0.2 }),
+  tire: mat('#151515', { roughness: 0.95, metalness: 0 }),
+  can: mat('#6a6f58', { roughness: 0.7, metalness: 0.2 }),
+  concrete: mat('#8e9088', { roughness: 0.95, metalness: 0 }),
+  tank: mat('#a9adaa', { roughness: 0.55, metalness: 0.35 }),
+  sand: mat('#8b7d5c', { roughness: 1, metalness: 0 }),
+  glass: mat('#1d2a33', { roughness: 0.2, metalness: 0.6 }),
+  burnt: mat('#1a1918', { roughness: 1, metalness: 0 }),
+});
+
+/** Xe tải 6 bánh: thân, cabin, bánh. Gốc ở mặt đất, mũi về -z. */
+function truck(P, len = 9, w = 2.5) {
+  P.olive.push(box(w, 1.2, len, 0, 1.6, 0.5), box(w, 1.6, 2.2, 0, 2.0, -len / 2 + 0.6));
+  P.glass.push(box(w * 0.9, 0.6, 0.05, 0, 2.4, -len / 2 - 0.52));
+  for (const z of [-len / 2 + 1.2, len * 0.1, len / 2 - 0.8]) {
+    for (const sx of [-1, 1]) P.tire.push(new THREE.CylinderGeometry(0.55, 0.55, 0.45, 12).rotateZ(Math.PI / 2).translate(sx * (w / 2 - 0.1), 0.55, z));
+  }
+}
+
+/**
+ * Mô hình mục tiêu mặt đất theo loại (war.js GROUND). wrecked: xác cháy đen, sập thấp.
+ * userData.turret: phần xoay theo hướng ngắm (bệ phóng, pháo); userData.spin: ăng-ten radar quay.
+ */
+export function groundModel(type, wrecked = false) {
+  const M = GROUND_MATS();
+  const P = { olive: [], dark: [], tire: [], can: [], concrete: [], tank: [], sand: [], glass: [] };
+  const T = { olive: [], dark: [], can: [] };
+  let spinGeo = null;
+  if (type === 'sam') {
+    truck(P, 10);
+    // bệ phóng 4 ống chứa tên lửa nghiêng lên, xoay theo hướng ngắm
+    const tilt = 0.75;
+    for (const [x, y] of [[-0.55, 0], [0.55, 0], [-0.55, 1.0], [0.55, 1.0]]) {
+      T.can.push(new THREE.CylinderGeometry(0.42, 0.42, 7, 12).rotateX(tilt - Math.PI / 2).translate(x, 3.6 + y + Math.sin(tilt) * 0.5, 1.6));
+    }
+    T.dark.push(box(2.4, 0.4, 2, 0, 2.5, 2.6));
+  } else if (type === 'radar') {
+    P.olive.push(box(3, 2.6, 7, 0, 1.3, 0));
+    P.dark.push(new THREE.CylinderGeometry(0.35, 0.45, 6, 10).translate(0, 5.6, 0));
+    spinGeo = mergeGeos([box(9, 3.2, 0.35, 0, 0, 0).rotateX(-0.25), box(0.6, 0.6, 1.2, 0, -0.4, 0.5)]);
+  } else if (type === 'aaa') {
+    // ụ bao cát tròn, giữa là pháo hai nòng xoay
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      P.sand.push(box(2.6, 1.1, 1.0, Math.sin(a) * 5, 0.55, Math.cos(a) * 5, a));
+    }
+    T.olive.push(new THREE.CylinderGeometry(1.4, 1.6, 1.2, 14).translate(0, 1.1, 0), box(2.2, 1.4, 2.2, 0, 2.2, 0.2));
+    for (const sx of [-0.45, 0.45]) T.dark.push(new THREE.CylinderGeometry(0.12, 0.14, 4.5, 8).rotateX(Math.PI / 2 - 0.6).translate(sx, 3.6, -1.6));
+  } else if (type === 'depot') {
+    // ba bồn chứa nhiên liệu nắp vòm, đường ống nối
+    for (const [x, z] of [[-9, -4], [0, 5], [9, -4]]) {
+      P.tank.push(new THREE.CylinderGeometry(5.5, 5.5, 8, 24).translate(x, 4, z));
+      P.tank.push(new THREE.SphereGeometry(5.5, 24, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.25, 1).translate(x, 8, z));
+      P.dark.push(new THREE.CylinderGeometry(5.6, 5.6, 0.35, 24).translate(x, 2.2, z));
+    }
+    P.dark.push(new THREE.CylinderGeometry(0.35, 0.35, 18, 8).rotateZ(Math.PI / 2).translate(0, 1, -4));
+    P.concrete.push(box(30, 0.4, 22, 0, 0.2, 0));
+  } else if (type === 'hangar') {
+    // nhà chứa máy bay kiên cố: vòm bê tông nửa trụ, cửa trước tối
+    P.concrete.push(new THREE.CylinderGeometry(10, 10, 26, 24, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0, 0));
+    P.dark.push(new THREE.CylinderGeometry(9.6, 9.6, 0.3, 24, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0, -13.05));
+    P.concrete.push(box(22, 0.4, 34, 0, 0.2, -3));
+  } else {
+    // sở chỉ huy: khối bê tông hai tầng, cột ăng-ten, vòm radar nhỏ
+    P.concrete.push(box(24, 6, 16, 0, 3, 0), box(12, 3.5, 9, 3, 7.7, 1));
+    P.glass.push(box(10, 1, 0.1, 3, 8, -3.55));
+    for (const [x, h] of [[-9, 16], [-6, 12]]) P.dark.push(new THREE.CylinderGeometry(0.18, 0.28, h, 6).translate(x, 6 + h / 2, -4));
+    P.tank.push(new THREE.SphereGeometry(2.2, 16, 10).translate(7, 10.6, 3));
+  }
+  const g = new THREE.Group();
+  const add = (list, m, parent = g) => {
+    if (!list.length) return null;
+    const mesh = new THREE.Mesh(mergeGeos(list), wrecked ? M.burnt : m);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  for (const [k, list] of Object.entries(P)) add(list, M[k]);
+  if (T.olive.length || T.dark.length || T.can.length) {
+    const turret = new THREE.Group();
+    for (const [k, list] of Object.entries(T)) add(list, M[k], turret);
+    g.add(turret);
+    g.userData.turret = turret;
+  }
+  if (spinGeo) {
+    const spin = new THREE.Group();
+    spin.position.y = 9;
+    add([spinGeo], M.dark, spin);
+    g.add(spin);
+    g.userData.spin = spin;
+  }
+  // xác: sập thấp, nghiêng lệch
+  if (wrecked) {
+    g.scale.set(1, 0.35, 1);
+    g.rotation.z = 0.08;
   }
   return g;
 }

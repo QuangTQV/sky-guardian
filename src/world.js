@@ -3,6 +3,7 @@
 
 import * as THREE from '../vendor/three/three.module.js';
 import { fwdOf } from './game.js';
+import { GROUND } from './war.js';
 import { AIRCRAFT } from './aircraft.js';
 import * as Mo from './models.js';
 import { createSky, PRESETS } from './gfx/sky.js';
@@ -271,6 +272,7 @@ export function createWorld(canvas) {
   }
   const alive = new Set();
   const makeEnemy = (e) => {
+    if (e.ground) return Mo.groundModel(e.type);
     if (e.ship) return Mo.shipModel(e.type);
     if (e.kind === 'cruise') return Mo.cruiseModel();
     const m = Mo.aircraftModel(e.type, '#888', true);
@@ -285,7 +287,13 @@ export function createWorld(canvas) {
   const DARK_SMOKE = [0.12, 0.12, 0.13];
   // Rung camera: biên độ (m) tắt dần, cộng dồn khi trúng đạn hay có vụ nổ gần.
   let shake = 0;
+  // Sự kiện hẹn giờ (chuỗi nổ của loạt bom): { at, e }
+  const delayed = [];
   function fx(e) {
+    if (e.delay) {
+      delayed.push({ at: time + e.delay, e: { ...e, delay: 0 } });
+      return;
+    }
     if (e.type === 'touchdown') {
       // Bánh xe chạm: khói lốp trắng xám bung ra hai bên.
       const n = Math.min(14, 4 + Math.round(e.sink * 2));
@@ -477,6 +485,18 @@ export function createWorld(canvas) {
     }
   }
 
+  /** Mục tiêu mặt đất: đặt trên nền đất (điểm ngắm cao hơn nền `aim`), bệ phóng / pháo xoay theo hướng ngắm, radar quay. */
+  function placeGround(o, e, t) {
+    o.position.set(e.pos.x, e.pos.y - (GROUND[e.kind]?.aim ?? 0), e.pos.z);
+    o.rotation.set(0, -e.yaw, 0);
+    const tu = o.userData.turret;
+    if (tu) {
+      const d = -((e.aimYaw ?? e.yaw) - e.yaw) - tu.rotation.y;
+      tu.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * 0.1;
+    }
+    if (o.userData.spin) o.userData.spin.rotation.y = t * 1.4;
+  }
+
   /** Tàu chạy: bọt trắng ở mũi và vệt sóng sau đuôi; tên lửa hành trình kéo vệt khói mỏng. */
   const FOAM = [0.93, 0.95, 0.97];
   function shipFx(g, dt) {
@@ -602,12 +622,16 @@ export function createWorld(canvas) {
       objects.clear();
       smoke.clear();
       fire.clear();
+      delayed.length = 0;
       for (const t of trails) t.clear();
       current = g;
       setPreset(PRESET_NAMES[Math.floor(rnd() * PRESET_NAMES.length)]);
     }
     time += dt;
     U.uTime.value = time;
+    for (let i = delayed.length - 1; i >= 0; i--) {
+      if (time >= delayed[i].at) fx(delayed.splice(i, 1)[0].e);
+    }
     const p = g.player;
     setPlayer(g.spec.id);
     placePlane(playerModel, p, g.t);
@@ -622,11 +646,11 @@ export function createWorld(canvas) {
 
     landingScene(g);
     alive.clear();
-    sync(g.enemies, makeEnemy, (o, e) => placePlane(o, e, g.t), alive);
+    sync(g.enemies, makeEnemy, (o, e) => (e.ground ? placeGround(o, e, g.t) : placePlane(o, e, g.t)), alive);
     shipFx(g, dt);
     // Đồng đội: sơn phe ta, có lửa động cơ.
     sync(g.allies, (a) => {
-      const m = Mo.aircraftModel(a.type, AIRCRAFT[a.type].color);
+      const m = Mo.aircraftModel(a.type, AIRCRAFT[a.type]?.color ?? '#555');
       m.userData.flames = addFlames(m, allyFlame);
       return m;
     }, (o, a) => placePlane(o, a, g.t), alive);
@@ -640,7 +664,20 @@ export function createWorld(canvas) {
       o.userData.ring.material.opacity = fade * 0.9;
     }, alive);
     // Xác tàu: nghiêng dần, chìm xuống, cháy và bốc khói.
-    sync(g.wrecks, (w) => Mo.shipModel(w.type), (o, w) => {
+    sync(g.wrecks, (w) => (w.ground ? Mo.groundModel(w.type, true) : Mo.shipModel(w.type)), (o, w) => {
+      if (w.ground) {
+        // xác mục tiêu mặt đất: cháy âm ỉ, cột khói đen bốc cao
+        o.position.set(w.pos.x, w.pos.y - (GROUND[w.type]?.aim ?? 0), w.pos.z);
+        o.rotation.y = -w.yaw;
+        if (rnd() < dt * 10) {
+          const r = (w.len ?? 10) * 0.5;
+          const x = w.pos.x + (rnd() - 0.5) * r;
+          const z = w.pos.z + (rnd() - 0.5) * r;
+          smoke.emit({ x, y: w.pos.y, z, vx: (rnd() - 0.5) * 2, vy: 8 + rnd() * 5, vz: (rnd() - 0.5) * 2, drag: 0.3, life: 8 + rnd() * 3, size: 8 + rnd() * 6, grow: 12, color: DARK_SMOKE, alpha: 0.7 });
+          if (w.t < 12) fire.emit({ x, y: w.pos.y, z, vy: 5, life: 0.6, size: 6, grow: 6, fire: true, alpha: 0.7 });
+        }
+        return;
+      }
       const aimY = w.type === 'carrier' ? 12 : 8;
       o.position.set(w.pos.x, w.pos.y - Math.max(0, w.t - 1) ** 1.6 * 0.9, w.pos.z);
       o.rotation.set(-Math.min(0.12, w.t * 0.012), -w.yaw, Math.min(0.35, w.t * 0.03), 'YXZ');

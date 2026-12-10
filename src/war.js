@@ -1,0 +1,362 @@
+// Tình huống chiến tranh: hộ tống oanh tạc cơ phe ta, chế áp phòng không (SEAD), tấn công mặt đất.
+// Thuần logic như game.js (không DOM, không Three.js), ngẫu nhiên qua g.rng.
+//
+// Mục tiêu mặt đất nằm trong g.enemies với `ground: true` (bệ tên lửa, radar, pháo phòng không, kho, nhà chứa,
+// sở chỉ huy), nên người chơi khoá, bắn pháo, phóng tên lửa vào chúng như với địch trên không: khoá vào mục tiêu
+// mặt đất thì tên lửa đóng vai tên lửa không đối đất. Oanh tạc cơ phe ta nằm trong g.allies với kind 'escortee'.
+// Phòng không địch thuộc "Liên minh Thép" hư cấu, không mô phỏng hệ thống có thật.
+
+import { DEG, add, clamp, dist, len, norm, scale, sub, v3, yawPitchOf } from './math.js';
+import { ISLANDS, groundHeight } from './islands.js';
+import { ARENA_R, STEALTH, fwdOf, spawnEnemy, stealthOf, warApi } from './game.js';
+
+/**
+ * Oanh tạc cơ phe ta được hộ tống (số liệu thật lấy từ thông tin công khai của Không quân Mỹ, làm tròn):
+ * B-1B Lancer: dài 44,5 m, sải cánh 41,8 m (xoè) / 24,1 m (cụp), bốn động cơ, cánh cụp xoè.
+ * B-2 Spirit: dài 21 m, sải cánh 52,4 m, cánh bay (không đuôi), bốn động cơ chìm trong cánh, tàng hình.
+ * speed/hp là chỉ số game, không phải số liệu thật.
+ */
+export const ESCORTEES = {
+  b1b: { name: 'B-1B Lancer', hp: 240, speed: 150, stealth: 0, size: 26 },
+  b2: { name: 'B-2 Spirit', hp: 200, speed: 140, stealth: 0.9, size: 26 },
+};
+/** Biệt danh hư cấu của tổ bay oanh tạc. */
+export const ESCORT_NAMES = ['Thần Sấm 1', 'Thần Sấm 2'];
+const ESCORT = { alt: 1500, bombR: 380, homeR: 900, raidEvery: 24 };
+
+/** Mục tiêu mặt đất của địch (hư cấu). size: bán kính để ngắm pháo; aim: độ cao điểm ngắm trên mặt đất. */
+export const GROUND = {
+  sam: { name: 'Bệ phóng tên lửa phòng không', hp: 120, score: 700, size: 12, aim: 3 },
+  radar: { name: 'Radar cảnh giới', hp: 90, score: 600, size: 14, aim: 6 },
+  aaa: { name: 'Pháo phòng không', hp: 70, score: 400, size: 9, aim: 2 },
+  depot: { name: 'Kho nhiên liệu', hp: 110, score: 500, size: 18, aim: 5 },
+  hangar: { name: 'Nhà chứa máy bay', hp: 160, score: 600, size: 22, aim: 6 },
+  command: { name: 'Sở chỉ huy', hp: 260, score: 1500, size: 20, aim: 6, boss: true },
+};
+/** Vỏ bê tông, thép: pháo kém hiệu quả, tên lửa (không đối đất) gây sát thương lớn. */
+export const GROUND_ARMOR = { gun: 0.6, missile: 2.5 };
+
+/**
+ * Tên lửa phòng không: radar phải nhìn thấy máy bay (không bị núi che, máy bay cao hơn `minAgl` so với mặt đất
+ * ngay dưới) đủ `lockTime` giây mới phóng. Tên lửa dẫn đường bằng lệnh từ radar mặt đất: radar mất dấu
+ * (bay thấp, nấp sau núi) hoặc bệ phóng bị phá là tên lửa bay mù. Nhanh hơn tên lửa không đối không nhưng
+ * rẽ kém hơn, nên rẽ gắt vào phút chót cũng thoát được. Mồi nhiễu (cùng nút mồi nhiệt) ít tác dụng hơn.
+ */
+export const SAM = { range: 5200, radarK: 1.3, lockTime: 2.6, minAgl: 70, speed: 520, accel: 280, turn: 28 * DEG, life: 14, dmg: 45, decoyK: 0.55 };
+/** Pháo phòng không: tầm gần, bắn chính xác hơn khi máy bay bay thấp (ngược với tên lửa phòng không). */
+export const AAA = { range: 1900, rate: 0.4, dmg: 6, blast: 28, lowAgl: 500 };
+
+const rand = (g, lo, hi) => lo + g.rng() * (hi - lo);
+const pick = (g, arr) => arr[Math.floor(g.rng() * arr.length)];
+
+/** Câu bộ đàm cho các nhiệm vụ mới (phụ đề). Biệt danh hư cấu. */
+export const WAR_LINES = {
+  escort: ['Thần Sấm đã cất cánh, nhiệm vụ của bạn là đưa họ tới mục tiêu và về an toàn!', 'Tổ bay oanh tạc cần yểm trợ. Đừng để tiêm kích địch tới gần họ!'],
+  sead: ['Lưới phòng không địch đang chặn đường. Phá radar trước, rồi diệt các bệ tên lửa!', 'Bay thấp, nấp sau núi. Radar không thấy bạn thì tên lửa không phóng được!'],
+  strike: ['Mục tiêu: sở chỉ huy và kho tàng trên đảo địch. Khoá mục tiêu mặt đất để phóng tên lửa không đối đất!', 'Đánh sập sở chỉ huy, chúng sẽ mất liên lạc toàn mặt trận!'],
+  bombsAway: ['Đã thả bom! Mục tiêu bị phá huỷ, quay về căn cứ!', 'Bom đã rơi trúng mục tiêu. Đưa chúng tôi về nhà!'],
+  bomberHit: ['Chúng tôi trúng đạn! Có tiêm kích bám đuôi!', 'Đang bị tấn công, cần yểm trợ ngay!'],
+  bomberDown: ['Mất một oanh tạc cơ! Tổ lái đã nhảy dù!'],
+  escortHome: ['Thần Sấm đã về căn cứ. Cảm ơn đã yểm trợ!'],
+  samLaunch: ['Tên lửa phòng không đã phóng! Bay thấp, nấp sau núi!', 'Phát hiện tên lửa đất đối không! Cơ động ngay!'],
+  radarDown: ['Radar cảnh giới đã tắt. Phòng không địch giờ là kẻ mù một nửa!'],
+  commandDown: ['Sở chỉ huy địch đã sụp đổ! Mặt trận của chúng rối loạn!'],
+};
+
+// ---------- địa hình và đảo mục tiêu ----------
+
+/** Radar ở a nhìn thấy b không (không bị địa hình che), lấy mẫu mỗi 120 m. */
+export function lineOfSight(a, b) {
+  const n = Math.max(2, Math.ceil(dist(a, b) / 120));
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const y = a.y + (b.y - a.y) * t;
+    if (groundHeight(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) > y + 2) return false;
+  }
+  return true;
+}
+
+/** Đảo của địch (không phải đảo căn cứ), đủ xa căn cứ và nằm gọn trong vùng tác chiến. */
+export function enemyIslands() {
+  return ISLANDS.filter((i) => !i.base && Math.hypot(i.x, i.z) > 1800 && Math.hypot(i.x, i.z) + i.R < ARENA_R - 200 && i.R >= 300);
+}
+
+/**
+ * Chỗ đặt các mục tiêu trên đảo: mặt đất trên mực nước, khá bằng phẳng, cách nhau ít nhất `gap` mét.
+ * Trả về đúng n điểm (nới điều kiện dần nếu đảo chật).
+ */
+export function groundSpots(g, isl, n, gap = 110) {
+  const out = [];
+  for (let pass = 0; pass < 3 && out.length < n; pass++) {
+    const need = gap * (1 - pass * 0.3);
+    for (let i = 0; i < 160 && out.length < n; i++) {
+      const a = rand(g, 0, Math.PI * 2);
+      const r = isl.R * Math.sqrt(g.rng()) * 0.7;
+      const x = isl.x + Math.sin(a) * r;
+      const z = isl.z - Math.cos(a) * r;
+      const h = groundHeight(x, z);
+      if (h < 6) continue;
+      const slope = Math.max(...[[8, 0], [-8, 0], [0, 8], [0, -8]].map(([dx, dz]) => Math.abs(groundHeight(x + dx, z + dz) - h)));
+      if (slope > 4 + pass * 4) continue;
+      if (out.some((q) => Math.hypot(q.x - x, q.z - z) < need)) continue;
+      out.push({ x, y: h, z });
+    }
+  }
+  while (out.length < n) out.push({ x: isl.x, y: groundHeight(isl.x, isl.z), z: isl.z });
+  return out;
+}
+
+/** Đối tượng mục tiêu mặt đất (spawnEnemy gọi khi kind thuộc GROUND). */
+export function groundUnit(g, base, kind) {
+  const G = GROUND[kind];
+  return {
+    ...base, type: kind, name: G.name, ground: true, hp: G.hp, score: G.score, size: G.size, boss: !!G.boss,
+    speed: 0, pitch: 0, bank: 0, yaw: rand(g, -Math.PI, Math.PI), stats: { cruise: 0, max: 0, turn: 0, roll: 0 },
+    state: 'idle', lockT: 0, missileCd: rand(g, 2, 5), flakT: rand(g, 0, 1),
+  };
+}
+
+/** Đặt một loạt mục tiêu mặt đất lên đảo. */
+function placeGround(g, isl, kinds) {
+  const spots = groundSpots(g, isl, kinds.length);
+  return kinds.map((kind, i) => {
+    const s = spots[i];
+    return spawnEnemy(g, kind, { pos: v3(s.x, s.y + GROUND[kind].aim, s.z) });
+  });
+}
+
+/** Chọn đảo tác chiến cho đợt: ngẫu nhiên trong các đảo địch. */
+function opIsland(g) {
+  const list = enemyIslands();
+  return list.length ? pick(g, list) : ISLANDS[ISLANDS.length - 1];
+}
+
+// ---------- bắt đầu nhiệm vụ ----------
+
+/** Chế áp phòng không: radar cảnh giới, các bệ tên lửa, pháo phòng không trên một đảo. */
+export function startSead(g, w) {
+  const isl = opIsland(g);
+  const kinds = ['radar', ...Array(w.sams).fill('sam'), 'aaa', 'aaa'];
+  placeGround(g, isl, kinds);
+  g.op = { kind: 'sead', x: isl.x, z: isl.z, R: isl.R };
+}
+
+/** Tấn công mặt đất: sở chỉ huy, kho nhiên liệu, nhà chứa máy bay; có pháo và tên lửa phòng không bảo vệ. */
+export function startStrike(g, w) {
+  const isl = opIsland(g);
+  const kinds = ['command', 'depot', 'depot', 'hangar', ...Array(w.targets - 4).fill('depot'), 'aaa', 'aaa', ...Array(w.sams).fill('sam')];
+  placeGround(g, isl, kinds);
+  g.op = { kind: 'strike', x: isl.x, z: isl.z, R: isl.R };
+}
+
+/**
+ * Hộ tống: hai oanh tạc cơ phe ta xuất phát gần người chơi, bay tới đảo mục tiêu, thả bom rồi về căn cứ.
+ * Địch có tiêm kích chờ sẵn và gọi thêm từng đợt nhắm vào oanh tạc cơ.
+ */
+export function startEscort(g, w) {
+  const isl = opIsland(g);
+  const S = ESCORTEES[w.escort];
+  const p = g.player;
+  const to = v3(isl.x - p.pos.x, 0, isl.z - p.pos.z);
+  const yaw = yawPitchOf(to).yaw;
+  const f = norm(to);
+  const r = v3(Math.cos(yaw), 0, Math.sin(yaw));
+  const list = [];
+  ESCORT_NAMES.forEach((name, i) => {
+    const slot = { x: i ? 120 : 0, y: i ? -30 : 0, z: i ? 140 : 0 };
+    const pos = add(add(p.pos, scale(f, 350 - slot.z)), scale(r, slot.x));
+    pos.y = Math.max(ESCORT.alt, groundHeight(pos.x, pos.z) + 400) + slot.y;
+    const a = {
+      id: g.nextId++, ally: true, kind: 'escortee', type: w.escort, name, pos, yaw, pitch: 0, bank: 0, speed: S.speed,
+      hp: S.hp, maxHp: S.hp, stealth: S.stealth, size: S.size, stats: { cruise: S.speed, max: S.speed, turn: 14, roll: 35 },
+      slot, lead: i ? list[0] : null, phase: 'ingress',
+    };
+    list.push(a);
+    g.allies.push(a);
+  });
+  g.op = { kind: 'escort', x: isl.x, z: isl.z, R: isl.R, total: list.length, lost: 0, bombed: false, over: false, failed: false, raids: 0, maxRaids: 1 + w.round, raidAt: g.t + ESCORT.raidEvery };
+}
+
+// ---------- cập nhật ----------
+
+/** Oanh tạc cơ phe ta: bay đội hình, thả bom trên đảo mục tiêu, quay về căn cứ hạ cánh. */
+export function updateEscortee(g, a, dt) {
+  const api = warApi();
+  const op = g.op;
+  const L = a.lead;
+  if (L && L.hp > 0 && !L.gone) {
+    a.phase = L.phase;
+    api.formationFly(a, L, dt);
+  } else {
+    a.lead = null;
+    const dest = a.phase === 'ingress' ? v3(op.x, 0, op.z) : v3(0, 0, 0);
+    const to = sub(dest, a.pos);
+    to.y = 0;
+    const want = add(norm(to), v3(0, clamp((Math.max(ESCORT.alt, groundHeight(a.pos.x, a.pos.z) + 400) - a.pos.y) / 600, -0.25, 0.25), 0));
+    api.steerToward(a, api.terrainSafe(a, want, 400), dt);
+    const hd = Math.hypot(to.x, to.z);
+    if (a.phase === 'ingress' && hd < ESCORT.bombR) bombRun(g, a);
+    else if (a.phase === 'egress' && hd < ESCORT.homeR) a.phase = 'home';
+  }
+  if (a.phase === 'home' && !a.gone) {
+    a.gone = true;
+    if (!g.allies.some((o) => o.kind === 'escortee' && o !== a && o.hp > 0 && !o.gone)) escortDone(g);
+  }
+  // Tên lửa địch lao tới gần: tự thả mồi nhiệt.
+  for (const m of g.missiles) {
+    if (!m.enemy || m.target !== a || m.checked || dist(m.pos, a.pos) > 700) continue;
+    m.checked = true;
+    const fl = { pos: { ...a.pos }, vel: scale(fwdOf(a), a.speed * 0.4), life: 2.5 };
+    g.flares.push(fl);
+    g.events.push({ type: 'flare', enemy: false });
+    if (g.rng() < 0.45) m.target = fl;
+  }
+  if (a.hitT != null && g.t - a.hitT < 0.1 && g.t > (op.hitSaid ?? -99) + 12) {
+    op.hitSaid = g.t;
+    api.radio(g, a.name, pick(g, WAR_LINES.bomberHit), 1);
+  }
+}
+
+/** Thả bom: chuỗi nổ lớn trên đảo mục tiêu, cả tổ bay quay về. */
+function bombRun(g, a) {
+  const op = g.op;
+  a.phase = 'egress';
+  if (op.bombed) return;
+  op.bombed = true;
+  for (let i = 0; i < 10; i++) {
+    const r = rand(g, 0, op.R * 0.5);
+    const ang = rand(g, 0, Math.PI * 2);
+    const x = op.x + Math.sin(ang) * r;
+    const z = op.z - Math.cos(ang) * r;
+    g.events.push({ type: 'explode', pos: v3(x, groundHeight(x, z) + 4, z), big: true, delay: i * 0.18 });
+  }
+  g.events.push({ type: 'bombs', pos: v3(op.x, 0, op.z) });
+  warApi().toast(g, 'Oanh tạc cơ đã thả bom trúng mục tiêu! Hộ tống họ về căn cứ', 'good');
+  warApi().radio(g, a.name, pick(g, WAR_LINES.bombsAway), 2);
+}
+
+/** Tổ bay đã về (hoặc đã mất hết): kết thúc nhiệm vụ, địch còn lại rút lui. */
+function escortDone(g) {
+  const op = g.op;
+  if (op.over) return;
+  op.over = true;
+  for (const e of g.enemies) e.gone = true;
+  if (op.failed) return;
+  const pts = 400 * (op.total - op.lost) * Math.max(1, g.wave);
+  g.score += pts;
+  warApi().toast(g, 'Hộ tống thành công: {n}/{total} oanh tạc cơ về căn cứ +{pts}', 'good', { n: op.total - op.lost, total: op.total, pts });
+  warApi().radio(g, ESCORT_NAMES[0], pick(g, WAR_LINES.escortHome), 2);
+}
+
+/** Một oanh tạc cơ bị bắn hạ (gọi từ damageAlly). */
+export function escorteeDown(g, a) {
+  const op = g.op;
+  if (!op || op.kind !== 'escort') return;
+  op.lost += 1;
+  warApi().radio(g, a.name, pick(g, WAR_LINES.bomberDown), 2);
+  const left = g.allies.filter((o) => o.kind === 'escortee' && o !== a && o.hp > 0 && !o.gone);
+  if (left.length === 0) {
+    op.failed = !op.bombed || op.lost >= op.total;
+    if (op.failed) warApi().toast(g, 'Nhiệm vụ hộ tống thất bại: mất toàn bộ oanh tạc cơ', 'bad');
+    escortDone(g);
+  }
+}
+
+/** Mỗi khung trong nhiệm vụ hộ tống: gọi thêm tiêm kích địch nhắm vào oanh tạc cơ. */
+export function updateEscortOp(g) {
+  const op = g.op;
+  if (!op || op.kind !== 'escort' || op.over || g.t < op.raidAt || op.raids >= op.maxRaids) return;
+  op.raids += 1;
+  op.raidAt = g.t + ESCORT.raidEvery;
+  const prey = g.allies.filter((o) => o.kind === 'escortee' && o.hp > 0 && !o.gone);
+  if (!prey.length) return;
+  for (let i = 0; i < 2; i++) {
+    const t = pick(g, prey);
+    const ang = rand(g, 0, Math.PI * 2);
+    const pos = v3(t.pos.x + Math.sin(ang) * 2600, t.pos.y + rand(g, -200, 300), t.pos.z - Math.cos(ang) * 2600);
+    const e = spawnEnemy(g, 'fighter', { pos, yaw: yawPitchOf(sub(t.pos, pos)).yaw, target: t, retargetT: 20 });
+    e.prey = t;
+  }
+  warApi().toast(g, 'Tiêm kích địch đang lao vào tổ bay oanh tạc!', 'bad');
+  g.events.push({ type: 'baseWarn' });
+}
+
+/** Đợt có đang chờ việc khác ngoài việc hạ hết địch không (hộ tống: oanh tạc cơ chưa về). */
+export function opBusy(g) {
+  return !!(g.op && g.op.kind === 'escort' && !g.op.over);
+}
+
+/** Mục tiêu mặt đất: radar quay, pháo phòng không bắn chặn, bệ tên lửa khoá và phóng. */
+export function updateGround(g, e, dt) {
+  const p = g.player;
+  if (e.kind === 'radar' || e.kind === 'depot' || e.kind === 'hangar' || e.kind === 'command') return;
+  const api = warApi();
+  const eye = add(e.pos, v3(0, 8, 0));
+  const toP = sub(p.pos, eye);
+  const d = len(toP);
+  const agl = p.pos.y - groundHeight(p.pos.x, p.pos.z);
+  if (e.kind === 'aaa') {
+    e.flakT -= dt;
+    if (g.over || d > AAA.range || e.flakT > 0 || !lineOfSight(eye, p.pos)) return;
+    e.flakT = AAA.rate;
+    e.aimYaw = yawPitchOf(toP).yaw;
+    // bay thấp thì pháo bắn trúng hơn, bay cao thì đạn tản mát
+    const spread = (agl < AAA.lowAgl ? 22 : 70) + d * 0.02;
+    const at = add(p.pos, scale(fwdOf(p), p.speed * 0.4 * g.rng()));
+    const burst = add(at, v3(rand(g, -spread, spread), rand(g, -spread, spread) * 0.6, rand(g, -spread, spread)));
+    burst.y = Math.max(burst.y, groundHeight(burst.x, burst.z) + 5);
+    g.tracers.push({ from: eye, to: burst, life: 0.08, enemy: true });
+    g.events.push({ type: 'flak', pos: burst });
+    if (dist(burst, p.pos) < AAA.blast) api.damagePlayer(g, AAA.dmg);
+    return;
+  }
+  // Bệ tên lửa phòng không.
+  const radarUp = g.enemies.some((o) => o.kind === 'radar' && o.hp > 0);
+  const range = SAM.range * (radarUp ? SAM.radarK : 1) * (1 - STEALTH.launch * stealthOf(p, g));
+  const seen = !g.over && !g.cine && d < range && agl > SAM.minAgl && lineOfSight(eye, p.pos);
+  e.target = seen ? p : null;
+  e.missileCd -= dt;
+  const inAir = g.missiles.some((m) => m.site === e);
+  if (seen && !inAir && e.missileCd <= 0) {
+    e.lockT += dt * (radarUp ? 1.35 : 1);
+    e.aimYaw = yawPitchOf(toP).yaw;
+  } else e.lockT = Math.max(0, e.lockT - dt * 1.5);
+  if (e.lockT < SAM.lockTime) return;
+  e.lockT = 0;
+  e.missileCd = rand(g, 9, 14);
+  const dir = norm(add(norm(toP), v3(0, 1.6, 0)));
+  g.missiles.push({ id: g.nextId++, enemy: true, sam: true, site: e, pos: eye, dir, speed: 50, target: p, life: SAM.life, atPlayer: true, dmg: SAM.dmg });
+  g.events.push({ type: 'missile', enemy: true, sam: true });
+  g.events.push({ type: 'launch', pos: { ...eye } });
+  api.toast(g, 'Tên lửa phòng không! Bay thấp hoặc nấp sau núi để radar mất dấu', 'bad');
+  if (g.t > (g.samSaid ?? -99) + 20) {
+    g.samSaid = g.t;
+    api.radio(g, g.allies.find((a) => a.kind === 'ally')?.name ?? 'Chỉ huy', pick(g, WAR_LINES.samLaunch), 2);
+  }
+}
+
+/**
+ * Dẫn đường tên lửa phòng không mỗi khung: tăng tốc tới SAM.speed; radar mặt đất mất dấu (bệ bị phá,
+ * máy bay nấp sau núi hoặc bay quá thấp) thì tên lửa bay mù theo hướng cũ.
+ */
+export function guideSam(g, m, dt) {
+  m.speed = Math.min(SAM.speed, m.speed + SAM.accel * dt);
+  const p = g.player;
+  if (m.target !== p) return;
+  m.checkT = (m.checkT ?? 0) - dt;
+  if (m.checkT > 0) return;
+  m.checkT = 0.2;
+  const agl = p.pos.y - groundHeight(p.pos.x, p.pos.z);
+  const site = m.site;
+  const lost = !site || site.hp <= 0 || agl < SAM.minAgl * 0.6 || !lineOfSight(add(site.pos, v3(0, 8, 0)), p.pos);
+  if (!lost) return;
+  m.target = null;
+  warApi().toast(g, 'Tên lửa phòng không mất dấu!', 'good');
+}
+
+/** Mục tiêu mặt đất bị phá: câu bộ đàm cho mục tiêu quan trọng, xác cháy âm ỉ. */
+export function groundDestroyed(g, e) {
+  g.wrecks.push({ id: g.nextId++, ground: true, type: e.type, pos: { ...e.pos }, yaw: e.yaw, t: 0, boomT: 0, len: e.size });
+  if (e.kind === 'radar') warApi().radio(g, 'Chỉ huy', pick(g, WAR_LINES.radarDown), 2);
+  if (e.kind === 'command') warApi().radio(g, 'Chỉ huy', pick(g, WAR_LINES.commandDown), 2);
+}
