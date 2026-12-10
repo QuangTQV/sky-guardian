@@ -31,9 +31,11 @@ const MATS = {
   missile: MISSILE,
   pilot: () => mat('#3c4031', { roughness: 0.85, metalness: 0 }),
   visor: () => mat('#141414', { roughness: 0.1, metalness: 0.8 }),
+  form: () => formMat ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.95, 0.55), fog: true }),
   hud: () => hudMat ??= new THREE.MeshBasicMaterial({ color: '#4dff9a', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
 };
 let hudMat = null;
+let formMat = null;
 const glassCache = new Map();
 function glass(gold) {
   if (!glassCache.has(gold)) {
@@ -81,7 +83,7 @@ function sectionAt(st, z) {
  * wings, fins, nozzles, missiles, pitot, extra
  */
 function jet(spec) {
-  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [] };
+  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [] };
   const body = spec.body;
   const r = spec.radome ?? 0;
   if (r > 1) {
@@ -143,6 +145,8 @@ function jet(spec) {
     }
   }
 
+  details(P, spec);
+
   // Mắt phi công (ghế trước): vị trí đặt camera buồng lái.
   let eye = null;
   if (spec.canopy && spec.seats?.length) {
@@ -178,7 +182,85 @@ function jet(spec) {
     P.frame.push(loft([[z - len, 0.004], [z - len + 0.05, 0.025], [z + 0.3, 0.035]], { seg: 8, sub: 1 }).translate(0, y, 0));
   }
   spec.extra?.(P);
-  return { parts: P, nozzles, eye };
+  return { parts: P, nozzles, eye, marks: marksOf(spec) };
+}
+
+/** Mép trên và dưới của thân tại z. */
+function bodyAt(spec, z) {
+  const [, w, ht, hb, y = 0] = sectionAt(spec.body, z);
+  return { w, top: y + ht, bottom: y - hb, y };
+}
+
+/**
+ * Chi tiết nhỏ dựng thêm cho mọi máy bay (vị trí tự tính từ thân, kính, đuôi):
+ * ăng-ten phiến trên lưng và dưới bụng, dải đèn đội hình phát sáng nhẹ hai bên thân và trên đuôi đứng.
+ */
+function details(P, spec) {
+  const body = spec.body;
+  const z0 = body[0][0];
+  const z1 = body[body.length - 1][0];
+  const L = z1 - z0;
+  const blade = (z, y, up, h = 0.32, c = 0.42) => {
+    const g = fin([[0, z - c * 0.2, z + c * 0.8, 0.12], [h, z + c * 0.35, z + c * 0.75, 0.1]], { y });
+    if (!up) g.scale(1, -1, 1).translate(0, 2 * y, 0);
+    P.frame.push(g);
+  };
+  // ăng-ten liên lạc: một phiến trên sống lưng sau kính, một dưới bụng khoảng giữa thân
+  const cEnd = spec.canopy ? spec.canopy[spec.canopy.length - 1][0] : z0 + L * 0.3;
+  const zt = Math.min(cEnd + 0.9, z0 + L * 0.55);
+  blade(zt, bodyAt(spec, zt).top - 0.02, true);
+  const zb = z0 + L * 0.42;
+  const under = Math.min(bodyAt(spec, zb).bottom, ...(spec.pods ?? []).filter((p) => !p.x && !p.mirror).map((p) => sectionAt(p.st, zb)[4] - sectionAt(p.st, zb)[3]));
+  blade(zb, under + 0.02, false, 0.26, 0.36);
+
+  // đèn đội hình: dải mảnh hai bên thân trước (dưới kính), thân sau, và giữa đuôi đứng
+  const strip = (x, y, z, sy, sz, rot = 0) => {
+    const g = new THREE.BoxGeometry(0.018, sy, sz);
+    g.rotateZ(rot);
+    g.translate(x, y, z);
+    P.form.push(g, mirrorX(g));
+  };
+  const zf = (spec.seats?.[0] ?? z0 + L * 0.25) + 1.0;
+  const f = bodyAt(spec, zf);
+  strip(f.w + 0.008, f.y + (f.top - f.y) * 0.15, zf, 0.06, 0.65);
+  const za = z0 + L * 0.72;
+  const a = bodyAt(spec, za);
+  strip(a.w + 0.008, a.y + (a.top - a.y) * 0.2, za, 0.06, 0.55);
+  const fn = (spec.fins ?? []).find((q) => q.sec[1][0] > 1);
+  if (fn) {
+    const [r0, r1] = fn.sec;
+    const cant = fn.cant ?? 0;
+    const hMid = r1[0] * 0.45;
+    const t = hMid / r1[0];
+    const le = r0[1] + (r1[1] - r0[1]) * t;
+    const te = r0[2] + (r1[2] - r0[2]) * t;
+    const zc = le + (te - le) * 0.45;
+    const half = (te - le) * (r0[3] + (r1[3] - r0[3]) * t) * 0.5 + 0.01;
+    const bx = (fn.x ?? 0) + hMid * Math.sin(cant);
+    const by = (fn.y ?? 0) + hMid * Math.cos(cant);
+    const len = r1[0] * 0.5;
+    // mặt ngoài của đuôi (đuôi giữa thì cả hai mặt nhờ mirrorX)
+    strip(bx + Math.cos(cant) * half, by - Math.sin(cant) * half, zc, len, 0.07, -cant);
+  }
+}
+
+/** Thông số cho ký hiệu vẽ trong sơn (gfx/livery.js): kính, cửa hút gió, khu bước chân trên cánh. */
+function marksOf(spec) {
+  const out = { can: [0, 0, 0, 0], intk: [0, 0, 0, -1], walk: [0, 0, 0, -99] };
+  if (spec.canopy) {
+    const c = spec.canopy;
+    const zs = c[1][0];
+    out.can = [zs, c[c.length - 1][0], c[1][4] ?? 0, bodyAt(spec, zs + 0.35).w];
+  }
+  const pod = (spec.pods ?? []).find((p) => p.open);
+  if (pod) {
+    const [z, w, ht, , y = 0] = pod.st[0];
+    out.intk = [pod.x ?? 0, y, z, Math.max(w, ht)];
+  }
+  // cánh chính: cánh có sải dài nhất
+  const main = (spec.wings ?? []).reduce((b, w) => (!b || w[1][0] - w[0][0] > b[1][0] - b[0][0] ? w : b), null);
+  if (main) out.walk = [main[0][0], main[0][1], main[0][2], main[0][3]];
+  return out;
 }
 
 /** Lòng tối của cửa hút gió: một đĩa đặt lùi vào trong miệng để nhìn vào thấy đen sâu. */
@@ -600,7 +682,7 @@ const GOLD_GLASS = new Set(['f16', 'f22', 'f35', 'f35b', 'j20', 'fa18e', 'kf21']
 
 /** Dựng máy bay hoàn chỉnh: gom hình theo vật liệu (vài lượt vẽ), thêm đèn hàng hải và đèn đuôi địch. */
 export function aircraftModel(type, color, enemy = false) {
-  const { parts, nozzles, eye } = (BUILDERS[type] ?? f16)();
+  const { parts, nozzles, eye, marks } = (BUILDERS[type] ?? f16)();
   const g = new THREE.Group();
   // Sơn: muội khói bắt đầu từ miệng phụt (hoặc đuôi thân), mép đuôi đỏ của địch ở 30% trên cùng của đuôi đứng.
   const rear = nozzles.length ? Math.min(...nozzles.map((n) => n.z)) - 0.3 : 99;
@@ -611,13 +693,14 @@ export function aircraftModel(type, color, enemy = false) {
   }
   const livKey = enemy || !LIVERY[type] ? (type === 'drone' && !enemy ? 'drone' : 'enemy') : type;
   const matFor = {
-    paint: liveryMaterial(`${livKey}:${type}`, LIVERY[livKey], { rear, tipY: topY * 0.7 }),
+    paint: liveryMaterial(`${livKey}:${type}`, LIVERY[livKey], { rear, tipY: topY * 0.7, marks: type === 'drone' ? null : marks }),
     glass: glass(GOLD_GLASS.has(type) && !enemy),
   };
   // Máy bay địch thường ở xa: gộp bớt vật liệu nhỏ để đỡ lượt vẽ.
   if (enemy) {
     parts.frame.push(...parts.pilot.splice(0), ...parts.visor.splice(0), ...parts.radome.splice(0));
     parts.hud.length = 0;
+    parts.form.length = 0;
     parts.dark.push(...parts.inner.splice(0));
   }
   let box = null;

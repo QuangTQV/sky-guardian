@@ -90,6 +90,59 @@ float lvCamo(vec2 q, float off) {
 float lvTri(vec3 q, vec3 w, float off) {
   return lvCamo(q.zy, off) * w.x + lvCamo(q.xz, off) * w.y + lvCamo(q.xy, off) * w.z;
 }
+uniform vec4 uCan;
+uniform vec4 uIntk;
+uniform vec4 uWalk;
+uniform float uMarks;
+float lvBox(vec2 q, vec2 b) {
+  vec2 d = abs(q) - b;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+float lvHash2(vec2 q) { return fract(sin(dot(q, vec2(41.3, 289.1))) * 15731.7); }
+// Dòng chữ chỉ dẫn nhỏ (không đọc được, chỉ là vệt chữ): các vạch ngắn xếp hàng trong một khung.
+float lvText(vec2 q, vec2 size) {
+  if (abs(q.x) > size.x || abs(q.y) > size.y) return 0.0;
+  vec2 g = vec2(q.x * 26.0, q.y * 30.0);
+  vec2 c = floor(g);
+  vec2 f = fract(g);
+  float on = step(0.3, lvHash2(c)) * step(0.5, fract(c.y * 0.5));
+  return on * step(f.x, 0.62) * step(0.2, f.y) * step(f.y, 0.85);
+}
+// Ký hiệu chuẩn trên vỏ: mũi tên cứu hộ vàng viền đen cạnh buồng lái, tam giác đỏ nguy hiểm sau miệng hút gió,
+// đường viền khu được bước chân trên cánh, dòng chữ chỉ dẫn. Không có phù hiệu hay số hiệu thật.
+vec3 lvMarks(vec3 col, vec3 p, vec3 n) {
+  if (uMarks < 0.5) return col;
+  float side = step(0.6, abs(n.x)) * step(0.0, n.x * sign(p.x));
+  vec2 q = vec2(p.z - (uCan.x + 0.25), p.y - (uCan.z - 0.24));
+  float bar = lvBox(q + vec2(0.0, 0.07), vec2(0.03, 0.08));
+  vec2 h = q - vec2(0.0, 0.03);
+  float tri = max(abs(h.x) * 0.89 + h.y * 0.45 - 0.045, -h.y);
+  float arrow = min(bar, tri);
+  float near = step(abs(abs(p.x) - uCan.w), 0.35);
+  col = mix(col, vec3(0.015), side * near * (1.0 - smoothstep(0.0, 0.005, arrow - 0.014)));
+  col = mix(col, vec3(0.8, 0.5, 0.03), side * near * (1.0 - smoothstep(0.0, 0.005, arrow)));
+  col = mix(col, vec3(0.04), side * near * 0.8 * lvText(q - vec2(0.42, 0.0), vec2(0.2, 0.05)));
+  col = mix(col, vec3(0.04), side * near * 0.8 * lvText(q - vec2(0.36, -0.16), vec2(0.14, 0.03)));
+  if (uIntk.w > 0.0) {
+    vec2 r = vec2(p.z - (uIntk.z + 0.55), p.y - uIntk.y);
+    float outer = uIntk.x > 0.1 ? step(0.0, abs(p.x) - uIntk.x) : 1.0;
+    float t = max(abs(r.x) * 0.87 - r.y * 0.5, r.y) - 0.07;
+    float s2 = side * outer * step(abs(r.y), 0.25);
+    col = mix(col, vec3(0.92), s2 * (1.0 - smoothstep(0.0, 0.005, t - 0.02)));
+    col = mix(col, vec3(0.6, 0.04, 0.03), s2 * (1.0 - smoothstep(0.0, 0.005, t)));
+    col = mix(col, vec3(0.04), s2 * 0.75 * lvText(r - vec2(0.32, 0.0), vec2(0.16, 0.035)));
+  }
+  if (uWalk.w > -50.0) {
+    float ax = abs(p.x);
+    vec2 c = vec2(ax - (uWalk.x + 0.75), p.z - (uWalk.y + uWalk.z) * 0.5);
+    vec2 hb = vec2(0.55, (uWalk.z - uWalk.y) * 0.28);
+    float d = abs(lvBox(c, hb));
+    float top = step(0.75, n.y) * step(abs(p.y - uWalk.w), 0.35);
+    col = mix(col, col * 0.35, top * (1.0 - smoothstep(0.012, 0.022, d)));
+    col = mix(col, vec3(0.05), top * 0.7 * lvText(c - vec2(0.0, -hb.y - 0.12), vec2(0.18, 0.04)));
+  }
+  return col;
+}
 vec3 liveryColor(vec3 p, vec3 n, vec3 w) {
   vec3 q = p / uScale;
   float e = mix(0.012, 0.05, uSoft);
@@ -115,7 +168,7 @@ vec3 liveryColor(vec3 p, vec3 n, vec3 w) {
   col *= 0.95 + 0.08 * lvNoise(vec2(p.x * 3.0, p.z * 0.25) + 11.0);
   float soot = smoothstep(uRear - 3.0, uRear + 0.2, p.z);
   col *= 1.0 - soot * (0.3 + 0.3 * lvNoise(vec2(p.x * 6.0 + p.y * 6.0, p.z * 0.5)));
-  return col;
+  return lvMarks(col, p, n);
 }`;
 
 const TILE = 5;
@@ -125,7 +178,7 @@ const cache = new Map();
  * Vật liệu sơn cho một máy bay. key riêng cho từng loại (và phe) vì muội khói, mép đuôi đỏ phụ thuộc kích thước.
  * opts: rear (z bắt đầu miệng phụt), tipY (độ cao bắt đầu sơn mép đuôi, 0 = không).
  */
-export function liveryMaterial(key, liv, { rear = 99, tipY = 0 } = {}) {
+export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null } = {}) {
   if (cache.has(key)) return cache.get(key);
   const col = (h) => new THREE.Color(h ?? liv.c[0]);
   const m = new THREE.MeshPhysicalMaterial({
@@ -139,6 +192,10 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0 } = {}) {
     uPattern: { value: liv.pattern ?? 0 }, uScale: { value: liv.scale ?? 3 }, uSoft: { value: liv.soft ?? 0 },
     uSpine: { value: liv.spine ?? 0 }, uRear: { value: rear }, uTipY: { value: liv.accent ? tipY : 0 },
     uPanelTone: { value: liv.panelTone ?? 1 }, uTile: { value: 1 / TILE },
+    uMarks: { value: marks ? 1 : 0 },
+    uCan: { value: new THREE.Vector4(...(marks?.can ?? [0, 0, 0, 0])) },
+    uIntk: { value: new THREE.Vector4(...(marks?.intk ?? [0, 0, 0, -1])) },
+    uWalk: { value: new THREE.Vector4(...(marks?.walk ?? [0, 0, 0, -99])) },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
