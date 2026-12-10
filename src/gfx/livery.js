@@ -214,10 +214,11 @@ const cache = new Map();
 
 /**
  * Vật liệu sơn cho một máy bay. key riêng cho từng loại (và phe) vì muội khói, mép đuôi đỏ phụ thuộc kích thước.
- * opts: rear (z bắt đầu miệng phụt), tipY (độ cao bắt đầu sơn mép đuôi, 0 = không).
+ * opts: rear (z bắt đầu miệng phụt), tipY (độ cao bắt đầu sơn mép đuôi, 0 = không),
+ * own: vật liệu riêng không dùng chung (máy bay ta: góc cánh lái uCtl khác nhau từng chiếc).
  */
-export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null } = {}) {
-  if (cache.has(key)) return cache.get(key);
+export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null, own = false } = {}) {
+  if (!own && cache.has(key)) return cache.get(key);
   const col = (h) => new THREE.Color(h ?? liv.c[0]);
   const m = new THREE.MeshPhysicalMaterial({
     color: '#ffffff', map: panelDetail(), normalMap: panelNormal(), normalScale: new THREE.Vector2(0.14, 0.14),
@@ -233,6 +234,8 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null } =
     // lớp phủ hấp thụ radar (máy bay tàng hình) che bớt đường ghép tấm
     uPanelK: { value: liv.coat ? 0.45 : 1 }, uTile: { value: 1 / TILE },
     uMarks: { value: marks ? 1 : 0 },
+    // góc cánh lái (rad): x cánh liệng, y lái độ cao, z bánh lái đứng; xem controlSurfaces() ở models.js
+    uCtl: { value: new THREE.Vector3() },
     uCan: { value: new THREE.Vector4(...(marks?.can ?? [0, 0, 0, 0])) },
     uIntk: { value: new THREE.Vector4(...(marks?.intk ?? [0, 0, 0, -1])) },
     uWalk: { value: new THREE.Vector4(...(marks?.walk ?? [0, 0, 0, -99])) },
@@ -240,8 +243,11 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null } =
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriN;\nvarying vec3 vAx;\nvarying vec3 vAy;\nvarying vec3 vAz;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 ctl;\nuniform vec3 uCtl;\nvarying vec3 vTriPos;\nvarying vec3 vTriN;\nvarying vec3 vAx;\nvarying vec3 vAy;\nvarying vec3 vAz;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+  // bẻ phần sau bản lề (góc nhỏ: dời theo tang góc)
+  transformed.y -= ctl.w * (ctl.x * uCtl.x + ctl.y * uCtl.y);
+  transformed.x += ctl.w * ctl.z * uCtl.z;
   vTriPos = position;
   vTriN = normal;
   vAx = normalize(normalMatrix * vec3(1.0, 0.0, 0.0));
@@ -278,6 +284,7 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null } =
   }`);
   };
   m.customProgramCacheKey = () => 'livery';
-  cache.set(key, m);
+  m.userData.ctl = U.uCtl.value; // world.js ghi góc cánh lái vào đây
+  if (!own) cache.set(key, m);
   return m;
 }

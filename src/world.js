@@ -471,12 +471,32 @@ export function createWorld(canvas) {
   let emitT = 0;
   let time = 0;
 
+  // Cánh lái theo động tác: cánh liệng theo tốc độ lăn, lái độ cao theo tốc độ ngóc và độ kéo khi lượn, bánh lái theo tốc độ đổi hướng.
+  const wrapA = (x) => Math.atan2(Math.sin(x), Math.cos(x));
+  const clampA = (x, m) => Math.max(-m, Math.min(m, x));
+  function steerSurfaces(u, q, t) {
+    const prev = u.ctlPrev;
+    u.ctlPrev = { bank: q.bank, pitch: q.pitch, yaw: q.yaw, t };
+    const dt = prev ? t - prev.t : 0;
+    if (!(dt > 0) || dt > 0.5) return;
+    const roll = wrapA(q.bank - prev.bank) / dt;
+    const pitch = wrapA(q.pitch - prev.pitch) / dt;
+    const yaw = wrapA(q.yaw - prev.yaw) / dt;
+    const want = [clampA(roll * 0.22, 0.38), clampA(pitch * 0.5 + Math.min(0.9, Math.abs(q.bank)) * 0.16, 0.32), clampA(yaw * 0.35, 0.3)];
+    const k = 1 - Math.exp(-dt * 9);
+    const c = u.ctl;
+    c.x += (want[0] - c.x) * k;
+    c.y += (want[1] - c.y) * k;
+    c.z += (want[2] - c.z) * k;
+  }
+
   function placePlane(o, a, t) {
     o.position.set(a.pos.x, a.pos.y, a.pos.z);
     // Đang thao diễn: vẽ theo tư thế riêng (mũi có thể khác hướng bay, như rắn hổ mang).
     const q = a.pose ?? a;
     o.rotation.set(q.pitch, -q.yaw, -q.bank, 'YXZ');
     if (o.userData.prop) o.userData.prop.rotation.z = t * 40;
+    if (o.userData.ctl) steerSurfaces(o.userData, q, t);
     o.userData.stovl?.(a.stovl ?? 0, t);
     const gear = o.userData.gear;
     if (gear) {

@@ -146,8 +146,9 @@ export function wing(sections, { mirror = true, chord = 12 } = {}) {
  * Đuôi đứng: sections [[h chiều cao, z mép trước, z mép sau, tỉ lệ dày]]. h âm = phần chân cắm vào thân.
  * Đặt tại (x, y), nghiêng ra ngoài `cant` rad. mirror: thêm chiếc đối xứng ở -x.
  */
-export function fin(sections, { x = 0, y = 0, cant = 0, mirror = false } = {}) {
+export function fin(sections, { x = 0, y = 0, cant = 0, mirror = false, tag = null } = {}) {
   const g = wing(sections.map(([h, le, te, t]) => [h, le, te, 0, t]), { mirror: false });
+  tag?.(g); // gắn thông số theo toạ độ cánh (trước khi dựng đứng)
   g.rotateZ(Math.PI / 2); // trục sải (x) → trục đứng (y)
   g.rotateZ(-cant);
   g.translate(x, y, 0);
@@ -172,6 +173,9 @@ export function flipWinding(g) {
 /** Gộp nhiều hình có chỉ số thành một (giữ pháp tuyến). */
 export function mergeGeos(list) {
   const withColor = list.every((g) => g.attributes.color);
+  // ctl: thông số cánh lái theo đỉnh (models.js), hình không có thì điền 0
+  const withCtl = list.some((g) => g.attributes.ctl);
+  const ctl = [];
   const pos = [];
   const nor = [];
   const col = [];
@@ -181,6 +185,10 @@ export function mergeGeos(list) {
     for (const v of g.attributes.position.array) pos.push(v);
     for (const v of g.attributes.normal.array) nor.push(v);
     if (withColor) for (const v of g.attributes.color.array) col.push(v);
+    if (withCtl) {
+      if (g.attributes.ctl) for (const v of g.attributes.ctl.array) ctl.push(v);
+      else for (let i = 0; i < g.attributes.position.count * 4; i++) ctl.push(0);
+    }
     if (g.index) for (const i of g.index.array) idx.push(i + off);
     else for (let i = 0; i < g.attributes.position.count; i++) idx.push(i + off);
     off += g.attributes.position.count;
@@ -189,6 +197,7 @@ export function mergeGeos(list) {
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   if (withColor) out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  if (withCtl) out.setAttribute('ctl', new THREE.Float32BufferAttribute(ctl, 4));
   out.setIndex(idx);
   return out;
 }

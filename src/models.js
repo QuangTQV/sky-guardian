@@ -163,8 +163,10 @@ function jet(spec) {
     }
   }
 
-  for (const w of spec.wings ?? []) P.paint.push(wing(w));
-  for (const f of spec.fins ?? []) P.paint.push(fin(f.sec, f));
+  if (spec.noSurf) {
+    for (const w of spec.wings ?? []) P.paint.push(wing(w));
+    for (const f of spec.fins ?? []) P.paint.push(fin(f.sec, f));
+  } else controlSurfaces(P, spec);
 
   if (spec.canopy) {
     const st = spec.canopy;
@@ -397,11 +399,106 @@ function wick(w, s) {
   return new THREE.CylinderGeometry(0.006, 0.01, 0.26, 5).rotateX(Math.PI / 2).translate(p.x, p.y, p.z + 0.1);
 }
 
-/**
- * Khe bản lề của bề mặt điều khiển (cánh liệng, cánh tà, cánh tà mép trước trên cánh chính, bánh lái trên đuôi đứng)
- * và cần xả tĩnh điện ở đầu cánh, đuôi ngang, đuôi đứng. Vẽ bằng dải tối mảnh áp sát mặt vỏ: nhìn gần thấy
- * cánh chia thành các tấm điều khiển như máy bay thật.
- */
+// ---------- cánh lái chuyển động ----------
+// Mỗi đỉnh cánh/đuôi mang thuộc tính ctl = (hệ số cánh liệng, hệ số lái độ cao, hệ số bánh lái đứng, khoảng cách sau bản lề).
+// Shader sơn (gfx/livery.js) dời đỉnh theo uniform uCtl mà world.js tính từ tốc độ nghiêng, chúc ngóc, đổi hướng.
+// Quy ước dấu: cánh liệng phải (+x) vểnh lên khi lăn phải; đuôi ngang vểnh mép sau khi kéo; cánh mũi ngược lại.
+
+/** Thêm trạm cắt ngang tại các tỉ lệ sải fracs (nội suy trên đường gấp khúc) để cánh lái có mép rõ ràng. */
+function splitSpan(sec, fracs) {
+  const x0 = sec[0][0];
+  const x1 = sec[sec.length - 1][0];
+  const out = sec.map((r) => r.slice());
+  for (const f of fracs) {
+    const x = x0 + (x1 - x0) * f;
+    if (out.some((r) => Math.abs(r[0] - x) < (x1 - x0) * 0.01)) continue;
+    const i = out.findIndex((r, k) => k < out.length - 1 && x > r[0] && x < out[k + 1][0]);
+    if (i < 0) continue;
+    const A = out[i];
+    const B = out[i + 1];
+    const t = (x - A[0]) / (B[0] - A[0]);
+    out.splice(i + 1, 0, A.map((v, k) => v + (B[k] - v) * t));
+  }
+  return out;
+}
+
+/** Mép trước/sau tại toạ độ sải ax (đường gấp khúc). */
+function chordAt(sec, ax) {
+  for (let i = 0; i < sec.length - 1; i++) {
+    const A = sec[i];
+    const B = sec[i + 1];
+    if (ax <= B[0] || i === sec.length - 2) {
+      const t = Math.max(0, Math.min(1, (ax - A[0]) / (B[0] - A[0] || 1)));
+      return [A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+    }
+  }
+  return [sec[0][1], sec[0][2]];
+}
+
+/** Gắn ctl cho hình cánh (toạ độ cánh: x sải, z dây cung). rule(s, u, c, side, z) → [a, e, r, d] hoặc null. */
+function tagCtl(g, sec, rule) {
+  const p = g.attributes.position;
+  const x0 = sec[0][0];
+  const x1 = sec[sec.length - 1][0];
+  const out = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const ax = Math.abs(x);
+    const [le, te] = chordAt(sec, ax);
+    const c = te - le;
+    const r = rule((ax - x0) / (x1 - x0 || 1), (p.getZ(i) - le) / (c || 1), c, x >= 0 ? 1 : -1, p.getZ(i));
+    if (r) out.set(r, i * 4);
+  }
+  g.setAttribute('ctl', new THREE.BufferAttribute(out, 4));
+  return g;
+}
+
+const CTL = new WeakMap(); // P → Map(cánh → [trạm, luật ctl]) để chi tiết gắn trên cánh lái đi theo
+const HINGE = 0.75; // trùng một vòng đỉnh của dây cung (cosine, 12 đoạn) nên mép bản lề sắc
+function controlSurfaces(P, spec) {
+  const wings = spec.wings ?? [];
+  const span = (w) => w[w.length - 1][0] - w[0][0];
+  const main = wings.reduce((b, w) => (!b || span(w) > span(b) ? w : b), null);
+  const mainTe = main ? main[0][2] : 0;
+  const isTail = (w) => w !== main && w[0][1] > mainTe - 1.5 && span(w) > 1.2;
+  const isCanard = (w) => w !== main && main && w[0][2] < main[0][1] + 0.6 && span(w) > 0.6;
+  const tailless = !wings.some(isTail);
+  const rules = new Map();
+  CTL.set(P, rules);
+  for (const w of wings) {
+    if (w === main) {
+      const sec = splitSpan(w, [0.08, 0.5, 0.53, 0.95]);
+      const rule = (s, u, c, side) => {
+        if (u < HINGE + 0.004 || s < 0.075 || s > 0.951) return null;
+        const d = (u - HINGE) * c;
+        const out = s >= 0.529;
+        // ngoài: cánh liệng; máy bay không đuôi ngang (cánh tam giác): cả dải sau làm cánh lái kép (elevon)
+        return [out ? -side : -side * 0.5 * (tailless ? 1 : 0), tailless ? -1 : 0, 0, d];
+      };
+      rules.set(w, [sec, rule]);
+      P.paint.push(tagCtl(wing(sec), sec, rule));
+    } else if (isTail(w) || isCanard(w)) {
+      // đuôi ngang/cánh mũi xoay toàn bộ quanh trục ở ~40% dây cung gốc; đuôi ngang lệch nhau hỗ trợ lăn
+      const tail = isTail(w);
+      const pivot = w[0][1] + (w[0][2] - w[0][1]) * 0.4;
+      const rule = (s, u, c, side, z) => [tail ? -side * 0.4 : 0, tail ? -1 : 1, 0, z - pivot];
+      rules.set(w, [w, rule]);
+      P.paint.push(tagCtl(wing(w), w, rule));
+    } else P.paint.push(wing(w));
+  }
+  for (const f of spec.fins ?? []) {
+    if (f.sec[1][0] < 1) {
+      P.paint.push(fin(f.sec, f));
+      continue;
+    }
+    const sec = f.sec.map(([h, le, te, t]) => [h, le, te, 0, t]);
+    const s0 = Math.max(0.05, -sec[0][0] / (sec[1][0] - sec[0][0]) + 0.08);
+    const split = splitSpan(sec, [s0, 0.88]);
+    const fsec = split.map(([h, le, te, , t]) => [h, le, te, t]);
+    P.paint.push(fin(fsec, { ...f, tag: (g) => tagCtl(g, split, (s, u, c) => (u < HINGE + 0.004 || s < s0 - 0.001 || s > 0.881 ? null : [0, 0, 1, (u - HINGE) * c])) }));
+  }
+}
+
 /** Màng hơi nước trên lưng cánh chính (chỉ hiện khi kéo gắt, xem vaporMaterial). */
 function vaporSheet(P, spec) {
   const wings = spec.wings ?? [];
@@ -442,6 +539,23 @@ function vaporSheet(P, spec) {
   P.vapor.push(...layers);
 }
 
+/** Cần xả tĩnh điện hai bên; nằm trên cánh lái thì gắn ctl và vẽ bằng sơn vỏ để bẻ theo. */
+function wicks(P, w, s) {
+  const r = CTL.get(P)?.get(w);
+  const pair = [wick(w, s), mirrorX(wick(w, s))];
+  if (!r) return P.frame.push(...pair);
+  for (const g of pair) {
+    tagCtl(g, r[0], r[1]);
+    if (g.attributes.ctl.array.some((v) => v !== 0)) P.paint.push(g);
+    else P.frame.push(g);
+  }
+}
+
+/**
+ * Khe bản lề của bề mặt điều khiển (cánh liệng, cánh tà, cánh tà mép trước trên cánh chính, bánh lái trên đuôi đứng)
+ * và cần xả tĩnh điện ở đầu cánh, đuôi ngang, đuôi đứng. Vẽ bằng dải tối mảnh áp sát mặt vỏ: nhìn gần thấy
+ * cánh chia thành các tấm điều khiển như máy bay thật.
+ */
 function surfaces(P, spec) {
   const wings = spec.wings ?? [];
   const span = (w) => w[w.length - 1][0] - w[0][0];
@@ -455,10 +569,11 @@ function surfaces(P, spec) {
       parts.push(spanLine(w, 0.13, 0.08, 0.92, 1), chordLine(w, 0.5, 0, 0.13, 1));
       const g = mergeGeos(parts);
       P.seam.push(g, mirrorX(g));
-      P.frame.push(wick(w, 0.97), wick(w, 0.84), mirrorX(wick(w, 0.97)), mirrorX(wick(w, 0.84)));
+      wicks(P, w, 0.97);
+      wicks(P, w, 0.84);
     } else if (w[0][1] > mainTe - 1.5 && span(w) > 1.2) {
       // đuôi ngang xoay toàn bộ: không có khe bản lề, chỉ có cần xả tĩnh điện ở đầu
-      P.frame.push(wick(w, 0.95), mirrorX(wick(w, 0.95)));
+      wicks(P, w, 0.95);
     }
   }
   for (const f of spec.fins ?? []) {
@@ -996,7 +1111,7 @@ export function aircraftModel(type, color, enemy = false) {
   }
   const livKey = enemy || !LIVERY[type] ? (type === 'drone' && !enemy ? 'drone' : 'enemy') : type;
   const matFor = {
-    paint: liveryMaterial(`${livKey}:${type}`, LIVERY[livKey], { rear, tipY: topY * 0.7, marks: type === 'drone' ? null : marks }),
+    paint: liveryMaterial(`${livKey}:${type}`, LIVERY[livKey], { rear, tipY: topY * 0.7, marks: type === 'drone' ? null : marks, own: !enemy }),
     glass: glass(GOLD_GLASS.has(type) && !enemy),
   };
   matFor.rail = matFor.paint;
@@ -1072,6 +1187,7 @@ export function aircraftModel(type, color, enemy = false) {
   if (!enemy && type !== 'drone' && type !== 'f35b' && type !== 'b2' && type !== 'b1b') gearRig(g, box, type);
   g.userData.tips = [right.clone(), right.clone().setX(-right.x)];
   g.userData.lights = lights;
+  if (!enemy) g.userData.ctl = matFor.paint.userData.ctl ?? null;
   return g;
 }
 
