@@ -29,8 +29,8 @@ export const LIVERY = {
   // F-22: hai tông xám mờ kiểu "ghost", sơn có ánh kim nhẹ
   f22: { pattern: 1, c: ['#7d8489', '#686f74'], under: '#7d8489', scale: 3.2, metal: 0.2, rough: 0.48, soft: 1 },
   // F-35: xám sẫm một màu (FS 36170), lớp phủ hấp thụ radar
-  f35: { pattern: 0, c: ['#5f6569'], under: '#64696d', rough: 0.62, coat: 0.15 },
-  f35b: { pattern: 0, c: ['#5f6569'], under: '#64696d', rough: 0.62, coat: 0.15 },
+  f35: { pattern: 0, c: ['#5f6569'], under: '#64696d', rough: 0.5, ram: 1 },
+  f35b: { pattern: 0, c: ['#5f6569'], under: '#64696d', rough: 0.5, ram: 1 },
   // Su-57: ngụy trang ô vuông số xanh xám
   su57: { pattern: 3, c: ['#8695a1', '#5d6c78', '#aeb9c2', '#47545f'], under: '#a9b4bd', scale: 3, rough: 0.5 },
   // Gripen C: xám trung bình một màu, sống lưng sẫm hơn
@@ -78,6 +78,7 @@ uniform float uTipY;
 uniform float uPanelTone;
 uniform float uPanelK;
 uniform float uWeather;
+uniform float uRam;
 float lvHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float lvNoise(vec2 p) {
   vec2 i = floor(p);
@@ -237,9 +238,9 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null, ow
     uSpine: { value: liv.spine ?? 0 }, uRear: { value: rear }, uTipY: { value: liv.accent ? tipY : 0 },
     uPanelTone: { value: liv.panelTone ?? 1 },
     // lớp phủ hấp thụ radar (máy bay tàng hình) che bớt đường ghép tấm
-    uPanelK: { value: liv.coat ? 0.45 : 1 }, uTile: { value: 1 / TILE },
+    uPanelK: { value: liv.coat || liv.ram ? 0.45 : 1 }, uRam: { value: liv.ram ?? 0 }, uTile: { value: 1 / TILE },
     // mức phong hoá: vỏ kim loại trần và lớp phủ tàng hình được bảo dưỡng kỹ thì nhẹ hơn
-    uWeather: { value: liv.weather ?? (liv.metal > 0.5 ? 0.5 : liv.coat ? 0.6 : 1) },
+    uWeather: { value: liv.weather ?? (liv.metal > 0.5 ? 0.5 : liv.coat ? 0.6 : liv.ram ? 0.8 : 1) },
     uMarks: { value: marks ? 1 : 0 },
     // góc cánh lái (rad): x cánh liệng, y lái độ cao, z bánh lái đứng; xem controlSurfaces() ở models.js
     uCtl: { value: new THREE.Vector3() },
@@ -283,12 +284,17 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null, ow
   // mảng bám bẩn lớn (dầu, khói, bụi đường băng), nhiều hơn ở bụng
   float lvGrime = smoothstep(0.5, 0.85, lvFbm(vTriPos.xz * 0.45 + vTriPos.y * 0.3 + 3.7)) * (0.7 + 0.5 * smoothstep(0.2, -0.6, triN.y));
   vec3 lvDirt = mix(vec3(1.0), vec3(0.8, 0.77, 0.72), clamp(lvStreak * 0.55 + lvGrime * 0.45, 0.0, 1.0) * uWeather);
-  diffuseColor.rgb *= liveryColor(vTriPos, triN, triW) * lvGroove * lvTone * lvDirt;`)
+  diffuseColor.rgb *= liveryColor(vTriPos, triN, triW) * lvGroove * lvTone * lvDirt;
+  // lớp phủ hấp thụ radar (F-35): mờ, loang từng mảng đậm nhạt vì mỗi lần sửa dùng mẻ vật liệu khác nhau
+  float lvRam = uRam * (lvFbm(vTriPos.zx * 0.35 + vTriPos.y * 0.2 + 21.0) - 0.5);
+  float lvRamP = uRam * (lvPg.z - 0.5);
+  diffuseColor.rgb *= 1.0 + lvRam * 1.6 + lvRamP * 0.22;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   // độ nhám loang lổ: vết tay, vết lau, chỗ mòn; bẩn thì nhám hơn, tấm sơn dặm mới thì mịn hơn
   float lvSmudge = lvFbm(vec2(vTriPos.x * 1.7 + vTriPos.y * 2.3, vTriPos.z * 1.9) + 9.0) - 0.5;
   roughnessFactor = clamp(roughnessFactor + (1.0 - lvDet.r) * 0.15 + lvPg.x * 0.25 * uPanelK - lvPg.y * 0.1 * uPanelK + (lvDet.g - 0.5) * 0.1
-    + (lvSmudge * 0.28 + lvGrime * 0.1 + lvStreak * 0.06 - lvPatch * 0.1) * uWeather, 0.05, 1.0);`)
+    + (lvSmudge * 0.28 + lvGrime * 0.1 + lvStreak * 0.06 - lvPatch * 0.1) * uWeather
+    + lvRam * 1.0 - lvRamP * 0.16, 0.05, 1.0);`)
       .replace('#include <normal_fragment_maps>', `
   {
     vec3 tX = texture2D(normalMap, uvX).xyz * 2.0 - 1.0;
