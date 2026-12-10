@@ -2,7 +2,10 @@
 // theo toạ độ của chính máy bay nên không cần UV:
 //   - vết ngụy trang mảng lớn, mép sắc (trộn giá trị nhiễu của 3 hình chiếu chứ không trộn màu)
 //   - bụng sơn sáng hơn lưng, đường phân cách chạy dọc sườn thân
-//   - sơn mờ có lớp phủ bóng nhẹ (clearcoat), không phải kim loại, trừ MiG-21 vỏ nhôm trần
+//   - sơn mờ (không phủ bóng: sơn quân sự gần như không bóng), trừ MiG-21 vỏ nhôm trần; máy bay tàng hình có lớp phủ
+//     hơi bóng
+//   - phong hoá: mỗi tấm lệch tông, vài tấm sơn dặm mới, vệt bẩn kéo về sau từ đường ghép, mảng bám bẩn, độ nhám
+//     loang lổ (vết tay, vết lau) để vệt phản chiếu vỡ ra như sơn thật
 //   - chi tiết tấm vỏ, rãnh ghép, đinh tán từ hoạ tiết dùng chung; vệt bẩn dọc thân, muội khói gần miệng phụt
 // Không vẽ phù hiệu, cờ hay số hiệu thật.
 
@@ -74,6 +77,7 @@ uniform float uRear;
 uniform float uTipY;
 uniform float uPanelTone;
 uniform float uPanelK;
+uniform float uWeather;
 float lvHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float lvNoise(vec2 p) {
   vec2 i = floor(p);
@@ -152,8 +156,8 @@ vec3 lvMarks(vec3 col, vec3 p, vec3 n) {
 // q.y theo phương còn lại. Các hàng tấm (theo q.y) lệch nhau như gạch xây, đường khung ngang bị bỏ ngẫu nhiên nên
 // tấm dài ngắn khác nhau; một số tấm có nắp kiểm tra nhỏ; đinh tán chạy dọc hai bên đường ghép.
 // Độ rộng tính bằng mét và khử răng cưa bằng fwidth; nhìn xa (một ô nhỏ hơn vài điểm ảnh) thì mờ dần.
-// Trả về (độ sâu rãnh 0..1, đinh tán 0..1).
-vec2 lvPanel(vec2 q, vec2 size, float seed) {
+// Trả về (độ sâu rãnh 0..1, đinh tán 0..1, mã ngẫu nhiên của tấm 0..1, vị trí dọc trong tấm 0 mép trước → 1 mép sau).
+vec4 lvPanel(vec2 q, vec2 size, float seed) {
   vec2 s = q / size;
   float row = floor(s.y);
   s.x += lvHash(vec2(row, seed)) * 0.73;
@@ -176,9 +180,9 @@ vec2 lvPanel(vec2 q, vec2 size, float seed) {
   float riv = (1.0 - smoothstep(0.006, 0.011, length(vec2(along, dRow - 0.035))));
   float fade = 1.0 - smoothstep(0.12, 0.35, max(fw.x, fw.y));
   float rivFade = 1.0 - smoothstep(0.02, 0.05, max(fw.x * size.x, fw.y * size.y));
-  return vec2(max(max(lRow, lFrame), lHatch * 0.7) * fade, riv * rivFade);
+  return vec4(max(max(lRow, lFrame), lHatch * 0.7) * fade, riv * rivFade, lvHash(c * 3.1 + seed * 0.37), f.x);
 }
-vec2 lvPanels(vec3 p, vec3 w) {
+vec4 lvPanels(vec3 p, vec3 w) {
   return lvPanel(p.zy, vec2(2.1, 0.75), 1.0) * w.x + lvPanel(p.zx, vec2(1.8, 1.1), 7.0) * w.y + lvPanel(p.yx, vec2(0.7, 0.9), 13.0) * w.z;
 }
 vec3 liveryColor(vec3 p, vec3 n, vec3 w) {
@@ -222,8 +226,9 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null, ow
   const col = (h) => new THREE.Color(h ?? liv.c[0]);
   const m = new THREE.MeshPhysicalMaterial({
     color: '#ffffff', map: panelDetail(), normalMap: panelNormal(), normalScale: new THREE.Vector2(0.14, 0.14),
-    metalness: liv.metal ?? 0.04, roughness: liv.rough ?? 0.55,
-    clearcoat: liv.coat ?? (liv.metal ? 0 : 0.32), clearcoatRoughness: 0.28, envMapIntensity: 1.0, vertexColors: true,
+    // sơn quân sự mờ: nhám hơn giá trị trong bảng một chút, không phủ bóng (trừ lớp phủ tàng hình)
+    metalness: liv.metal ?? 0.04, roughness: Math.min(0.9, (liv.rough ?? 0.55) + (liv.metal > 0.5 ? 0 : 0.12)),
+    clearcoat: liv.coat ?? 0, clearcoatRoughness: 0.4, envMapIntensity: 1.0, vertexColors: true,
   });
   const U = {
     uC0: { value: col(liv.c[0]) }, uC1: { value: col(liv.c[1]) }, uC2: { value: col(liv.c[2]) }, uC3: { value: col(liv.c[3]) },
@@ -233,6 +238,8 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null, ow
     uPanelTone: { value: liv.panelTone ?? 1 },
     // lớp phủ hấp thụ radar (máy bay tàng hình) che bớt đường ghép tấm
     uPanelK: { value: liv.coat ? 0.45 : 1 }, uTile: { value: 1 / TILE },
+    // mức phong hoá: vỏ kim loại trần và lớp phủ tàng hình được bảo dưỡng kỹ thì nhẹ hơn
+    uWeather: { value: liv.weather ?? (liv.metal > 0.5 ? 0.5 : liv.coat ? 0.6 : 1) },
     uMarks: { value: marks ? 1 : 0 },
     // góc cánh lái (rad): x cánh liệng, y lái độ cao, z bánh lái đứng; xem controlSurfaces() ở models.js
     uCtl: { value: new THREE.Vector3() },
@@ -264,12 +271,24 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null, ow
   vec2 uvZ = vTriPos.xy * uTile;
   vec4 lvDet = texture2D(map, uvX) * triW.x + texture2D(map, uvY) * triW.y + texture2D(map, uvZ) * triW.z;
   // độ lệch tông giữa các tấm vỏ (kênh xanh lá), rãnh ghép và đinh tán (kênh đỏ)
-  float lvTone = 1.0 + (lvDet.g - 0.5) * 0.12 * uPanelTone;
-  vec2 lvPg = lvPanels(vTriPos, triW);
+  vec4 lvPg = lvPanels(vTriPos, triW);
+  // mỗi tấm lệch tông nhẹ; tấm có mã > 0,85 là tấm sơn dặm (đậm hoặc nhạt hơn rõ)
+  float lvPatch = step(0.85, lvPg.z);
+  float lvTone = 1.0 + (lvDet.g - 0.5) * 0.12 * uPanelTone + (lvPg.z - 0.5) * 0.045 * uWeather
+    + lvPatch * (fract(lvPg.z * 7.31) - 0.45) * 0.16 * uWeather;
   float lvGroove = mix(1.0, lvDet.r, 0.25) * (1.0 - 0.28 * uPanelK * lvPg.x) * (1.0 + 0.08 * uPanelK * lvPg.y);
-  diffuseColor.rgb *= liveryColor(vTriPos, triN, triW) * lvGroove * lvTone;`)
+  // vệt bẩn kéo về sau (+z) từ mép trước mỗi tấm theo luồng gió, sọc mảnh theo phương ngang
+  float lvSn = lvNoise(vec2((vTriPos.x + vTriPos.y) * 16.0, vTriPos.z * 0.7));
+  float lvStreak = exp(-lvPg.w * 3.5) * smoothstep(0.4, 0.85, lvSn) * (1.0 - lvPatch);
+  // mảng bám bẩn lớn (dầu, khói, bụi đường băng), nhiều hơn ở bụng
+  float lvGrime = smoothstep(0.5, 0.85, lvFbm(vTriPos.xz * 0.45 + vTriPos.y * 0.3 + 3.7)) * (0.7 + 0.5 * smoothstep(0.2, -0.6, triN.y));
+  vec3 lvDirt = mix(vec3(1.0), vec3(0.8, 0.77, 0.72), clamp(lvStreak * 0.55 + lvGrime * 0.45, 0.0, 1.0) * uWeather);
+  diffuseColor.rgb *= liveryColor(vTriPos, triN, triW) * lvGroove * lvTone * lvDirt;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  roughnessFactor = clamp(roughnessFactor + (1.0 - lvDet.r) * 0.15 + lvPg.x * 0.25 * uPanelK - lvPg.y * 0.1 * uPanelK + (lvDet.g - 0.5) * 0.1, 0.05, 1.0);`)
+  // độ nhám loang lổ: vết tay, vết lau, chỗ mòn; bẩn thì nhám hơn, tấm sơn dặm mới thì mịn hơn
+  float lvSmudge = lvFbm(vec2(vTriPos.x * 1.7 + vTriPos.y * 2.3, vTriPos.z * 1.9) + 9.0) - 0.5;
+  roughnessFactor = clamp(roughnessFactor + (1.0 - lvDet.r) * 0.15 + lvPg.x * 0.25 * uPanelK - lvPg.y * 0.1 * uPanelK + (lvDet.g - 0.5) * 0.1
+    + (lvSmudge * 0.28 + lvGrime * 0.1 + lvStreak * 0.06 - lvPatch * 0.1) * uWeather, 0.05, 1.0);`)
       .replace('#include <normal_fragment_maps>', `
   {
     vec3 tX = texture2D(normalMap, uvX).xyz * 2.0 - 1.0;
