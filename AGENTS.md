@@ -33,7 +33,7 @@ Sự kiện trong `g.events` (world, audio, main cùng đọc): `gun`, `enemyGun
 Góc quay mô hình từ trạng thái: `rotation.set(pitch, -yaw, -bank, 'YXZ')`.
 
 Thêm một máy bay:
-1. Thêm vào `AIRCRAFT` và `AIRCRAFT_ORDER` trong `aircraft.js` (số liệu thật + chỉ số game; `stealth: true` nếu là máy bay tàng hình).
+1. Thêm vào `AIRCRAFT` và `AIRCRAFT_ORDER` trong `aircraft.js` (số liệu thật + chỉ số game; `stealth` là mức 0..1 xếp theo RCS ước tính, kèm `rcs` là chuỗi hiển thị; hệ số ảnh hưởng nằm ở `STEALTH` và `stealthOf()` trong game.js, radar HUD dùng `radarRange()`).
 2. Viết bảng thông số `jet({...})` trong `models.js` (lấy kích thước dài, sải cánh công khai), thêm vào `BUILDERS` và `PAINT`.
 3. Chạy `npm test` (test kiểm tra dữ liệu đủ trường), rồi xem máy bay từ nhiều góc (ngang, trên, trước, sau) chứ không chỉ một góc: lỗi đuôi ngược hay hở khe chỉ lộ ra ở góc khác.
 

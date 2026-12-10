@@ -165,12 +165,12 @@ test('tự chơi ngẫu nhiên 3 phút ở đợt cao không lỗi chương trì
 
 test('máy bay tàng hình: địch khó khoá hơn; người chơi tàng hình thì địch phóng tên lửa ở cự ly gần hơn', () => {
   const g = quietGame('f22');
-  assert.equal(g.spec.stealth, true);
-  const e = enemyAhead(g, 1500, 'fighter', { stealth: true });
+  assert.equal(g.spec.stealth, 1);
+  const e = enemyAhead(g, 1200, 'fighter', { stealth: 1 });
   e.stats.turn = 0;
   e.missileCd = 1e9;
-  run(g, 1.2);
-  assert.equal(g.player.lock.locked, false, 'tàng hình: 1,2 giây chưa khoá được');
+  run(g, 1.5);
+  assert.equal(g.player.lock.locked, false, 'F-22 địch: 1,5 giây chưa khoá được');
   run(g, 0.7);
   assert.equal(g.player.lock.locked, true);
 
@@ -741,4 +741,47 @@ test('mồi nhiệt không giới hạn số lượng, chỉ nghỉ ngắn giữ
   }
   assert.ok(drops >= 45, `thả được ${drops} lần trong 40 giây`);
   assert.ok(drops <= 52, 'vẫn có khoảng nghỉ giữa hai lần thả');
+});
+
+// ---------- tàng hình theo mức: F-22 > F-35 > Su-57 > máy bay thường ----------
+import { STEALTH, radarRange, stealthOf } from '../src/game.js';
+
+test('tàng hình theo mức: F-22 tốt nhất, F-35 tốt, Su-57 hạn chế', () => {
+  const s = (id) => AIRCRAFT[id].stealth ?? 0;
+  assert.ok(s('f22') > s('f35') && s('f35') > s('su57') && s('su57') > s('su35'));
+  assert.equal(s('f35'), s('f35b'));
+  for (const id of ['f22', 'f35', 'f35b', 'su57']) assert.ok(AIRCRAFT[id].rcs, id);
+
+  // Khoảng cách địch bắt đầu phóng được tên lửa vào người chơi: F-22 gần nhất.
+  const launchAt = (plane) => {
+    for (let d = 2900; d >= 700; d -= 100) {
+      const h = quietGame(plane);
+      h.wave = 4;
+      const p = h.player;
+      const foe = spawnEnemy(h, 'fighter', { pos: add(p.pos, scale(fwdOf(p), d)), yaw: p.yaw + Math.PI, missileCd: 0, lockT: 9 });
+      foe.stats.turn = 0;
+      step(h, idle, 1 / 60);
+      if (h.missiles.some((m) => m.enemy)) return d;
+    }
+    return 0;
+  };
+  const r = Object.fromEntries(['f16', 'su57', 'f35', 'f22'].map((id) => [id, launchAt(id)]));
+  assert.ok(r.f16 > r.su57 && r.su57 > r.f35 && r.f35 > r.f22, JSON.stringify(r));
+
+  // Địch tàng hình hiện trên radar ở cự ly gần hơn.
+  const g = quietGame('f16');
+  const e22 = enemyAhead(g, 1000, 'fighter', { stealth: s('f22') });
+  const e57 = enemyAhead(g, 1000, 'fighter', { stealth: s('su57') });
+  const e16 = enemyAhead(g, 1000, 'fighter');
+  assert.ok(radarRange(e22, g) < radarRange(e57, g) && radarRange(e57, g) < radarRange(e16, g));
+});
+
+test('mở khoang vũ khí: máy bay tàng hình lộ diện một lúc rồi tàng hình lại', () => {
+  const g = quietGame('f22');
+  const p = g.player;
+  assert.equal(stealthOf(p, g), 1);
+  step(g, { ...idle, fire: true }, 1 / 60);
+  assert.ok(stealthOf(p, g) < 0.5, 'vừa phóng tên lửa');
+  run(g, STEALTH.bay + 0.1);
+  assert.equal(stealthOf(p, g), 1);
 });

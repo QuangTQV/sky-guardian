@@ -65,7 +65,12 @@ export const EN = {
   'Đang trong buồng lái': 'Cockpit view',
   'Đang bám đuôi': 'Chase view',
   '{origin} · {maker} · bay lần đầu {year} · {role} · tối đa {top}': '{origin} · {maker} · first flight {year} · {role} · top speed {top}',
-  ' · Tàng hình: địch khó khoá bạn': ' · Stealth: enemies struggle to lock on',
+  ' · {level} (RCS ước tính {rcs})': ' · {level} (estimated RCS {rcs})',
+  'Tàng hình': 'Stealth',
+  'Tàng hình rất tốt': 'Excellent stealth',
+  'Tàng hình tốt': 'Good stealth',
+  'Tàng hình hạn chế': 'Limited stealth',
+  'MỞ KHOANG · LỘ RADAR': 'BAY OPEN · ON RADAR',
   'Tốc độ': 'Speed',
   'Cơ động': 'Agility',
   'Độ bền': 'Armor',
@@ -191,6 +196,12 @@ export const EN = {
   'Tiêm kích tàng hình thế hệ 5 đầu tiên đưa vào trực chiến; bay siêu âm được mà không cần bật đốt sau.':
     'The first fifth-generation stealth fighter to enter service; it can fly supersonic without afterburner.',
   'Chỉ khoảng 190 chiếc được chế tạo và Mỹ không cho xuất khẩu.': 'Only about 190 were built, and the US does not allow exports.',
+  'Diện tích phản xạ radar được ước tính chỉ khoảng 0,0001 m², cỡ một viên bi, được coi là tàng hình tốt nhất trong các tiêm kích.':
+    'Its radar cross-section is estimated at only about 0.0001 m², the size of a marble, and it is regarded as the stealthiest fighter.',
+  'Diện tích phản xạ radar nhìn từ phía trước được ước tính khoảng 0,001–0,005 m², cỡ một quả bóng golf.':
+    'Its frontal radar cross-section is estimated at about 0.001–0.005 m², the size of a golf ball.',
+  'Diện tích phản xạ radar được ước tính khoảng 0,1–1 m², lớn hơn nhiều so với F-22 và F-35: ống phụt tròn, vỏ nhiều khe ghép, nên Su-57 dựa vào cơ động nhiều hơn tàng hình.':
+    'Its radar cross-section is estimated at about 0.1–1 m², much larger than the F-22 and F-35: round nozzles and many panel joints mean the Su-57 relies more on agility than on stealth.',
 
   // ---------- quân hàm (career.js) ----------
   'Học viên': 'Cadet',

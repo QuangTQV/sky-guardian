@@ -1,6 +1,6 @@
 // HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
 
-import { ACE_NAMES, ARENA_R, MODS, PERKS, STREAK_WINDOW, fwdOf } from './game.js';
+import { ACE_NAMES, ARENA_R, MODS, PERKS, STREAK_WINDOW, fwdOf, radarRange } from './game.js';
 import { add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
 import { t } from './i18n.js';
@@ -344,6 +344,11 @@ function drawTopBar(ctx, g, w, k) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
   ctx.fillText(t('Tên lửa {n}   Mồi nhiệt ∞', { n: p.missiles }), 20, 18 + 28 * k);
+  // Máy bay tàng hình vừa mở khoang vũ khí: đang lộ trên radar địch.
+  if (p.stealth && p.bayUntil > g.t) {
+    ctx.fillStyle = '#fb923c';
+    ctx.fillText(t('MỞ KHOANG · LỘ RADAR'), 20, 18 + 42 * k);
+  }
   // Nâng cấp đã có (biểu tượng + cấp) và pháo quá tải còn bao lâu.
   const icons = Object.entries(g.perks).filter(([, l]) => l > 0).map(([id, l]) => PERKS[id].icon + (l > 1 ? l : '')).join(' ');
   if (icons) {
@@ -484,7 +489,11 @@ function drawRadar(ctx, g, cx, cy, r) {
   ctx.stroke();
   dot(0, 0, '#38bdf8', 8);
   const DOT = { bomber: 8, awacs: 8, carrier: 11, destroyer: 8, cruise: 4 };
-  for (const e of g.enemies) dot(e.pos.x, e.pos.z, enemyColor(e), e.ace ? 8 : DOT[e.kind] ?? 5);
+  // Địch tàng hình chỉ hiện khi đã vào tầm radar (F-22 phải tới rất gần).
+  for (const e of g.enemies) {
+    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > radarRange(e, g)) continue;
+    dot(e.pos.x, e.pos.z, enemyColor(e), e.ace ? 8 : DOT[e.kind] ?? 5);
+  }
   for (const m of g.missiles) if (m.enemy) dot(m.pos.x, m.pos.z, '#fff', 3);
   for (const a of g.allies) dot(a.pos.x, a.pos.z, ALLY, 5);
   for (const it of g.pickups) dot(it.pos.x, it.pos.z, PICK[it.kind][0], 4);

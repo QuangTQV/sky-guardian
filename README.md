@@ -67,14 +67,23 @@ Có thể đổi độ nhạy, đảo chiều lên/xuống, bật/tắt âm than
 | Su-30MK2 | Nga | 1989 | Bền nhất, nhiều tên lửa |
 | Rafale | Pháp | 1986 | Linh hoạt, nhiều tên lửa |
 | Su-35S | Nga | 2008 | Nhanh, bền, rẽ gắt |
-| F-35A Lightning II | Mỹ | 2006 | Tàng hình |
-| F-35B Lightning II | Mỹ | 2008 | Tàng hình, cất cánh và hạ cánh thẳng đứng |
-| Su-57 | Nga | 2010 | Tàng hình, nhanh, rẽ gắt |
-| F-22A Raptor | Mỹ | 1997 | Tàng hình, nhanh nhất |
+| F-35A Lightning II | Mỹ | 2006 | Tàng hình tốt |
+| F-35B Lightning II | Mỹ | 2008 | Tàng hình tốt, cất cánh và hạ cánh thẳng đứng |
+| Su-57 | Nga | 2010 | Tàng hình hạn chế, nhanh, rẽ gắt |
+| F-22A Raptor | Mỹ | 1997 | Tàng hình rất tốt, nhanh nhất |
 
 **F-35B:** ván chơi mở đầu bằng cảnh cất cánh thẳng đứng từ sân đỗ của đảo căn cứ. Cửa quạt nâng sau buồng lái và hai cửa bụng mở ra, miệng phụt xoay ba khớp gập xuống khoảng 95°, máy bay bốc thẳng lên, bay treo, rồi tăng tốc chuyển sang bay bằng, thu càng, đóng cửa. Sau mỗi nhiệm vụ đánh chặn hoặc hạ át chủ bài, F-35B về căn cứ hạ cánh thẳng đứng để tiếp đạn và hồi đầy máu, rồi cất cánh lại. Chạm màn hình để bỏ qua cảnh.
 
-**Tàng hình:** lái máy bay tàng hình thì tiêm kích địch chỉ phóng tên lửa được ở cự ly gần hơn (1,5 km thay vì 2,6 km). Ngược lại, khoá tiêm kích tàng hình của địch mất khoảng 1,7 giây thay vì 1 giây. Phe địch dùng cùng các kiểu máy bay nhưng sơn xám đen, mép đuôi đỏ.
+**Tàng hình theo mức**, xếp theo diện tích phản xạ radar (RCS) ước tính công khai (số chính thức được giữ bí mật): F-22 khoảng 0,0001 m², F-35 khoảng 0,001–0,005 m², Su-57 khoảng 0,1–1 m². Radar thấy mục tiêu xa tỉ lệ với căn bậc bốn của RCS nên chênh lệch rất lớn; game nén lại cho vẫn chơi được:
+
+| Lái | Địch phóng tên lửa từ | Địch cần khoá | Máy bay cảnh báo sớm thấy bạn từ |
+|---|---|---|---|
+| Máy bay thường | 2,6 km | 1,6 giây | 3,6 km |
+| Su-57 | 2,05 km | 2,3 giây | 2,9 km |
+| F-35A/B | 1,43 km | 3 giây | 2,1 km |
+| F-22 | 1,04 km | 3,5 giây | 1,6 km |
+
+Phóng tên lửa phải mở khoang vũ khí nên máy bay tàng hình lộ trên radar địch 1,5 giây (HUD báo "MỞ KHOANG · LỘ RADAR"). Ngược lại, tiêm kích tàng hình của địch chỉ hiện trên radar và khoá được khi tới gần (F-22 địch: hiện ở 2,25 km, khoá trong 1,44 km, mất 2 giây; máy bay thường: 5 km, 3,2 km, 1 giây). Phe địch dùng cùng các kiểu máy bay nhưng sơn xám đen, mép đuôi đỏ.
 
 ## Đồ hoạ
 

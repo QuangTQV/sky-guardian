@@ -37,6 +37,21 @@ export const STREAK_WINDOW = 7;
 const DODGE_BONUS = 150;
 /** Địch phải giữ người chơi trong vòng ngắm chừng này giây (khoá radar) mới phóng được tên lửa. */
 export const ENEMY_LOCK = { normal: 1.6, ace: 1.1, warn: 0.25 };
+/**
+ * Tàng hình theo mức 0..1 (aircraft.js `stealth`), xếp theo diện tích phản xạ radar ước tính:
+ * F-22 (1) > F-35 (0,75) > Su-57 (0,35); máy bay thường là 0. Mỗi hệ số là phần bị giảm/tăng ở mức 1:
+ * `launch` tầm địch phóng tên lửa, `lock` thời gian địch khoá thêm, `spot` tầm máy bay cảnh báo sớm thấy,
+ * `radar` tầm hiện trên radar / khoá của người chơi khi địch tàng hình. Mở khoang vũ khí để phóng tên lửa
+ * thì lộ diện: mức tàng hình còn `bayK` trong `bay` giây.
+ */
+export const STEALTH = { launch: 0.6, lock: 1.2, spot: 0.55, radar: 0.55, lockTime: 1.0, bay: 1.5, bayK: 0.4, radarRange: 5000 };
+/** Mức tàng hình hiện tại của một máy bay (người chơi, đồng đội hay địch). */
+export function stealthOf(o, g) {
+  const s = o.stealth ?? 0;
+  return g && o.bayUntil > g.t ? s * STEALTH.bayK : s;
+}
+/** Tầm radar phe ta thấy được một địch (tàng hình thì phải tới gần mới hiện). */
+export const radarRange = (e, g) => STEALTH.radarRange * (1 - STEALTH.radar * stealthOf(e, g));
 /** Thao diễn né của người chơi: thả mồi nhiệt khi tên lửa địch ở gần (hoặc phím Q), nghỉ giữa hai lần. */
 const EVADE = { range: 1200, cooldown: 5 };
 /** Khoảng nghỉ tối thiểu giữa hai phân cảnh camera (giây trận). */
@@ -153,6 +168,8 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
       boosting: false,
       gunCd: 0,
       missileCd: 0,
+      stealth: spec.stealth ?? 0,
+      bayUntil: 0,
       lock: { target: null, t: 0, locked: false },
       firing: false,
       stovl: 0,
@@ -419,13 +436,14 @@ function gameOver(g) {
 // ---------- vũ khí người chơi ----------
 
 /** Mục tiêu gần tâm ngắm nhất trong một hình nón phía trước. */
-function bestTarget(g, from, dir, cone, range) {
+function bestTarget(g, from, dir, cone, range, radar = false) {
   let best = null;
   let bestAng = cone;
   for (const e of g.enemies) {
     const to = sub(e.pos, from);
     const d = len(to);
-    if (d > range) continue;
+    // Khoá radar: địch tàng hình chỉ khoá được ở cự ly gần hơn.
+    if (d > (radar ? range * (1 - STEALTH.radar * stealthOf(e, g)) : range)) continue;
     const a = angleBetween(dir, to);
     if (a < bestAng) {
       bestAng = a;
@@ -438,7 +456,7 @@ function bestTarget(g, from, dir, cone, range) {
 function updateLock(g, dt) {
   const p = g.player;
   const L = p.lock;
-  const c = bestTarget(g, p.pos, fwdOf(p), LOCK.cone, LOCK.range * (1 + 0.25 * lv(g, 'lock')));
+  const c = bestTarget(g, p.pos, fwdOf(p), LOCK.cone, LOCK.range * (1 + 0.25 * lv(g, 'lock')), true);
   if (!c) {
     L.target = null;
     L.t = 0;
@@ -450,8 +468,8 @@ function updateLock(g, dt) {
     L.t = 0;
     L.locked = false;
   }
-  // Máy bay tàng hình của địch khó khoá hơn.
-  L.need = (c.e.stealth ? LOCK.time * 1.7 : LOCK.time) * (1 - 0.3 * lv(g, 'lock'));
+  // Máy bay tàng hình của địch khó khoá hơn, F-22 khó nhất.
+  L.need = LOCK.time * (1 + STEALTH.lockTime * stealthOf(c.e, g)) * (1 - 0.3 * lv(g, 'lock'));
   L.t += dt;
   if (!L.locked && L.t >= L.need) {
     L.locked = true;
@@ -489,6 +507,8 @@ function fireMissile(g) {
   }
   p.missiles -= 1;
   p.missileCd = g.t + 0.6;
+  // Mở khoang vũ khí: máy bay tàng hình lộ trên radar địch một lúc.
+  if (p.stealth) p.bayUntil = g.t + STEALTH.bay;
   bonusFail(g, 'noMissile');
   const v = fwdOf(p);
   g.missiles.push({
@@ -806,7 +826,7 @@ export function spawnEnemy(g, kind, props = {}) {
       speed: st.cruise,
       hp: Math.round(st.hp * 0.6),
       stats: { ...st, turn: st.turn * sk.turn * 0.85 },
-      stealth: !!spec.stealth,
+      stealth: spec.stealth ?? 0,
       skill: sk,
     };
   }
@@ -939,7 +959,7 @@ function updateAwacs(g, e, dt) {
         toast(g, 'Máy bay cảnh báo sớm gọi thêm tiêm kích!', 'warn');
       }
     }
-    if (d < AWACS.spotR || e.hitT != null) {
+    if (d < AWACS.spotR * (1 - STEALTH.spot * stealthOf(p, g)) || e.hitT != null) {
       e.state = 'flee';
       toast(g, 'Máy bay cảnh báo sớm phát hiện bạn, đang tháo chạy!', 'warn');
       radio(g, CMD, pick(g, LINES.awacsFlee), 1);
@@ -1180,15 +1200,17 @@ function updateEnemy(g, e, dt) {
   // Tên lửa (từ đợt 3), mỗi lúc trên trời tối đa 2 quả bám người chơi.
   e.missileCd -= dt;
   const inAir = g.missiles.filter((m) => m.enemy).length;
-  // Người chơi lái máy bay tàng hình: địch chỉ phóng tên lửa được ở cự ly gần hơn.
+  // Mục tiêu tàng hình: địch chỉ phóng tên lửa được ở cự ly gần hơn và khoá lâu hơn (F-22 gần nhất, lâu nhất).
   // Máy bay cảnh báo sớm còn sống thì dẫn đường cho địch: tầm phóng xa hơn.
   const awacs = g.enemies.some((o) => o.kind === 'awacs' && o.hp > 0);
-  const range = (g.spec.stealth ? 1500 : 2600) * (awacs ? 1.35 : 1);
+  const sT = stealthOf(T, g);
+  const range = 2600 * (1 - STEALTH.launch * sT) * (awacs ? 1.35 : 1);
+  const lockNeed = (e.ace ? ENEMY_LOCK.ace : ENEMY_LOCK.normal) * (1 + STEALTH.lock * sT);
   // Khoá radar: phải giữ mục tiêu trong vòng ngắm đủ lâu; người chơi rẽ gắt ra khỏi vòng là mất khoá.
   const canShoot = e.skill.missiles && d < range && e.missileCd <= 0 && inAir < 2 && !g.over;
   if (canShoot && ang < 15 * DEG && d > 600) e.lockT = (e.lockT ?? 0) + dt;
   else e.lockT = Math.max(0, (e.lockT ?? 0) - dt * 2);
-  if (canShoot && ang < 15 * DEG && d > 600 && e.lockT >= (e.ace ? ENEMY_LOCK.ace : ENEMY_LOCK.normal)) {
+  if (canShoot && ang < 15 * DEG && d > 600 && e.lockT >= lockNeed) {
     e.lockT = 0;
     e.missileCd = e.ace ? rand(g, 6, 9) : rand(g, 10, 16);
     g.missiles.push({ id: g.nextId++, enemy: true, pos: add(e.pos, scale(v, 8)), dir: v, speed: e.speed, target: T, life: MISSILE.life, atPlayer: T === p });
@@ -1244,7 +1266,7 @@ function spawnAce(g) {
     boss: true,
     hp: Math.round(st.hp * 0.6 * ACE.hpK),
     stats: { ...st, turn: st.turn * 1.02 },
-    stealth: !!spec.stealth,
+    stealth: spec.stealth ?? 0,
     skill: { turn: 1.02, accuracy: 0.5, missiles: true },
     flareChance: ACE.flareChance,
   });
