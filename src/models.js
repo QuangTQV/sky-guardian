@@ -31,7 +31,8 @@ const MATS = {
   missile: MISSILE,
   pilot: () => mat('#3c4031', { roughness: 0.85, metalness: 0 }),
   visor: () => mat('#141414', { roughness: 0.1, metalness: 0.8 }),
-  form: () => formMat ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.95, 0.55), fog: true }),
+  // dải đèn đội hình đang tắt (bay tác chiến): xám xanh, không tự sáng, vì dải mảnh tự sáng sẽ lấp lánh khi ở xa
+  form: () => formMat ??= new THREE.MeshStandardMaterial({ color: 0x8f9c8e, roughness: 0.55, metalness: 0 }),
   seam: () => seamMat ??= seamMaterial(),
   hud: () => hudMat ??= new THREE.MeshBasicMaterial({ color: '#4dff9a', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
 };
