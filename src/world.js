@@ -183,7 +183,8 @@ export function createWorld(canvas) {
   scene.add(trees);
   const ocean = createOcean(U, islandInfo);
   scene.add(ocean.mesh);
-  const clouds = createClouds(U);
+  // máy cảm ứng (thường là điện thoại) ít cụm mây hơn: mây trong suốt chồng lớp tốn nhiều điểm ảnh
+  const clouds = createClouds(U, matchMedia('(pointer: coarse)').matches ? { count: 30, puffs: 15 } : {});
   scene.add(clouds.mesh);
 
   // Hạt: lửa (cộng sáng) và khói (che phủ, có sắp xếp xa → gần).
