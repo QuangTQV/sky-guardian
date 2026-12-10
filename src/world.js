@@ -726,6 +726,14 @@ export function createWorld(canvas) {
     // vệt hơi đầu cánh khi lượn gắt (nghiêng cánh lớn hoặc kéo cần mạnh)
     const pull = Math.max((Math.abs(p.bank) - 0.75) / 0.5, (Math.abs(p.pitch) - 0.5) / 0.4);
     vapor += ((g.over ? 0 : Math.max(0, Math.min(1, pull))) - vapor) * Math.min(1, dt * 6);
+    // mây hơi nước phủ lưng cánh: chỉ khi kéo thật gắt (vệt đầu cánh xuất hiện sớm hơn)
+    const vm = playerModel.userData.vapor;
+    if (vm) {
+      const k = Math.max(0, Math.min(1, (vapor - 0.45) / 0.45));
+      vm.visible = k > 0.01;
+      vm.material.uniforms.uK.value = k * k * (3 - 2 * k);
+      vm.material.uniforms.uT.value = g.t;
+    }
     if (dt > 0) {
       playerModel.updateMatrixWorld();
       playerModel.userData.tips.forEach((t, i) => trails[i].push(tipW.copy(t).applyMatrix4(playerModel.matrixWorld), vapor));

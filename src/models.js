@@ -34,10 +34,55 @@ const MATS = {
   // dải đèn đội hình đang tắt (bay tác chiến): xám xanh, không tự sáng, vì dải mảnh tự sáng sẽ lấp lánh khi ở xa
   form: () => formMat ??= new THREE.MeshStandardMaterial({ color: 0x8f9c8e, roughness: 0.55, metalness: 0 }),
   seam: () => seamMat ??= seamMaterial(),
+  vapor: () => vaporMat ??= vaporMaterial(),
   hud: () => hudMat ??= new THREE.MeshBasicMaterial({ color: '#4dff9a', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
 };
 let hudMat = null;
 let seamMat = null;
+let vaporMat = null;
+/**
+ * Mây hơi nước trên cánh khi kéo gắt: áp suất trên lưng cánh tụt làm hơi ẩm ngưng tụ thành màng trắng bám mặt cánh.
+ * Ba lớp mỏng xếp chồng; màu theo đỉnh mã hoá (u dọc dây cung, s dọc sải, lớp). Độ đậm uK do world.js đặt theo độ gắt.
+ */
+function vaporMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uK: { value: 0 }, uT: { value: 0 } },
+    vertexShader: /* glsl */ `
+      attribute vec3 color;
+      varying vec3 vC; varying vec3 vP; varying float vFace;
+      void main() {
+        vC = color; vP = position;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * normal);
+        vFace = abs(dot(n, normalize(-mv.xyz)));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uK; uniform float uT;
+      varying vec3 vC; varying vec3 vP; varying float vFace;
+      float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float n3(vec3 p) {
+        vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z);
+      }
+      void main() {
+        float u = vC.r, s = vC.g, l = vC.b;
+        // dòng khí chảy về đuôi (+z): hoạ tiết trôi nhanh ra sau
+        vec3 q = vP * vec3(3.5, 5.0, 0.55) + vec3(0.0, 0.0, -uT * 7.0);
+        float nz = n3(q) * 0.55 + n3(q * vec3(2.6, 2.6, 1.8) + 7.1) * 0.3 + n3(q * 6.0 + 3.3) * 0.15;
+        float edge = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.45, 1.0, u)) * smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(0.6, 0.95, s));
+        float lead = 1.0 - smoothstep(0.15, 0.9, u) * 0.75;
+        float d = edge * lead * smoothstep(0.38, 0.72, nz + uK * 0.2 - l * 0.1) * (1.0 - l * 0.3);
+        float a = uK * d * 0.7 * smoothstep(0.05, 0.45, vFace);
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(vec3(0.93, 0.95, 0.98), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  });
+}
 /**
  * Khe bản lề cánh lái: dải rất mảnh (vài cm), nhìn từ xa nhỏ hơn một điểm ảnh nên sẽ lấp lánh khi máy bay chuyển động.
  * Vẽ bằng phép nhân màu (làm tối mặt vỏ bên dưới) và mờ dần theo khoảng cách tới camera: nhìn gần rõ nét, xa thì biến mất.
@@ -98,7 +143,7 @@ function sectionAt(st, z) {
  * wings, fins, nozzles, missiles, pitot, extra
  */
 function jet(spec) {
-  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [], seam: [], rail: [] };
+  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [], seam: [], rail: [], vapor: [] };
   const body = spec.body;
   const r = spec.radome ?? 0;
   if (r > 1) {
@@ -163,6 +208,7 @@ function jet(spec) {
   details(P, spec);
   if (!spec.noSurf) surfaces(P, spec);
   sensors(P, spec);
+  vaporSheet(P, spec);
   if (spec.canopy) canopySill(P, spec.canopy);
 
   // Mắt phi công (ghế trước): vị trí đặt camera buồng lái.
@@ -356,6 +402,46 @@ function wick(w, s) {
  * và cần xả tĩnh điện ở đầu cánh, đuôi ngang, đuôi đứng. Vẽ bằng dải tối mảnh áp sát mặt vỏ: nhìn gần thấy
  * cánh chia thành các tấm điều khiển như máy bay thật.
  */
+/** Màng hơi nước trên lưng cánh chính (chỉ hiện khi kéo gắt, xem vaporMaterial). */
+function vaporSheet(P, spec) {
+  const wings = spec.wings ?? [];
+  const span = (w) => w[w.length - 1][0] - w[0][0];
+  const main = wings.reduce((b, w) => (!b || span(w) > span(b) ? w : b), null);
+  if (!main || span(main) < 1.5) return;
+  const NU = 10;
+  const NS = 8;
+  const layers = [];
+  for (let l = 0; l < 3; l++) {
+    const pos = [];
+    const col = [];
+    const idx = [];
+    for (let j = 0; j <= NS; j++) {
+      for (let i = 0; i <= NU; i++) {
+        const u = i / NU;
+        const s = j / NS;
+        // vòm dày nhất ở khoảng 30% dây cung và gần gốc cánh
+        const dome = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.4)), 0.7) * (1 - s * 0.6);
+        const v = onWing(main, s, u, 1, 0.05 + (0.1 + l * 0.17) * dome);
+        pos.push(v.x, v.y, v.z);
+        col.push(u, s, l / 2);
+      }
+    }
+    for (let j = 0; j < NS; j++) {
+      for (let i = 0; i < NU; i++) {
+        const a = j * (NU + 1) + i;
+        idx.push(a, a + 1, a + NU + 1, a + 1, a + NU + 2, a + NU + 1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    layers.push(g, mirrorX(g));
+  }
+  P.vapor.push(...layers);
+}
+
 function surfaces(P, spec) {
   const wings = spec.wings ?? [];
   const span = (w) => w[w.length - 1][0] - w[0][0];
@@ -920,6 +1006,7 @@ export function aircraftModel(type, color, enemy = false) {
     parts.hud.length = 0;
     parts.form.length = 0;
     parts.seam.length = 0;
+    parts.vapor.length = 0;
     parts.dark.push(...parts.inner.splice(0));
   }
   let box = null;
@@ -927,12 +1014,17 @@ export function aircraftModel(type, color, enemy = false) {
     if (!list.length) continue;
     const geo = mergeGeos(list);
     const m = new THREE.Mesh(geo, matFor[key] ?? MATS[key]());
-    const solid = key !== 'glass' && key !== 'hud' && key !== 'seam';
+    const solid = key !== 'glass' && key !== 'hud' && key !== 'seam' && key !== 'vapor';
     m.castShadow = solid;
     m.receiveShadow = solid;
     if (key === 'glass') m.renderOrder = 1;
     if (key === 'hud') m.renderOrder = 2;
     if (key === 'seam') m.renderOrder = 1;
+    if (key === 'vapor') {
+      m.renderOrder = 3;
+      m.visible = false;
+      g.userData.vapor = m;
+    }
     m.userData.part = key;
     g.add(m);
     if (key === 'paint') {

@@ -205,7 +205,17 @@ export function mirrorX(g) {
  * shell dùng vật liệu kim loại có màu theo đỉnh; inner là lòng tối và đĩa phát sáng.
  */
 export function roundNozzle(x, y, z, r, len, petals = 16) {
-  const shell = loft([[z, r * 1.02], [z + len * 0.5, r * 0.97], [z + len, r * 0.88]], { capStart: false, capEnd: false, sub: 2, petals, petalAmp: 0.05, seg: 40 });
+  const shell = loft([[z, r * 1.02], [z + len * 0.5, r * 0.97], [z + len, r * 0.88]], { capStart: false, capEnd: false, sub: 2, petals, petalAmp: 0.05, seg: petals ? petals * 4 : 40 });
+  if (petals) {
+    // mép sau răng cưa: mỗi cánh điều chỉnh nhô ra ở giữa, khe giữa hai cánh lùi vào (nhìn từ camera bám đuôi rõ nhất)
+    const p = shell.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(p.getZ(i) - (z + len)) > 1e-4) continue;
+      const th = Math.atan2(p.getY(i), p.getX(i));
+      p.setZ(i, z + len * (0.9 + 0.12 * (0.5 - 0.5 * Math.cos(th * petals))));
+    }
+    shell.computeVertexNormals();
+  }
   shell.translate(x, y, 0);
   heatTint(shell, z, z + len);
   const inner = loft([[z + len * 0.2, r * 0.9], [z + len * 0.9, r * 0.8]], { capStart: true, capEnd: false, sub: 1, seg: 24 });
