@@ -1092,14 +1092,123 @@ function stovlRig(g, paint) {
 
 // ---------- tàu chiến (hư cấu, không phù hiệu) ----------
 
+// ---------- hoạ tiết tàu (vẽ canvas một lần, lặp lại) ----------
+
+function shipRng(seed) {
+  let v = seed;
+  return () => ((v = (v * 16807) % 2147483647) / 2147483647);
+}
+function shipCanvasTex(N, draw) {
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  draw(c.getContext('2d'), N);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+/** Sàn bay: lớp phủ chống trượt lấm tấm, mảng mòn sáng tối, vệt lốp và vết dầu chạy dọc boong. */
+const deckTex = () => shipCanvasTex(512, (x, N) => {
+  const r = shipRng(5);
+  x.fillStyle = '#9a9ea2';
+  x.fillRect(0, 0, N, N);
+  for (let i = 0; i < 40; i++) {
+    const g = x.createRadialGradient(r() * N, r() * N, 0, 0, 0, 0);
+    x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + r() * 0.05})`;
+    x.beginPath();
+    x.ellipse(r() * N, r() * N, 20 + r() * 80, 10 + r() * 50, r() * 3, 0, Math.PI * 2);
+    x.fill();
+  }
+  for (let i = 0; i < 26000; i++) {
+    x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${0.05 + r() * 0.1})`;
+    x.fillRect(r() * N, r() * N, 1, 1);
+  }
+  // vệt lốp đen dọc boong (trục v = z)
+  for (let i = 0; i < 30; i++) {
+    const cx = r() * N;
+    const y0 = r() * N;
+    x.strokeStyle = `rgba(15,15,15,${0.08 + r() * 0.15})`;
+    x.lineWidth = 2 + r() * 3;
+    x.beginPath();
+    x.moveTo(cx, y0);
+    x.quadraticCurveTo(cx + (r() - 0.5) * 20, y0 + 60, cx + (r() - 0.5) * 30, y0 + 120 + r() * 160);
+    x.stroke();
+  }
+  for (let i = 0; i < 12; i++) {
+    x.fillStyle = `rgba(20,18,15,${0.1 + r() * 0.15})`;
+    x.beginPath();
+    x.ellipse(r() * N, r() * N, 4 + r() * 14, 3 + r() * 9, r() * 3, 0, Math.PI * 2);
+    x.fill();
+  }
+});
+/** Mạn tàu: đường hàn tấm thép ngang dọc, vệt rỉ và muối chảy từ trên xuống. */
+const hullTex = () => shipCanvasTex(512, (x, N) => {
+  const r = shipRng(9);
+  x.fillStyle = '#b4b8bc';
+  x.fillRect(0, 0, N, N);
+  for (let i = 0; i < 9000; i++) {
+    x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.05})`;
+    x.fillRect(r() * N, r() * N, 2, 2);
+  }
+  x.strokeStyle = 'rgba(0,0,0,0.13)';
+  x.lineWidth = 1.5;
+  for (let y = 0; y < N; y += 64) {
+    x.beginPath();
+    x.moveTo(0, y);
+    x.lineTo(N, y);
+    x.stroke();
+  }
+  for (let k = 0; k < 16; k++) {
+    const xx = k * 32 + ((k % 2) * 16);
+    x.beginPath();
+    x.moveTo(xx, 0);
+    x.lineTo(xx, N);
+    x.stroke();
+  }
+  // vệt chảy: canvas y = 0 là phía trên mạn tàu
+  for (let i = 0; i < 70; i++) {
+    const xx = r() * N;
+    const y0 = r() * N * 0.7;
+    const len = 40 + r() * 200;
+    const g = x.createLinearGradient(0, y0, 0, y0 + len);
+    const rust = r() < 0.35;
+    g.addColorStop(0, rust ? 'rgba(110,70,40,0.22)' : 'rgba(40,40,40,0.16)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g;
+    x.fillRect(xx, y0, 1.5 + r() * 3, len);
+  }
+});
+/** Thượng tầng: tấm ốp, cửa sập, vệt bẩn nhẹ. */
+const topTex = () => shipCanvasTex(256, (x, N) => {
+  const r = shipRng(13);
+  x.fillStyle = '#c4c8cc';
+  x.fillRect(0, 0, N, N);
+  for (let i = 0; i < 3000; i++) {
+    x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.05})`;
+    x.fillRect(r() * N, r() * N, 2, 2);
+  }
+  x.strokeStyle = 'rgba(0,0,0,0.16)';
+  for (let y = 0; y < N; y += 42) x.strokeRect(0, y, N, 42);
+  for (let i = 0; i < 4; i++) {
+    const dx = r() * (N - 20);
+    const dy = r() * (N - 30);
+    x.fillStyle = 'rgba(60,64,68,0.5)';
+    x.fillRect(dx, dy, 14, 24);
+  }
+});
+
 const shipMats = () => ({
-  hull: mat('#6e757c', { roughness: 0.7, metalness: 0.25 }),
-  deck: mat('#3a3e42', { roughness: 0.9, metalness: 0.05 }),
-  top: mat('#8b9198', { roughness: 0.6, metalness: 0.25 }),
+  hull: mat('#7b838a', { roughness: 0.72, metalness: 0.25, map: hullTex() }),
+  deck: mat('#5d6266', { roughness: 0.92, metalness: 0.05, map: deckTex() }),
+  top: mat('#7f868d', { roughness: 0.6, metalness: 0.25, map: topTex() }),
   dark: mat('#1c1f22', { roughness: 0.8, metalness: 0.2 }),
   line: mat('#e8e6dc', { roughness: 0.8, metalness: 0 }),
   yellow: mat('#d9b33a', { roughness: 0.8, metalness: 0 }),
   boot: mat('#2a2c2e', { roughness: 0.8, metalness: 0.1 }),
+  red: mat('#8e2a22', { roughness: 0.7, metalness: 0.1 }),
+  glass: mat('#0d1a24', { roughness: 0.1, metalness: 0.6, emissive: '#1a2a36' }),
+  metal: mat('#9aa1a8', { roughness: 0.35, metalness: 0.8 }),
 });
 let SHIP_MATS = null;
 
@@ -1111,11 +1220,36 @@ function hull(st, wl) {
   return loft(st.map(([z, w, top, n = 3]) => [z, w, (top - (wl - 9)) / 2, (top - (wl - 9)) / 2, (top + wl - 9) / 2, n]), { seg: 28, sub: 3 });
 }
 
+/** Toạ độ hoạ tiết phẳng theo vị trí: sàn bay chiếu từ trên xuống, mạn và thượng tầng chiếu theo hướng mặt. */
+function planarUV(geo, kind) {
+  const p = geo.attributes.position;
+  const n = geo.attributes.normal;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const ax = Math.abs(n.getX(i));
+    const ay = Math.abs(n.getY(i));
+    if (kind === 'deck' || ay > 0.7) {
+      uv[i * 2] = x / 40;
+      uv[i * 2 + 1] = z / 40;
+    } else {
+      const s = kind === 'hull' ? 36 : 14;
+      uv[i * 2] = (ax > 0.7 ? z : x + z) / s;
+      uv[i * 2 + 1] = -y / (kind === 'hull' ? 22 : 14);
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
 function buildShip(P, parts) {
   const g = new THREE.Group();
   for (const [k, list] of Object.entries(parts)) {
     if (!list.length) continue;
-    const m = new THREE.Mesh(mergeGeos(list), P[k]);
+    const geo = mergeGeos(list);
+    if (k === 'deck' || k === 'hull' || k === 'top') planarUV(geo, k);
+    const m = new THREE.Mesh(geo, P[k]);
     m.castShadow = m.receiveShadow = true;
     g.add(m);
   }
@@ -1126,29 +1260,77 @@ function buildShip(P, parts) {
 function carrierModel() {
   const P = (SHIP_MATS ??= shipMats());
   const wl = -12;
-  const parts = { hull: [], deck: [], top: [], dark: [], line: [], yellow: [], boot: [] };
+  const parts = { hull: [], deck: [], top: [], dark: [], line: [], yellow: [], boot: [], red: [], glass: [], metal: [] };
   parts.hull.push(hull([[-132, 2, 6, 2], [-120, 11, 5.5], [-95, 17, 5], [-50, 20, 5], [90, 20, 5], [124, 18, 5], [130, 17, 5]], wl));
   parts.boot.push(hull([[-131, 2.4, wl + 1.2, 2], [-120, 11.4, wl + 1.2], [-95, 17.4, wl + 1.2], [-50, 20.4, wl + 1.2], [90, 20.4, wl + 1.2], [124, 18.4, wl + 1.2], [130.5, 17.4, wl + 1.2]], wl));
-  // sàn bay: phần thẳng và phần chéo lệch về mạn trái
+  // sàn bay: phần thẳng và phần chéo lệch về mạn trái, gờ mép sàn và lưới an toàn hai bên
   parts.deck.push(box(42, 1.2, 250, 2, 5.6, 2));
   parts.deck.push(box(34, 1.2, 170, -14, 5.62, 32, 0.16));
   parts.line.push(box(0.8, 0.1, 230, 2, 6.25, 2));
   parts.line.push(box(0.6, 0.1, 160, -14, 6.27, 32, 0.16));
   for (const sx of [-1, 1]) parts.yellow.push(box(0.4, 0.1, 150, -14 + sx * 15, 6.28, 32, 0.16));
   for (let z = -110; z < 0; z += 18) parts.line.push(box(0.5, 0.1, 8, 2 + 12, 6.25, z));
-  // đảo chỉ huy mạn phải
-  parts.top.push(box(9, 16, 34, 18, 14, 30));
-  parts.top.push(box(10, 5, 16, 18, 24.5, 24));
-  parts.dark.push(box(10.2, 1.6, 16.2, 18, 24.5, 24));
-  parts.top.push(cyl(0.5, 0.7, 16, 18, 35, 24));
-  parts.top.push(box(5, 1.2, 1.2, 18, 39, 24));
-  parts.top.push(box(4, 3, 0.4, 18, 30, 32.5));
-  parts.top.push(box(4, 3, 0.4, 18, 30, 15.5));
-  // máy bay đỗ: hình mũi tên chung chung
-  const jetShape = new THREE.Shape([new THREE.Vector2(0, -8), new THREE.Vector2(5.5, 4), new THREE.Vector2(1.2, 5), new THREE.Vector2(0, 7), new THREE.Vector2(-1.2, 5), new THREE.Vector2(-5.5, 4)]);
-  const jetGeo = new THREE.ExtrudeGeometry(jetShape, { depth: 1.2, bevelEnabled: false }).rotateX(Math.PI / 2);
-  for (let i = 0; i < 6; i++) parts.dark.push(jetGeo.clone().rotateY(-0.6).translate(14, 7.4, -80 + i * 14));
-  for (let i = 0; i < 4; i++) parts.dark.push(jetGeo.clone().rotateY(0.5).translate(12, 7.4, 70 + i * 13));
+  for (const [x, z0, z1] of [[23.2, -118, 128], [-19.2, -100, -30]]) parts.dark.push(box(1.2, 0.5, z1 - z0, x, 5.4, (z0 + z1) / 2));
+  // vạch vùng chạm bánh ở đuôi boong chéo: hai dải trắng ngang, khung chữ nhật chấm
+  for (const d of [8, 40]) parts.line.push(box(30, 0.1, 0.8, -0.5 - 0.159 * d, 6.29, 116 - 0.987 * d, 0.16));
+  // hai đường phóng (máy phóng) ở mũi: rãnh tối dài, tấm chắn luồng phụt dựng nghiêng phía sau
+  for (const x of [-4, 10]) {
+    parts.dark.push(box(0.6, 0.1, 85, x, 6.24, -78));
+    parts.metal.push(box(1.6, 0.12, 2.2, x, 6.3, -118));
+    parts.top.push(new THREE.BoxGeometry(10, 0.4, 4).rotateX(-1.0).translate(x, 7.4, -30));
+  }
+  // thang máy chở máy bay: viền ô vuông lớn ở mép sàn
+  for (const [x, z] of [[19, -45], [19, 0], [-14, 60]]) {
+    parts.dark.push(box(14, 0.08, 0.4, x, 6.26, z - 8));
+    parts.dark.push(box(14, 0.08, 0.4, x, 6.26, z + 8));
+    parts.dark.push(box(0.4, 0.08, 16, x - 7, 6.26, z));
+  }
+  // khoang chứa máy bay: cửa mở lớn tối ở mạn phải, ụ nhô (sponson) và dãy xuồng cứu sinh dưới mép sàn
+  parts.dark.push(box(0.4, 7, 22, 20.3, -1, -2));
+  parts.dark.push(box(0.4, 7, 22, 20.3, -1, 40));
+  for (const z of [-95, -60, 70, 105]) parts.hull.push(box(5, 3, 14, 21, 3, z));
+  for (let z = -80; z < 110; z += 9) {
+    for (const sx of [-1, 1]) parts.metal.push(new THREE.CylinderGeometry(0.9, 0.9, 2.4, 8).rotateX(Math.PI / 2).translate(sx * 20.2, 3.6, z));
+  }
+  // mỏ neo ở mũi
+  for (const sx of [-1, 1]) parts.dark.push(box(0.3, 2.2, 1.6, sx * 7.5, 1, -118));
+  // Đảo chỉ huy mạn phải: khối dưới, tầng chỉ huy bay có dải cửa kính nghiêng, tầng lái tàu, cột buồm
+  // mạng ăng-ten, hai mảng radar phẳng, đĩa radar xoay, đèn đỏ trên đỉnh.
+  parts.top.push(box(9, 12, 32, 18, 12, 30));
+  parts.top.push(box(8.4, 4.5, 24, 18, 20.2, 27));
+  parts.glass.push(box(8.6, 1.4, 24.2, 18, 21, 27));
+  parts.top.push(box(7.6, 4, 16, 18, 24.5, 24));
+  parts.glass.push(box(7.8, 1.3, 16.2, 18, 25.2, 24));
+  parts.top.push(box(7, 1, 18, 18, 27, 24));
+  parts.glass.push(box(9.2, 1.1, 0.3, 18, 21, 15)); // kính mặt trước tầng chỉ huy bay
+  for (const [z, ry] of [[15.9, 0], [32.1, Math.PI]]) {
+    parts.top.push(box(4.6, 4.6, 0.5, 18, 15.5, z, ry));
+    parts.dark.push(box(4, 4, 0.6, 18, 15.5, z, ry));
+  }
+  parts.top.push(cyl(0.45, 0.8, 14, 18, 34, 24));
+  parts.metal.push(box(7, 0.25, 0.25, 18, 36, 24));
+  parts.metal.push(box(4.5, 0.25, 0.25, 18, 39, 24));
+  for (const sx of [-1, 1]) parts.metal.push(cyl(0.08, 0.08, 4, 18 + sx * 3.2, 37.8, 24, 5));
+  parts.dark.push(box(3.6, 0.6, 1.4, 18, 30.5, 24));
+  parts.top.push(new THREE.CylinderGeometry(1.8, 1.8, 0.3, 16).rotateZ(Math.PI / 2).translate(18, 32.2, 29));
+  parts.red.push(cyl(0.3, 0.3, 0.6, 18, 41.3, 24, 8));
+  // máy bay đỗ: thân dài, cánh gập dựng lên, hai đuôi đứng (dáng chung chung, không theo kiểu thật nào)
+  const jet = [];
+  jet.push(new THREE.CylinderGeometry(0.75, 0.9, 15, 8).rotateX(Math.PI / 2));
+  jet.push(new THREE.ConeGeometry(0.75, 3, 8).rotateX(-Math.PI / 2).translate(0, 0, -9));
+  jet.push(box(7.5, 0.25, 4.5, 0, 0, 1.5));
+  for (const sx of [-1, 1]) {
+    jet.push(new THREE.BoxGeometry(0.25, 2.6, 2.4).rotateZ(sx * -0.15).translate(sx * 3.9, 1.2, 2)); // đầu cánh gập dựng đứng
+    jet.push(new THREE.BoxGeometry(0.2, 2.6, 2.4).rotateZ(sx * 0.4).translate(sx * 1.4, 1.6, 6)); // đuôi đứng chếch
+    jet.push(box(2.8, 0.15, 1.8, sx * 1.6, 0.1, 7.2)); // đuôi ngang
+  }
+  jet.push(box(0.8, 0.5, 2.4, 0, 0.9, -5.5));
+  const jetGeo = mergeGeos(jet);
+  for (let i = 0; i < 6; i++) parts.dark.push(jetGeo.clone().rotateY(-0.6).translate(14, 7.3, -80 + i * 14));
+  for (let i = 0; i < 4; i++) parts.dark.push(jetGeo.clone().rotateY(0.5).translate(12, 7.3, 70 + i * 13));
+  // xe kéo và xe cứu hoả nhỏ trên sàn
+  for (const [x, z] of [[8, -62], [16, 52], [-2, -95]]) parts.yellow.push(box(2, 1.2, 3.4, x, 6.8, z));
+  parts.red.push(box(2.4, 2, 5, 21, 7.2, 48));
   return buildShip(P, parts);
 }
 
