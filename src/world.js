@@ -12,7 +12,7 @@ import { createParticles } from './gfx/particles.js';
 import { createPost, drawOverlay } from './gfx/post.js';
 import { createCockpit } from './gfx/cockpit.js';
 import { glowTexture, puffTexture } from './gfx/textures.js';
-import { baseIsland, forest, islandTerrain } from './gfx/terrain.js';
+import { TERRAIN_U, baseIsland, forest, islandTerrain } from './gfx/terrain.js';
 import { ISLANDS } from './islands.js';
 import { padGround } from './vtol.js';
 
@@ -157,6 +157,7 @@ export function createWorld(canvas) {
   const sky = createSky(renderer);
   scene.add(sky.mesh);
   const U = sky.U;
+  TERRAIN_U.uTime = U.uTime;
 
   // Đảo cố định trong vùng tác chiến (cùng vị trí mọi ván) và đảo căn cứ ở gốc toạ độ.
   const islandInfo = [];
@@ -250,6 +251,7 @@ export function createWorld(canvas) {
     playerType = type;
     playerModel = Mo.aircraftModel(type, AIRCRAFT[type].color);
     flames = addFlames(playerModel, playerFlame);
+    sharpenTextures(playerModel);
     scene.add(playerModel);
   }
 
@@ -272,6 +274,7 @@ export function createWorld(canvas) {
     if (e.kind === 'cruise') return Mo.cruiseModel();
     const m = Mo.aircraftModel(e.type, '#888', true);
     addFlames(m, enemyFlame);
+    sharpenTextures(m);
     return m;
   };
 
@@ -332,7 +335,8 @@ export function createWorld(canvas) {
   scene.add(tracers);
 
   // ---------- chất lượng ----------
-  // tier 2: khử răng cưa + bloom + bóng; tier 1: bloom + bóng; tier 0: vẽ thẳng, không bóng.
+  // tier 3 "siêu nét": như tier 2 + bóng 4096, tia nắng, làm nét mạnh hơn (main.js cho vẽ trên độ phân giải
+  // màn hình tới 1,5 lần); tier 2: khử răng cưa + bloom + bóng 2048 + tia nắng; tier 1: bloom + bóng; tier 0: vẽ thẳng.
   let post = null;
   try {
     post = createPost(renderer);
@@ -352,13 +356,35 @@ export function createWorld(canvas) {
   function setQuality(t) {
     tier = post ? t : 0;
     sun.castShadow = tier >= 1;
-    const size = tier >= 2 ? 2048 : 1024;
+    const size = tier >= 3 ? 4096 : tier >= 2 ? 2048 : 1024;
     if (sun.shadow.mapSize.x !== size) {
       sun.shadow.mapSize.set(size, size);
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
     }
     post?.setMSAA(tier >= 2);
+    if (post) {
+      post.rays = tier >= 2;
+      post.sharp = tier >= 3 ? 0.5 : tier >= 2 ? 0.35 : 0.25;
+    }
+  }
+  // Lọc dị hướng tối đa cho mọi hoạ tiết (mặt biển, đảo, đường băng nhìn xiên vẫn nét).
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  function sharpenTextures(root) {
+    const seen = new Set();
+    root.traverse((o) => {
+      for (const m of [o.material].flat()) {
+        if (!m || seen.has(m)) continue;
+        seen.add(m);
+        const texs = [m.map, m.normalMap, m.roughnessMap, m.alphaMap, ...Object.values(m.uniforms ?? {}).map((u) => u.value)];
+        for (const t of texs) {
+          if (t?.isTexture && t.anisotropy < maxAniso) {
+            t.anisotropy = maxAniso;
+            t.needsUpdate = true;
+          }
+        }
+      }
+    });
   }
   function setScale(s) {
     scale = s;
@@ -366,6 +392,12 @@ export function createWorld(canvas) {
   }
 
   // ---------- thời điểm trong ngày ----------
+  // Chỉnh màu kiểu phim theo thời điểm: vùng tối hơi xanh/tím, vùng sáng ấm.
+  const GRADE = {
+    dawn: { lift: [0.012, 0.006, 0.03], gain: [1.04, 0.99, 0.95] },
+    noon: { lift: [0.0, 0.006, 0.016], gain: [1.02, 1.0, 0.97] },
+    sunset: { lift: [0.022, 0.004, 0.034], gain: [1.06, 0.97, 0.9] },
+  };
   let preset = null;
   function setPreset(name) {
     if (preset === name) return;
@@ -375,7 +407,11 @@ export function createWorld(canvas) {
     clouds.relight();
     smoke.uLight.value.setRGB(...p.light);
     renderer.toneMappingExposure = p.exposure;
-    if (post) post.exposure = p.exposure;
+    if (post) {
+      post.exposure = p.exposure;
+      const gr = GRADE[name] ?? GRADE.noon;
+      post.setGrade(gr.lift, gr.gain);
+    }
   }
 
   // ---------- buồng lái (lớp vẽ đè) ----------
@@ -408,6 +444,7 @@ export function createWorld(canvas) {
   const up = new THREE.Vector3();
   const Y = new THREE.Vector3(0, 1, 0);
   let current = null;
+  let speedBlur = 0;
   let emitT = 0;
   let time = 0;
 
@@ -492,6 +529,10 @@ export function createWorld(canvas) {
     playerModel.visible = !g.over;
     overlayOn = false;
     setFlames(flames, p.boosting ? 1 : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
+    // Nhoè tốc độ ở mép màn hình khi tăng tốc (tắt trong cảnh dàn dựng).
+    const fast = !g.cine && !g.over && p.boosting ? Math.min(1, Math.max(0, (p.speed - g.spec.stats.cruise) / (g.spec.stats.max - g.spec.stats.cruise + 1))) : 0;
+    speedBlur += (fast - speedBlur) * Math.min(1, dt * 3);
+    if (post) post.speed = speedBlur * 0.7;
     if (g.cine) vtolDust(p, padY, dt);
 
     alive.clear();
@@ -804,6 +845,7 @@ export function createWorld(canvas) {
   const hangarView = { angle: null, dist: 1.6 };
   function renderHangar(type, t) {
     overlayOn = false;
+    if (post) post.speed = 0;
     kc = null;
     if (current) {
       for (const o of objects.values()) scene.remove(o);
@@ -862,6 +904,7 @@ export function createWorld(canvas) {
     return { calls: r.calls, triangles: r.triangles, tier, scale, hdr: !!post?.hdr, preset, particles: smoke.count + fire.count, clouds: clouds.count };
   }
 
+  sharpenTextures(scene);
   // Máy cảm ứng bắt đầu ở tier 1 để khỏi tốn khử răng cưa nhiều mẫu.
   setQuality(matchMedia('(pointer: coarse)').matches ? 1 : 2);
 

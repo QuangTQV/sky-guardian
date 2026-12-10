@@ -54,16 +54,19 @@ export function noiseTexture() {
 
 // Tô màu theo độ cao, độ dốc và nhiễu (giá trị màu tuyến tính).
 let terrainMat = null;
+/** Đồng hồ cho sóng vỗ bờ; world.js gán uTime dùng chung trước khi vẽ. */
+export const TERRAIN_U = { uTime: { value: 0 } };
 function terrainMaterial() {
   if (terrainMat) return terrainMat;
   terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
   terrainMat.onBeforeCompile = (sh) => {
     sh.uniforms.uNoise = { value: noiseTexture() };
+    sh.uniforms.uTime = TERRAIN_U.uTime;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTPos;\nvarying vec3 vTN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uNoise;\nvarying vec3 vTPos;\nvarying vec3 vTN;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uNoise;\nuniform float uTime;\nvarying vec3 vTPos;\nvarying vec3 vTN;')
       .replace('#include <map_fragment>', `
   float hgt = vTPos.y;
   float slope = 1.0 - normalize(vTN).y;
@@ -84,6 +87,12 @@ function terrainMaterial() {
   col = mix(col, rock * (0.8 + 0.4 * n3), smoothstep(0.32, 0.5, slope + (n2 - 0.5) * 0.2));
   col *= 0.8 + 0.4 * n3;
   col = mix(col, vec3(0.08, 0.2, 0.2), smoothstep(0.0, -6.0, hgt));
+  // Sóng vỗ bờ: mép nước dâng lên rút xuống trên bãi cát, để lại cát ướt sẫm và bọt trắng đứt đoạn.
+  float swash = 0.6 + 0.5 * sin(uTime * 0.8 + n2 * 9.0 + n1 * 4.0);
+  col = mix(col, wet * 0.85, smoothstep(1.7, 0.6, hgt) * 0.6);
+  float foamBand = smoothstep(swash + 0.45, swash, hgt) * smoothstep(-0.05, 0.3, hgt);
+  float breakup = smoothstep(0.42, 0.7, n3 + 0.2 * sin(dot(vTPos.xz, vec2(0.11, 0.07)) * 3.0 - uTime * 1.3));
+  col = mix(col, vec3(0.86, 0.89, 0.9), foamBand * (0.35 + 0.65 * breakup) * 0.9);
   diffuseColor.rgb = col;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.95, 0.55, smoothstep(1.5, -0.5, vTPos.y));');
   };

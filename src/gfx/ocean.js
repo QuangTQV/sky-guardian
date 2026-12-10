@@ -39,15 +39,24 @@ void main() {
   vec3 V = toCam / dist;
   vec2 p = vWorld.xz;
 
-  // ba lớp xoay lệch nhau để không lộ sọc theo một hướng
+  // bốn lớp xoay lệch nhau để không lộ sọc theo một hướng. Mỗi lớp mờ dần khi một điểm ảnh phủ quá nhiều
+  // bước sóng của lớp đó (đo bằng fwidth): hết sọc và lấm tấm ở xa hay khi nhìn là là mặt biển.
   vec2 p2 = mat2(0.80, 0.60, -0.60, 0.80) * p;
   vec2 p3 = mat2(0.34, -0.94, 0.94, 0.34) * p;
-  vec3 n = wave(p / 260.0 + vec2(uTime * 0.008, uTime * 0.005))
-         + wave(p2 / 95.0 + vec2(-uTime * 0.011, uTime * 0.014)) * 0.8
-         + wave(p3 / 33.0 + vec2(uTime * 0.019, -uTime * 0.016)) * 0.55;
-  // xa thì phẳng dần để không nhiễu lấm tấm
-  float detail = clamp(1.0 - dist / 11000.0, 0.12, 1.0);
-  n.xz *= detail * 0.9;
+  vec2 p4 = mat2(-0.71, 0.70, -0.70, -0.71) * p;
+  float fw = length(fwidth(p));
+  float w1 = 1.0 - smoothstep(0.04, 0.3, fw / 260.0);
+  float w2 = 1.0 - smoothstep(0.04, 0.3, fw / 95.0);
+  float w3 = 1.0 - smoothstep(0.04, 0.3, fw / 33.0);
+  float w4 = 1.0 - smoothstep(0.04, 0.3, fw / 9.0);
+  vec3 n = wave(p / 260.0 + vec2(uTime * 0.008, uTime * 0.005)) * w1
+         + wave(p2 / 95.0 + vec2(-uTime * 0.011, uTime * 0.014)) * 0.8 * w2
+         + wave(p3 / 33.0 + vec2(uTime * 0.019, -uTime * 0.016)) * 0.55 * w3
+         + wave(p4 / 9.0 + vec2(-uTime * 0.03, -uTime * 0.025)) * 0.3 * w4;
+  float detail = clamp(w1 * 0.4 + w2 * 0.35 + w3 * 0.25, 0.08, 1.0);
+  // các lớp mờ hết (rất xa) thì mặt biển phẳng, không chia cho 0
+  n.y = max(n.y, 0.6 * (w1 + w2 * 0.8 + w3 * 0.55 + w4 * 0.3) + 1.0);
+  n.xz *= 0.9;
   n = normalize(n);
 
   // nước nông quanh đảo
@@ -73,9 +82,11 @@ void main() {
   body += uShallow * 0.06 * max(n.y - 0.9, 0.0) * 10.0 * sunUp;
   vec3 col = mix(body, sky, fres * (1.0 - shallow * 0.35));
 
-  // lấp lánh mặt trời (rất sáng để bloom bắt)
-  float spec = pow(rs, 900.0) * 60.0 + pow(rs, 120.0) * 1.2;
-  col += uSunColor * spec * detail;
+  // lấp lánh mặt trời (rất sáng để bloom bắt); xa thì nhoè thành vệt sáng rộng thay vì lấm tấm
+  float sharpK = mix(60.0, 900.0, detail);
+  float spec = pow(rs, sharpK) * mix(6.0, 60.0, detail) + pow(rs, 120.0) * 1.2;
+  col += uSunColor * spec;
+
 
   float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
   col = mix(col, uFogColor, fogF);

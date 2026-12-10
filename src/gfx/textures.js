@@ -148,7 +148,7 @@ export function panelDetail() {
  * tính đạo hàm trực tiếp nên không bị răng cưa.
  */
 export function oceanNormal() {
-  const N = 256;
+  const N = 512;
   const c = canvas(N);
   const ctx = c.getContext('2d');
   const img = ctx.createImageData(N, N);

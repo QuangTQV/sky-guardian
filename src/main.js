@@ -186,9 +186,32 @@ const HINTS = {
 const quality = { scale: 1, cap: 1, frames: 0, time: 0, good: 0 };
 const fpsBox = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fps' })) : null;
 
-// ?quality=0|1|2 khoá mức chất lượng (tắt tự điều chỉnh).
+// ?quality=0|1|2|3 khoá mức chất lượng (tắt tự điều chỉnh).
 const fixedTier = new URLSearchParams(location.search).get('quality');
-if (fixedTier !== null) world.setQuality(Math.max(0, Math.min(2, Number(fixedTier) || 0)));
+if (fixedTier !== null) world.setQuality(Math.max(0, Math.min(3, Number(fixedTier) || 0)));
+
+// Cài đặt đồ hoạ: Tự động (máy tính bắt đầu ở Siêu nét rồi tự hạ nếu chậm), hoặc khoá một mức.
+// Siêu nét vẽ ở độ phân giải gấp 1,5 lần màn hình rồi thu nhỏ (siêu lấy mẫu) cho mép thật mịn.
+const GFX_KEY = 'sky-guardian:gfx';
+const GFX = { auto: 'Tự động', ultra: 'Siêu nét', high: 'Cao', low: 'Tiết kiệm' };
+const coarse = matchMedia('(pointer: coarse)').matches;
+let gfx = GFX[localStorage.getItem(GFX_KEY)] ? localStorage.getItem(GFX_KEY) : 'auto';
+function applyGfx() {
+  if (fixedTier !== null) return;
+  const set = (tier, scale, cap) => {
+    world.setQuality(tier);
+    quality.scale = scale;
+    quality.cap = cap;
+    quality.good = 0;
+    world.setScale(scale);
+  };
+  if (gfx === 'ultra') set(3, 1.5, 1.5);
+  else if (gfx === 'high') set(2, 1, 1);
+  else if (gfx === 'low') set(1, 0.8, 0.8);
+  else if (coarse) set(1, 1, 1);
+  else set(3, 1.25, 1.5);
+}
+applyGfx();
 
 function tuneQuality(raw) {
   if (document.hidden || raw > 0.25) return;
@@ -202,10 +225,18 @@ function tuneQuality(raw) {
   }
   quality.frames = 0;
   quality.time = 0;
-  if (fixedTier !== null) return;
+  if (fixedTier !== null || gfx !== 'auto') return;
   if (ms > 19) {
     quality.good = 0;
-    if (quality.scale > 0.65) {
+    // Siêu nét: hạ siêu lấy mẫu về 1 trước, rồi bỏ mức Siêu nét, sau đó mới giảm độ phân giải.
+    if (world.tier >= 3 && quality.scale <= 1) {
+      world.setQuality(2);
+      quality.cap = 1;
+    } else if (world.tier >= 3) {
+      quality.cap = Math.max(1, quality.scale - 0.1);
+      quality.scale = Math.max(1, quality.scale - 0.25);
+      world.setScale(quality.scale);
+    } else if (quality.scale > 0.65) {
       quality.cap = quality.scale - 0.05;
       quality.scale = Math.max(0.6, quality.scale - 0.15);
       world.setScale(quality.scale);
@@ -434,6 +465,7 @@ function syncSettings() {
     b.setAttribute('aria-pressed', String(input.getInvert()));
     b.textContent = `Đảo lên/xuống: ${input.getInvert() ? 'Bật' : 'Tắt'}`;
   }
+  for (const b of document.querySelectorAll('[data-gfx]')) b.textContent = `Đồ hoạ: ${GFX[gfx]}`;
   for (const b of document.querySelectorAll('[data-sound]')) {
     b.setAttribute('aria-pressed', String(!audio.muted));
     b.textContent = `Âm thanh: ${audio.muted ? 'Tắt' : 'Bật'}`;
@@ -442,6 +474,15 @@ function syncSettings() {
 for (const b of document.querySelectorAll('[data-sens]')) b.addEventListener('click', () => (input.setSensitivity(b.dataset.sens), syncSettings()));
 for (const b of document.querySelectorAll('[data-invert]')) b.addEventListener('click', () => (input.setInvert(!input.getInvert()), syncSettings()));
 for (const b of document.querySelectorAll('[data-sound]')) b.addEventListener('click', () => (audio.setMuted(!audio.muted), syncSettings()));
+for (const b of document.querySelectorAll('[data-gfx]')) {
+  b.addEventListener('click', () => {
+    const ids = Object.keys(GFX);
+    gfx = ids[(ids.indexOf(gfx) + 1) % ids.length];
+    localStorage.setItem(GFX_KEY, gfx);
+    applyGfx();
+    syncSettings();
+  });
+}
 syncSettings();
 
 $('recenterBtn').addEventListener('click', () => {

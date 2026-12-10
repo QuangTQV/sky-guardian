@@ -39,6 +39,30 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
+// Tia nắng xuyên mây (god rays): từ mỗi điểm đi dần về phía mặt trời, cộng các điểm trời rất sáng
+// (mây, đảo, máy bay che thì tối) rồi giảm dần theo khoảng cách. Vẽ ở 1/4 độ phân giải.
+const raysFrag = /* glsl */ `
+uniform sampler2D tIn;
+uniform vec2 uSun;
+uniform float uThreshold;
+varying vec2 vUv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  const int N = 36;
+  vec2 d = (uSun - vUv) / float(N) * 0.95;
+  vec2 uv = vUv + d * hash(gl_FragCoord.xy);
+  float decay = 1.0;
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < N; i++) {
+    vec3 c = texture2D(tIn, uv).rgb;
+    float l = max(c.r, max(c.g, c.b));
+    acc += c * smoothstep(uThreshold, uThreshold * 2.5, l) * decay;
+    decay *= 0.955;
+    uv += d;
+  }
+  gl_FragColor = vec4(acc / float(N), 1.0);
+}`;
+
 const copyFrag = /* glsl */ `
 uniform sampler2D tIn;
 varying vec2 vUv;
@@ -60,6 +84,12 @@ uniform vec2 uSun;
 uniform float uSunOn;
 uniform vec3 uSunCol;
 uniform float uAspect;
+uniform sampler2D tRays;
+uniform float uRays;
+uniform float uSharp;
+uniform float uSpeed;
+uniform vec3 uLift;
+uniform vec3 uGain;
 varying vec2 vUv;
 
 float lumT(vec3 c) { c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -100,8 +130,38 @@ vec3 ppAces(vec3 color) {
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
+// Làm nét thích ứng (kiểu CAS): kéo điểm giữa xa khỏi trung bình 4 điểm quanh, yếu đi ở vùng đã nhiều tương phản,
+// kẹp trong khoảng min/max lân cận để không sinh viền sáng.
+vec3 sharpen(vec3 c, vec2 uv) {
+  vec3 a = texture2D(tScene, uv + vec2(0.0, -uTexel.y)).rgb;
+  vec3 b = texture2D(tScene, uv + vec2(-uTexel.x, 0.0)).rgb;
+  vec3 d = texture2D(tScene, uv + vec2(uTexel.x, 0.0)).rgb;
+  vec3 e = texture2D(tScene, uv + vec2(0.0, uTexel.y)).rgb;
+  vec3 mn = min(c, min(min(a, b), min(d, e)));
+  vec3 mx = max(c, max(max(a, b), max(d, e)));
+  float lmn = lumT(mn), lmx = lumT(mx);
+  float amp = clamp(min(lmn, 1.0 - lmx) / max(lmx, 1e-3), 0.0, 1.0);
+  vec3 s = c + (c * 4.0 - (a + b + d + e)) * 0.25 * uSharp * sqrt(amp) * 2.0;
+  return clamp(s, mn, mx);
+}
+
 void main() {
   vec3 c = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
+  if (uSharp > 0.001) c = sharpen(c, vUv);
+  // Tăng tốc: nhoè hướng tâm ở mép màn hình, lệch màu nhẹ (cảm giác tốc độ).
+  if (uSpeed > 0.01) {
+    vec2 dir = (vUv - 0.5);
+    float edge = smoothstep(0.12, 0.5, length(dir * vec2(uAspect, 1.0)) / uAspect * 1.2);
+    vec3 acc = c;
+    for (int i = 1; i <= 6; i++) acc += texture2D(tScene, vUv - dir * float(i) * 0.012 * uSpeed).rgb;
+    c = mix(c, acc / 7.0, edge * uSpeed);
+  }
+  // Lệch màu ống kính rất nhẹ ở góc màn hình.
+  vec2 cq = vUv - 0.5;
+  float ca = dot(cq, cq) * 0.012;
+  c.r = mix(c.r, texture2D(tScene, vUv - cq * ca).r, 0.6);
+  c.b = mix(c.b, texture2D(tScene, vUv + cq * ca).b, 0.6);
+  if (uRays > 0.001) c += texture2D(tRays, vUv).rgb * uRays;
   vec3 b = texture2D(tB0, vUv).rgb * 0.45 + texture2D(tB1, vUv).rgb * 0.7 + texture2D(tB2, vUv).rgb * 1.0;
   c += b * uBloom;
   // loá ống kính: chỉ khi mặt trời lộ ra (đo độ sáng bloom tại vị trí mặt trời, bị mây/đảo che thì tắt)
@@ -122,6 +182,8 @@ void main() {
   c = ppAces(c * uExposure);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(l), c, uSat), 0.0);
+  // Chỉnh màu kiểu phim: vùng tối hơi ngả màu "lift", vùng sáng nhân "gain" (theo thời điểm trong ngày).
+  c = c * uGain + uLift * (1.0 - c);
   vec2 q = vUv - 0.5;
   c *= 1.0 - uVig * dot(q, q) * 1.5;
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
@@ -140,6 +202,8 @@ export function createPost(renderer) {
   let samples = 0;
   let sceneRT = rt(4, 4, true);
   const levels = [0, 1, 2].map(() => ({ a: rt(4, 4), b: rt(4, 4) }));
+  const raysRT = rt(4, 4);
+  const raysTmp = rt(4, 4);
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -151,6 +215,7 @@ export function createPost(renderer) {
   const bright = shader(brightFrag, { tIn: { value: null }, uThreshold: { value: hdr ? 1.1 : 0.85 }, uTexel: { value: new THREE.Vector2() } });
   const blur = shader(blurFrag, { tIn: { value: null }, uDir: { value: new THREE.Vector2() } });
   const copy = shader(copyFrag, { tIn: { value: null } });
+  const rays = shader(raysFrag, { tIn: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uThreshold: { value: hdr ? 1.6 : 0.9 } });
   const comp = shader(compFrag, {
     tScene: { value: null },
     tB0: { value: levels[0].a.texture },
@@ -167,7 +232,14 @@ export function createPost(renderer) {
     uSunOn: { value: 0 },
     uSunCol: { value: new THREE.Color(1, 1, 1) },
     uAspect: { value: 1 },
+    tRays: { value: raysRT.texture },
+    uRays: { value: 0 },
+    uSharp: { value: 0.35 },
+    uSpeed: { value: 0 },
+    uLift: { value: new THREE.Vector3(0, 0, 0) },
+    uGain: { value: new THREE.Vector3(1, 1, 1) },
   });
+  let raysOn = false;
 
   function pass(material, target) {
     quad.material = material;
@@ -188,6 +260,8 @@ export function createPost(renderer) {
       l.a.setSize(Math.max(2, Math.round(W / d)), Math.max(2, Math.round(H / d)));
       l.b.setSize(l.a.width, l.a.height);
     });
+    raysRT.setSize(Math.max(2, Math.round(W / 4)), Math.max(2, Math.round(H / 4)));
+    raysTmp.setSize(raysRT.width, raysRT.height);
   }
 
   function setMSAA(on) {
@@ -222,6 +296,21 @@ export function createPost(renderer) {
       pass(copy, levels[i].a);
       blurLevel(levels[i]);
     }
+    // tia nắng: chỉ khi bật và mặt trời ở trong hoặc gần khung hình
+    const sunOn = comp.uniforms.uSunOn.value;
+    if (raysOn && sunOn > 0.02) {
+      rays.uniforms.tIn.value = sceneRT.texture;
+      rays.uniforms.uSun.value.copy(comp.uniforms.uSun.value);
+      pass(rays, raysRT);
+      // làm mờ hai chiều để hết hạt nhiễu do lấy mẫu lệch ngẫu nhiên
+      blur.uniforms.tIn.value = raysRT.texture;
+      blur.uniforms.uDir.value.set(1.5 / raysRT.width, 0);
+      pass(blur, raysTmp);
+      blur.uniforms.tIn.value = raysTmp.texture;
+      blur.uniforms.uDir.value.set(0, 1.5 / raysRT.height);
+      pass(blur, raysRT);
+      comp.uniforms.uRays.value = 0.45 * sunOn;
+    } else comp.uniforms.uRays.value = 0;
     comp.uniforms.tScene.value = sceneRT.texture;
     comp.uniforms.uTime.value = time;
     pass(comp, null);
@@ -234,6 +323,17 @@ export function createPost(renderer) {
     hdr,
     set exposure(v) { comp.uniforms.uExposure.value = v; },
     set bloom(v) { comp.uniforms.uBloom.value = v; },
+    /** Tia nắng xuyên mây (tốn thêm một lượt 1/4 độ phân giải). */
+    set rays(on) { raysOn = on; },
+    /** Độ làm nét 0..1. */
+    set sharp(v) { comp.uniforms.uSharp.value = v; },
+    /** Nhoè tốc độ 0..1 (khi tăng tốc). */
+    set speed(v) { comp.uniforms.uSpeed.value = v; },
+    /** Chỉnh màu: lift (màu vùng tối), gain (nhân vùng sáng). */
+    setGrade(lift, gain) {
+      comp.uniforms.uLift.value.set(...lift);
+      comp.uniforms.uGain.value.set(...gain);
+    },
     /** Vị trí mặt trời trên màn hình (0..1), độ hiện (0 = ngoài màn hình) và màu nắng. */
     setSun(x, y, on, color) {
       comp.uniforms.uSun.value.set(x, y);
