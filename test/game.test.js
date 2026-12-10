@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA_R, MISSION_CYCLE, PERKS, choosePerk, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
+import { ARENA_R, BONUS, MISSION_CYCLE, PERKS, choosePerk, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
 import { AIRCRAFT, AIRCRAFT_ORDER } from '../src/aircraft.js';
 import { DEG, add, forwardOf, scale, v3, wrapAngle, yawPitchOf, rotateToward, angleBetween } from '../src/math.js';
 
@@ -540,4 +540,90 @@ test('bộ đàm: mỗi đợt có câu của chỉ huy', () => {
   const g = createGame({ plane: 'f16', seed: 9 });
   run(g, 2.5);
   assert.ok(g.radio && g.radio.who && g.radio.text);
+});
+
+/** Game đang ở đợt `wave` với thử thách phụ `id` (không sinh thêm địch). */
+function bonusGame(id, wave = 2) {
+  const g = quietGame();
+  g.wave = wave;
+  g.mission = 'dogfight';
+  g.nextWaveAt = null;
+  g.bonus = { id, need: id === 'fast' ? 0 : BONUS[id].need ?? 0, n: 0, done: false, failed: false, start: g.t, limit: 30, text: 'x' };
+  return g;
+}
+
+test('thử thách phụ: từ đợt 2 mỗi đợt có một thử thách', () => {
+  const g = createGame({ plane: 'f16', seed: 5, perks: false });
+  run(g, 2.5);
+  assert.equal(g.wave, 1);
+  assert.equal(g.bonus, null, 'đợt đầu không có thử thách');
+  g.enemies.length = 0;
+  run(g, 5);
+  assert.equal(g.wave, 2);
+  assert.ok(g.bonus && BONUS[g.bonus.id] && g.bonus.text);
+});
+
+test('thử thách hạ bằng pháo: đủ số thì hoàn thành, được điểm và 4 thẻ nâng cấp', () => {
+  const g = bonusGame('gun');
+  g.bonus.need = 1;
+  const e = enemyAhead(g, 400);
+  e.hp = 1;
+  const before = g.score;
+  run(g, 1, { ...idle });
+  assert.ok(e.hp <= 0);
+  assert.ok(g.bonus.done, 'hoàn thành');
+  assert.equal(g.bonusDone, 1);
+  assert.ok(g.score - before >= 300);
+  run(g, 0.1);
+  assert.equal(g.choice?.options.length, 4, 'thêm một thẻ khi hoàn thành thử thách');
+});
+
+test('thử thách không trúng đòn: trúng đạn là hỏng; giữ tới hết đợt là hoàn thành', () => {
+  const g = bonusGame('noHit');
+  g.enemies.length = 0;
+  run(g, 0.1);
+  assert.ok(g.bonus.done);
+
+  const h = bonusGame('noHit');
+  const f = spawnEnemy(h, 'drone', { pos: add(h.player.pos, v3(0, 0, 3000)) });
+  h.player.missiles = 0;
+  // mô phỏng trúng đạn qua tên lửa địch ngay sát người chơi
+  h.missiles.push({ id: 999, enemy: true, pos: add(h.player.pos, v3(0, 0, 5)), dir: v3(0, 0, -1), speed: 400, target: h.player, life: 5, atPlayer: true });
+  run(h, 0.2);
+  assert.ok(h.bonus.failed, 'trúng đòn thì hỏng');
+  h.enemies.length = 0;
+  run(h, 0.1);
+  assert.ok(!h.bonus.done);
+});
+
+test('thử thách tốc độ: quá giờ thì hỏng', () => {
+  const g = bonusGame('fast');
+  g.bonus.limit = 1;
+  enemyAhead(g, 3000);
+  run(g, 1.5);
+  assert.ok(g.bonus.failed);
+});
+
+test('thử thách hằng ngày: vỏ mỏng giảm độ bền, bầy đàn thêm địch', () => {
+  const s = AIRCRAFT.f16.stats;
+  const glass = createGame({ plane: 'f16', seed: 1, mod: 'glass' });
+  assert.equal(glass.player.maxHp, Math.round(s.hp * 0.6));
+  glass.choice = { options: ['armor'] };
+  choosePerk(glass, 'armor');
+  assert.equal(glass.player.maxHp, Math.round(s.hp * 0.6 * 1.25), 'giáp vẫn giữ biến thể vỏ mỏng');
+  const count = (mod) => {
+    const g = createGame({ plane: 'f16', seed: 1, mod, perks: false });
+    run(g, 2.5);
+    return g.enemies.length;
+  };
+  assert.ok(count('swarm') > count(null));
+  assert.equal(createGame({ mod: 'khong-co' }).mod, null);
+});
+
+test('lực G tăng khi lượn gắt và về 1 khi bay thẳng', () => {
+  const g = quietGame();
+  run(g, 3, { ...idle, stickX: 1 });
+  assert.ok(g.player.gl > 4.5, `G ${g.player.gl}`);
+  run(g, 6);
+  assert.ok(g.player.gl < 2, `G ${g.player.gl}`);
 });

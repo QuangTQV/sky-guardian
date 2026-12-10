@@ -85,13 +85,40 @@ const LINES = {
   allyDown: ['Tôi trúng đạn! Phải nhảy dù!', 'Mất động cơ! Tôi rời đội hình!'],
   awacsFlee: ['Nó đang tháo chạy! Đuổi theo ngay!'],
   carrierSunk: ['Tàu sân bay địch đã chìm! Làm tốt lắm!'],
+  bonus: ['Đúng như mong đợi. Bộ chỉ huy ghi nhận!', 'Pha xử lý đẹp, đã ghi vào hồ sơ!', 'Xuất sắc, nhận thêm phần thưởng!'],
 };
 const CMD = 'Chỉ huy';
+
+/**
+ * Thử thách phụ mỗi đợt: hoàn thành thì được thưởng điểm và thêm một thẻ nâng cấp để chọn.
+ * kind 'count': đạt `need` lần trong đợt; 'keep': giữ điều kiện tới hết đợt (vi phạm là hỏng).
+ */
+export const BONUS = {
+  gun: { kind: 'count', need: 3, text: (n) => `Hạ ${n} địch bằng pháo` },
+  streak: { kind: 'count', need: 3, text: (n) => `Đạt liên hoàn x${n}` },
+  low: { kind: 'count', need: 2, text: (n) => `Hạ ${n} địch khi bay dưới 200 m` },
+  noHit: { kind: 'keep', text: () => 'Không trúng đòn cả đợt' },
+  noMissile: { kind: 'keep', text: () => 'Hết đợt mà không bắn tên lửa' },
+  fast: { kind: 'keep', text: (n) => `Hết đợt trong ${n} giây` },
+};
+const BONUS_FOR = {
+  dogfight: ['gun', 'streak', 'low', 'noHit', 'noMissile', 'fast'],
+  intercept: ['gun', 'noHit', 'fast', 'low'],
+  awacs: ['noHit', 'fast', 'gun'],
+  ace: ['noHit', 'gun', 'noMissile'],
+  carrier: ['noHit', 'low'],
+};
+/** Biến thể của thử thách hằng ngày (cùng một biến thể cho mọi người chơi trong ngày). */
+export const MODS = {
+  glass: { name: 'Vỏ mỏng', desc: 'Máy bay chỉ còn 60% độ bền' },
+  swarm: { name: 'Bầy đàn', desc: 'Mỗi đợt thêm 50% UAV và tiêm kích' },
+  elite: { name: 'Tinh nhuệ', desc: 'Phi công địch giỏi như ở đợt sau' },
+};
 
 /** Số đợt trong một vòng nhiệm vụ. */
 export const MISSION_CYCLE = 6;
 
-export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perks = true } = {}) {
+export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perks = true, mod = null } = {}) {
   const spec = AIRCRAFT[plane] ?? AIRCRAFT.f16;
   const s = spec.stats;
   const g = {
@@ -165,7 +192,13 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     pstats: { ...s },
     /** Thời điểm người chơi bắt đầu tự lái (sau cảnh cất cánh). */
     playT: 0,
+    /** Thử thách phụ của đợt hiện tại: { id, need, n, done, failed, start, limit }. */
+    bonus: null,
+    bonusDone: 0,
+    /** Biến thể thử thách hằng ngày (MODS) hoặc null. */
+    mod: MODS[mod] ? mod : null,
   };
+  if (g.mod === 'glass') g.player.hp = g.player.maxHp = Math.round(s.hp * 0.6);
   if (spec.stovl && cine) startCine(g, 'takeoff');
   return g;
 }
@@ -304,9 +337,16 @@ function updatePlayer(g, input, dt) {
     stickX = stickX * (1 - k) + clamp(err * 2, -1, 1) * k;
   }
   if (p.pos.y > CEILING) stickY = Math.min(stickY, -0.4);
+  const v0 = fwdOf(p);
   fly(p, s, stickX, stickY, wantBoost, dt);
 
   const v = fwdOf(p);
+  // Lực G (chỉ để hiển thị): tốc độ quay của véc-tơ vận tốc, quy về thang 1–9 G cho cảm giác.
+  if (dt > 0) {
+    const turn = Math.acos(clamp(v0.x * v.x + v0.y * v.y + v0.z * v.z, -1, 1)) / dt;
+    const want = clamp(1 + (turn * p.speed) / 9.81 * 0.3, 1, 9.5);
+    p.gl = (p.gl ?? 1) + (want - (p.gl ?? 1)) * Math.min(1, dt * 4);
+  }
   // Địa hình: nhìn trước 2,5 giây để cảnh báo kéo lên trước khi đâm núi.
   const gh = groundHeight(p.pos.x, p.pos.z);
   const ahead = add(p.pos, scale(v, p.speed * 2.5));
@@ -326,6 +366,7 @@ function damagePlayer(g, amount) {
   if (g.over) return;
   p.hp = Math.max(0, p.hp - amount);
   g.lastHitT = g.t;
+  bonusFail(g, 'noHit');
   g.events.push({ type: 'hit', amount });
   if (p.hp < p.maxHp * 0.3 && p.hp > 0 && !g.lowSaid) {
     g.lowSaid = true;
@@ -417,6 +458,7 @@ function fireMissile(g) {
   }
   p.missiles -= 1;
   p.missileCd = g.t + 0.6;
+  bonusFail(g, 'noMissile');
   const v = fwdOf(p);
   g.missiles.push({
     id: g.nextId++,
@@ -514,6 +556,9 @@ function damageEnemy(g, e, amount, by) {
   g.bestStreak = Math.max(g.bestStreak, s.n);
   const mult = Math.min(5, s.n);
   if (s.n >= 3 && s.n <= 5) radio(g, CMD, pick(g, LINES.streak));
+  if (by === 'gun') bonusCount(g, 'gun');
+  if (g.player.pos.y < 200) bonusCount(g, 'low');
+  if (g.bonus?.id === 'streak') bonusCount(g, 'streak', s.n);
   const pts = enemyScore(e) * mult;
   g.score += pts;
   g.kills += 1;
@@ -525,7 +570,7 @@ function damageEnemy(g, e, amount, by) {
   g.events.push({ type: 'explode', pos: { ...e.pos }, big: e.kind !== 'drone', by });
   const last = g.enemies.every((o) => o === e || o.hp <= 0 || o.gone);
   // Chậm thời gian một chút cho những pha đáng xem: hạ bằng tên lửa, hạ trùm, hạ chiếc cuối của đợt.
-  g.events.push({ type: 'kill', by, mult, ace: !!e.ace, slow: by === 'missile' || e.ace || e.boss || last });
+  g.events.push({ type: 'kill', by, mult, ace: !!e.ace, slow: by === 'missile' || e.ace || e.boss || last, pos: { ...e.pos }, boss: !!(e.boss || e.ship), size: e.size ?? 12 });
   if (e.ace) toast(g, `Đã hạ át chủ bài "${e.callsign}"!`, 'good');
   if (e.kind === 'carrier') {
     toast(g, 'Tàu sân bay địch đang chìm!', 'good');
@@ -661,7 +706,7 @@ export function spawnEnemy(g, kind, props = {}) {
     e = { ...base, type: 'drone', name: 'UAV', speed: DRONE.speed, hp: DRONE.hp, stats: { cruise: DRONE.speed, max: DRONE.speed, turn: DRONE.turn, roll: 60 }, waypoint: null };
   } else {
     const spec = AIRCRAFT[pick(g, AIRCRAFT_ORDER)];
-    const sk = skill(g.wave);
+    const sk = skill(g.wave + (g.mod === 'elite' ? 4 : 0));
     const st = spec.stats;
     e = {
       ...base,
@@ -1095,11 +1140,12 @@ function updateWaves(g) {
     p.flares = p.maxFlares;
     g.lowSaid = false;
     toast(g, `Hoàn thành đợt ${g.wave} +${bonus}`, 'good');
+    const extra = bonusFinish(g);
     g.events.push({ type: 'wave_clear', wave: g.wave });
     g.nextWaveAt = g.t + 4;
     // F-35B về căn cứ hạ cánh thẳng đứng sau mỗi nhiệm vụ đánh chặn hoặc hạ át chủ bài (sau khi chọn nâng cấp).
     g.pendingLand = !!g.spec.stovl && g.mission !== 'dogfight';
-    const options = g.perksOn && g.wave > 0 ? rollPerks(g) : [];
+    const options = g.perksOn && g.wave > 0 ? rollPerks(g, extra ? 4 : 3) : [];
     if (options.length) g.choice = { options };
     else if (g.pendingLand) {
       g.pendingLand = false;
@@ -1111,8 +1157,9 @@ function updateWaves(g) {
     g.wave += 1;
     const w = waveSpec(g.wave);
     g.mission = w.type;
-    for (let i = 0; i < w.drones; i++) spawnEnemy(g, 'drone');
-    for (let i = 0; i < w.fighters; i++) spawnEnemy(g, 'fighter');
+    const more = g.mod === 'swarm' ? 1.5 : 1;
+    for (let i = 0; i < Math.round(w.drones * more); i++) spawnEnemy(g, 'drone');
+    for (let i = 0; i < Math.round(w.fighters * more); i++) spawnEnemy(g, 'fighter');
     g.escortBroke = false;
     if (w.bombers) spawnFormation(g, spawnEnemy(g, 'bomber'), w.bombers - 1, w.escorts);
     if (w.awacs) spawnFormation(g, spawnEnemy(g, 'awacs'), 0, w.escorts);
@@ -1128,12 +1175,64 @@ function updateWaves(g) {
     else toast(g, `Đợt ${g.wave}: ${w.fighters ? `${w.fighters} tiêm kích, ` : ''}${w.drones} UAV`, 'warn');
     g.events.push({ type: 'wave', wave: g.wave, mission: w.type });
     ensureAllies(g);
+    bonusStart(g);
   }
+  const b = g.bonus;
+  if (b && b.id === 'fast' && !b.done && !b.failed && g.t - b.start > b.limit) bonusFail(g, 'fast');
   if (g.aceTauntAt && g.t >= g.aceTauntAt) {
     g.aceTauntAt = null;
     const ace = g.enemies.find((e) => e.ace);
     if (ace) radio(g, ace.callsign, pick(g, LINES.aceSpawn), 1);
   }
+}
+
+// ---------- thử thách phụ ----------
+
+/** Chọn thử thách phụ cho đợt vừa bắt đầu (từ đợt 2, để đợt đầu chỉ làm quen). */
+function bonusStart(g) {
+  g.bonus = null;
+  if (g.wave < 2) return;
+  const pool = BONUS_FOR[g.mission] ?? BONUS_FOR.dogfight;
+  const id = pool[Math.floor(g.rng() * pool.length)];
+  const B = BONUS[id];
+  const foes = g.enemies.filter((e) => !e.ship && e.kind !== 'cruise').length;
+  const need = id === 'gun' ? Math.max(1, Math.min(B.need, foes - 1)) : id === 'low' ? Math.min(B.need, Math.max(1, foes)) : B.need;
+  const limit = id === 'fast' ? 40 + foes * 9 : 0;
+  g.bonus = { id, need, n: 0, done: false, failed: false, start: g.t, limit, text: B.text(id === 'fast' ? limit : need) };
+}
+
+/** Thử thách loại đếm: tăng tiến độ (hoặc đặt bằng `value`), đủ thì hoàn thành ngay. */
+function bonusCount(g, id, value) {
+  const b = g.bonus;
+  if (!b || b.id !== id || b.done || b.failed) return;
+  b.n = value != null ? Math.max(b.n, value) : b.n + 1;
+  if (b.n >= b.need) bonusWin(g);
+}
+
+function bonusFail(g, id) {
+  const b = g.bonus;
+  if (!b || b.id !== id || b.done || b.failed) return;
+  b.failed = true;
+  toast(g, `Thử thách phụ thất bại: ${b.text}`, 'info');
+}
+
+function bonusWin(g) {
+  const b = g.bonus;
+  b.done = true;
+  g.bonusDone += 1;
+  const pts = 150 * g.wave;
+  g.score += pts;
+  toast(g, `Hoàn thành thử thách phụ +${pts}${g.perksOn ? ' · thêm 1 thẻ nâng cấp' : ''}`, 'good');
+  g.events.push({ type: 'bonus' });
+  radio(g, CMD, pick(g, LINES.bonus));
+}
+
+/** Hết đợt: thử thách loại "giữ" chưa hỏng thì hoàn thành. Trả về true nếu đợt này hoàn thành thử thách. */
+function bonusFinish(g) {
+  const b = g.bonus;
+  if (!b) return false;
+  if (!b.done && !b.failed && BONUS[b.id].kind === 'keep') bonusWin(g);
+  return b.done;
 }
 
 // ---------- nâng cấp ----------
@@ -1160,7 +1259,7 @@ export function choosePerk(g, id) {
     p.maxMissiles = s.missiles + 2 * L;
     p.missiles = p.maxMissiles;
   } else if (id === 'armor') {
-    p.maxHp = Math.round(s.hp * (1 + 0.25 * L));
+    p.maxHp = Math.round(s.hp * (g.mod === 'glass' ? 0.6 : 1) * (1 + 0.25 * L));
     p.hp = p.maxHp;
   } else if (id === 'flares') {
     p.maxFlares = FLARES + 2 * L;

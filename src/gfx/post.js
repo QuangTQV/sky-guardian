@@ -208,9 +208,11 @@ export function createPost(renderer) {
     pass(blur, l.a);
   }
 
-  function render(scene, cam, time) {
+  /** overlay: { scene, camera } vẽ đè sau khi xoá độ sâu (buồng lái), vẫn đi qua bloom và tone mapping. */
+  function render(scene, cam, time, overlay) {
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, cam);
+    if (overlay) drawOverlay(renderer, overlay);
     bright.uniforms.tIn.value = sceneRT.texture;
     bright.uniforms.uTexel.value.set(1 / W, 1 / H);
     pass(bright, levels[0].a);
@@ -239,4 +241,13 @@ export function createPost(renderer) {
       comp.uniforms.uSunCol.value.copy(color);
     },
   };
+}
+
+/** Vẽ một cảnh lên đè khung hình hiện tại: giữ màu, xoá độ sâu. */
+export function drawOverlay(renderer, { scene, camera }) {
+  const auto = renderer.autoClear;
+  renderer.autoClear = false;
+  renderer.clearDepth();
+  renderer.render(scene, camera);
+  renderer.autoClear = auto;
 }

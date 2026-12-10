@@ -9,7 +9,8 @@ import { createSky, PRESETS } from './gfx/sky.js';
 import { createOcean } from './gfx/ocean.js';
 import { createClouds } from './gfx/clouds.js';
 import { createParticles } from './gfx/particles.js';
-import { createPost } from './gfx/post.js';
+import { createPost, drawOverlay } from './gfx/post.js';
+import { createCockpit } from './gfx/cockpit.js';
 import { glowTexture, puffTexture } from './gfx/textures.js';
 import { baseIsland, forest, islandTerrain } from './gfx/terrain.js';
 import { ISLANDS } from './islands.js';
@@ -377,6 +378,26 @@ export function createWorld(canvas) {
     if (post) post.exposure = p.exposure;
   }
 
+  // ---------- buồng lái (lớp vẽ đè) ----------
+  const cock = createCockpit();
+  const cockScene = new THREE.Scene();
+  const cockCam = new THREE.PerspectiveCamera(70, 1, 0.02, 10);
+  const cockSun = new THREE.DirectionalLight(0xffffff, 2);
+  const cockHemi = new THREE.HemisphereLight(0xdcecff, 0x2d4a5a, 1.1);
+  cockScene.add(cock.group, cockSun, cockSun.target, cockHemi);
+  const cockpitOverlay = { scene: cockScene, camera: cockCam };
+  /** Góc nhìn: 'chase' (bám đuôi) hoặc 'cockpit' (trong buồng lái). */
+  let view = 'chase';
+  let overlayOn = false;
+  const eyeW = new THREE.Vector3();
+  const head = new THREE.Quaternion();
+  const headE = new THREE.Euler(0, 0, 0, 'YXZ');
+  let lookYaw = 0;
+  let lookPitch = 0;
+  /** Camera cận cảnh khi hạ mục tiêu lớn: { pos, size, start, a0 }. */
+  let kc = null;
+  const KILLCAM_MS = 1500;
+
   // ---------- camera ----------
   const camPos = new THREE.Vector3(0, 900, 640);
   const tmp = new THREE.Vector3();
@@ -463,6 +484,7 @@ export function createWorld(canvas) {
     setPlayer(g.spec.id);
     placePlane(playerModel, p, g.t);
     playerModel.visible = !g.over;
+    overlayOn = false;
     setFlames(flames, p.boosting ? 1 : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
     if (g.cine) vtolDust(p, padY, dt);
 
@@ -562,8 +584,24 @@ export function createWorld(canvas) {
     tracerGeo.attributes.position.needsUpdate = true;
     tracerGeo.attributes.color.needsUpdate = true;
 
+    const inside = view === 'cockpit' && !g.over;
+    for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor') m.visible = !inside || !!g.cine || !!kc;
     if (g.cine) {
       cineCamera(g, dt);
+      finishFrame();
+      return;
+    }
+    if (kc) {
+      const k = (performance.now() - kc.start) / KILLCAM_MS;
+      if (k >= 1 || g.over) kc = null;
+      else {
+        killCamera(k);
+        finishFrame();
+        return;
+      }
+    }
+    if (inside) {
+      cockpitCamera(g, dt);
       finishFrame();
       return;
     }
@@ -619,6 +657,65 @@ export function createWorld(canvas) {
   }
   const padY = padGround();
 
+  /** Quay chậm quanh điểm nổ của mục tiêu lớn (trùm, tàu), rồi trả về góc nhìn cũ. */
+  function killCamera(k) {
+    const D = Math.max(45, Math.min(260, kc.size * 3.5));
+    const a = kc.a0 + k * 0.7;
+    const e = 1 - (1 - k) ** 3;
+    camera.position.set(kc.pos.x + Math.sin(a) * D * (1.15 - e * 0.25), kc.pos.y + D * 0.3, kc.pos.z + Math.cos(a) * D * (1.15 - e * 0.25));
+    camPos.copy(camera.position);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(kc.pos);
+    camera.fov = 55;
+    camera.updateProjectionMatrix();
+  }
+
+  /**
+   * Trong buồng lái: mắt phi công gắn theo máy bay (nghiêng cùng cánh), đầu hơi ngoảnh vào hướng lượn,
+   * bị ép xuống khi kéo G lớn và rung khi trúng đạn hoặc bắn pháo. Buồng lái vẽ đè ở lớp riêng.
+   */
+  function cockpitCamera(g, dt) {
+    const p = g.player;
+    playerModel.updateMatrixWorld();
+    const eye = playerModel.userData.eye;
+    const gl = p.gl ?? 1;
+    eyeW.copy(eye).applyMatrix4(playerModel.matrixWorld);
+    cock.group.position.copy(eyeW);
+    cock.group.quaternion.copy(playerModel.quaternion);
+    const k = Math.min(1, dt * 3);
+    lookYaw += (-p.bank * 0.2 - lookYaw) * k;
+    lookPitch += (Math.min(0.08, (gl - 1) * 0.012) - lookPitch) * k;
+    headE.set(lookPitch, lookYaw, 0);
+    head.setFromEuler(headE);
+    camera.quaternion.copy(playerModel.quaternion).multiply(head);
+    // đầu bị ép xuống theo G, rung khi bắn pháo
+    const sink = Math.min(0.07, (gl - 1) * 0.009);
+    const buzz = p.firing ? 0.004 : 0;
+    const t = g.t * 37;
+    camera.position.copy(eye).add(tmp.set(Math.sin(t * 2.3) * buzz, -sink + Math.sin(t * 1.9) * buzz, 0)).applyMatrix4(playerModel.matrixWorld);
+    if (shake > 0.01) {
+      shake *= Math.exp(-dt * 5);
+      camera.rotateX(Math.sin(t * 1.7) * shake * 0.012);
+      camera.rotateZ(Math.sin(t * 1.3) * shake * 0.012);
+    }
+    camPos.copy(camera.position);
+    camera.fov = 70 + (p.speed - g.spec.stats.cruise) * 0.05;
+    camera.updateProjectionMatrix();
+    cockCam.position.copy(camera.position);
+    cockCam.quaternion.copy(camera.quaternion);
+    cockCam.fov = camera.fov;
+    cockCam.aspect = camera.aspect;
+    cockCam.updateProjectionMatrix();
+    cockSun.color.copy(sun.color);
+    cockSun.intensity = sun.intensity * 0.85;
+    cockSun.position.copy(eyeW).addScaledVector(U.uSunDir.value, 5);
+    cockSun.target.position.copy(eyeW);
+    cockHemi.color.copy(hemi.color);
+    cockHemi.groundColor.copy(hemi.groundColor);
+    cock.update(g, dt);
+    overlayOn = true;
+  }
+
   const sunP = new THREE.Vector3();
   function finishFrame() {
     renderer.info.reset();
@@ -635,10 +732,12 @@ export function createWorld(canvas) {
       const on = sunP.z < 1 ? Math.max(0, 1 - Math.max(Math.abs(sunP.x), Math.abs(sunP.y)) / 1.15) : 0;
       post.setSun((sunP.x + 1) / 2, (sunP.y + 1) / 2, Math.min(1, on * 2), U.uSunColor.value);
     }
-    if (tier >= 1 && post) post.render(scene, camera, time);
+    const overlay = overlayOn ? cockpitOverlay : null;
+    if (tier >= 1 && post) post.render(scene, camera, time, overlay);
     else {
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
+      if (overlay) drawOverlay(renderer, overlay);
     }
   }
 
@@ -647,6 +746,8 @@ export function createWorld(canvas) {
   /** Kiểm thử: cố định góc camera ở màn chọn máy bay (?debug → __sg.world.hangarView.angle = rad). */
   const hangarView = { angle: null, dist: 1.6 };
   function renderHangar(type, t) {
+    overlayOn = false;
+    kc = null;
     if (current) {
       for (const o of objects.values()) scene.remove(o);
       objects.clear();
@@ -661,6 +762,7 @@ export function createWorld(canvas) {
     const pos = { x: 0, y: 2300, z: -t * 60 };
     placePlane(playerModel, { pos, yaw: 0, pitch: 0.05, bank: Math.sin(t * 0.6) * 0.25 }, t);
     playerModel.visible = true;
+    for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor') m.visible = true;
     setFlames(flames, 0.55 + 0.45 * Math.max(0, Math.sin(t * 0.4)), playerFlame);
     const L = AIRCRAFT[type].length;
     const a = hangarView.angle ?? t * 0.25;
@@ -706,5 +808,18 @@ export function createWorld(canvas) {
   // Máy cảm ứng bắt đầu ở tier 1 để khỏi tốn khử răng cưa nhiều mẫu.
   setQuality(matchMedia('(pointer: coarse)').matches ? 1 : 2);
 
-  return { render, renderHangar, hangarView, fx, project, resize, setQuality, setScale, stats, setPreset, get tier() { return tier; }, islands };
+  /** Bắt đầu cảnh quay cận khi hạ mục tiêu lớn (main.js gọi theo sự kiện kill có boss). */
+  function killCam(pos, size = 20) {
+    const off = tmp.set(camera.position.x - pos.x, 0, camera.position.z - pos.z);
+    kc = { pos: new THREE.Vector3(pos.x, pos.y, pos.z), size, start: performance.now(), a0: Math.atan2(off.x, off.z) };
+  }
+
+  return {
+    render, renderHangar, hangarView, fx, project, resize, setQuality, setScale, stats, setPreset, killCam,
+    get tier() { return tier; },
+    get view() { return view; },
+    setView(v) { view = v === 'cockpit' ? 'cockpit' : 'chase'; },
+    get killCamOn() { return !!kc; },
+    islands,
+  };
 }

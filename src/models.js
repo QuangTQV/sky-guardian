@@ -127,6 +127,14 @@ function jet(spec) {
     }
   }
 
+  // Mắt phi công (ghế trước): vị trí đặt camera buồng lái.
+  let eye = null;
+  if (spec.canopy && spec.seats?.length) {
+    const z = spec.seats[0];
+    const [, , ht, , y] = sectionAt(spec.canopy, z);
+    eye = new THREE.Vector3(0, y + ht * 0.62 + 0.04, z - 0.08);
+  }
+
   const nozzles = [];
   for (const n of spec.nozzles ?? []) {
     for (const x of n.x ? [n.x, -n.x] : [0]) {
@@ -154,7 +162,7 @@ function jet(spec) {
     P.frame.push(loft([[z - len, 0.004], [z - len + 0.05, 0.025], [z + 0.3, 0.035]], { seg: 8, sub: 1 }).translate(0, y, 0));
   }
   spec.extra?.(P);
-  return { parts: P, nozzles };
+  return { parts: P, nozzles, eye };
 }
 
 /** Lòng tối của cửa hút gió: một đĩa đặt lùi vào trong miệng để nhìn vào thấy đen sâu. */
@@ -399,7 +407,7 @@ const GOLD_GLASS = new Set(['f16', 'f22', 'f35', 'f35b']);
 
 /** Dựng máy bay hoàn chỉnh: gom hình theo vật liệu (vài lượt vẽ), thêm đèn hàng hải và đèn đuôi địch. */
 export function aircraftModel(type, color, enemy = false) {
-  const { parts, nozzles } = (BUILDERS[type] ?? f16)();
+  const { parts, nozzles, eye } = (BUILDERS[type] ?? f16)();
   const g = new THREE.Group();
   // Sơn: muội khói bắt đầu từ miệng phụt (hoặc đuôi thân), mép đuôi đỏ của địch ở 30% trên cùng của đuôi đứng.
   const rear = nozzles.length ? Math.min(...nozzles.map((n) => n.z)) - 0.3 : 99;
@@ -426,6 +434,7 @@ export function aircraftModel(type, color, enemy = false) {
     m.castShadow = key !== 'glass';
     m.receiveShadow = key !== 'glass';
     if (key === 'glass') m.renderOrder = 1;
+    m.userData.part = key;
     g.add(m);
     if (key === 'paint') {
       geo.computeBoundingBox();
@@ -464,6 +473,7 @@ export function aircraftModel(type, color, enemy = false) {
     g.userData.prop = prop;
   }
   g.userData.nozzles = nozzles;
+  g.userData.eye = eye ?? new THREE.Vector3(0, 1, -3);
   if (type === 'f35b') stovlRig(g, matFor.paint);
   bakeAO(g, `${type}:${enemy}`);
   g.userData.tips = [right.clone(), right.clone().setX(-right.x)];

@@ -1,7 +1,7 @@
 // HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
 
-import { ACE_NAMES, ARENA_R, PERKS, STREAK_WINDOW, fwdOf } from './game.js';
-import { add, scale } from './math.js';
+import { ACE_NAMES, ARENA_R, MODS, PERKS, STREAK_WINDOW, fwdOf } from './game.js';
+import { add, forwardOf, scale } from './math.js';
 
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
@@ -15,7 +15,7 @@ const enemyLabel = (e) => (e.ace ? `★ ${e.callsign}` : LABEL[e.kind] ?? e.name
 const MARK = { bomber: 16000, awacs: 20000, carrier: 60000, destroyer: 35000, cruise: 5000 };
 const FONT = 'system-ui, -apple-system, sans-serif';
 
-export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
+export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view }) {
   ctx.clearRect(0, 0, w, h);
   if (!g) return;
   const p = g.player;
@@ -37,6 +37,8 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint }) {
   }
   if (g.over) return;
   if (g.cine) return drawCine(ctx, g, w, h, k);
+  drawGForce(ctx, p.gl ?? 1, w, h);
+  if (view === 'cockpit') drawLadder(ctx, g, w, h, k, project);
 
   // Tâm ngắm: nơi mũi máy bay chỉ tới ở cự ly 600 m.
   const aim = project(add(p.pos, scale(fwdOf(p), 600)), w, h);
@@ -350,7 +352,19 @@ function drawTopBar(ctx, g, w, k) {
   ctx.font = `600 ${11 * k}px ${FONT}`;
   ctx.fillStyle = '#cbd5e1';
   const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến', awacs: 'Săn cảnh báo sớm', carrier: 'Săn tàu sân bay' };
-  ctx.fillText(`Đợt ${g.wave || 1} · ${MISSION[g.mission] ?? ''} · Còn ${g.enemies.length} địch`, w / 2, 42 * k);
+  ctx.fillText(`Đợt ${g.wave || 1} · ${MISSION[g.mission] ?? ''} · Còn ${g.enemies.length} địch${g.mod ? ` · Thử thách ngày: ${MODS[g.mod].name}` : ''}`, w / 2, 42 * k);
+  // Thử thách phụ của đợt: tiến độ, đạt (xanh), hỏng (xám).
+  const b = g.bonus;
+  if (b) {
+    let txt = `🎯 ${b.text}`;
+    if (b.done) txt = `✓ ${b.text}`;
+    else if (b.failed) txt = `✗ ${b.text}`;
+    else if (b.id === 'fast') txt += ` · còn ${Math.max(0, Math.ceil(b.limit - (g.t - b.start)))}s`;
+    else if (b.need > 1) txt += ` (${b.n}/${b.need})`;
+    ctx.font = `700 ${11 * k}px ${FONT}`;
+    ctx.fillStyle = b.done ? '#4ade80' : b.failed ? 'rgba(203,213,225,0.55)' : GOLD;
+    ctx.fillText(txt, w / 2, 58 * k);
+  }
 
   // Chuỗi liên hoàn: hệ số nhân và vạch thời gian còn lại.
   if (g.streak.n >= 1 && g.t < g.streak.until) {
@@ -517,3 +531,62 @@ function edgeArrow(ctx, s, w, h, col, k, big = false) {
   ctx.restore();
 }
 
+
+/** Kéo G lớn: mép màn hình tối dần (thiếu máu lên não), bắt đầu từ khoảng 5 G. */
+function drawGForce(ctx, gl, w, h) {
+  const a = Math.min(0.8, (gl - 5) / 4.5);
+  if (a <= 0) return;
+  const v = ctx.createRadialGradient(w / 2, h / 2, h * (0.55 - a * 0.25), w / 2, h / 2, Math.hypot(w, h) * 0.55);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, `rgba(0,0,0,${a})`);
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+/**
+ * HUD kiểu kính ngắm trong buồng lái: đường chân trời và thang độ cao mũi mỗi 10°, nghiêng theo cánh,
+ * kèm số G. Vạch chiếu từ hướng thật trong không gian nên khớp cả khi đầu phi công ngoảnh.
+ */
+function drawLadder(ctx, g, w, h, k, project) {
+  const p = g.player;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(125,255,180,0.75)';
+  ctx.fillStyle = 'rgba(125,255,180,0.85)';
+  ctx.lineWidth = 1.5;
+  ctx.font = `600 ${9 * k}px ${FONT}`;
+  ctx.textAlign = 'left';
+  const D = 2000;
+  const at = (yaw, pitch) => project(add(p.pos, scale(forwardOf(yaw, pitch), D)), w, h);
+  const c = at(p.yaw, p.pitch);
+  for (let deg = -60; deg <= 60; deg += 10) {
+    const th = (deg * Math.PI) / 180;
+    if (Math.abs(th - p.pitch) > 0.45) continue;
+    const half = deg === 0 ? 0.2 : 0.07;
+    const a = at(p.yaw - half, th);
+    const b = at(p.yaw + half, th);
+    if (a.behind || b.behind) continue;
+    // chừa chỗ cho tâm ngắm, tốc độ, độ cao
+    if (deg && !c.behind && Math.abs((a.y + b.y) / 2 - c.y) < 22 * k) continue;
+    const gap = deg === 0 ? 0 : 0.35;
+    ctx.setLineDash(deg < 0 ? [6 * k, 4 * k] : []);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(a.x + (b.x - a.x) * (0.5 - gap / 2), a.y + (b.y - a.y) * (0.5 - gap / 2));
+    ctx.moveTo(a.x + (b.x - a.x) * (0.5 + gap / 2), a.y + (b.y - a.y) * (0.5 + gap / 2));
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    if (deg) ctx.fillText(String(deg), b.x + 4 * k, b.y);
+  }
+  ctx.setLineDash([]);
+  // số G dưới đồng hồ tốc độ
+  if (!c.behind) {
+    ctx.font = `700 ${11 * k}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = (p.gl ?? 1) > 6 ? '#ffd54a' : 'rgba(125,255,180,0.85)';
+    ctx.fillText(`${(p.gl ?? 1).toFixed(1)} G`, c.x, c.y + 34 * k);
+  }
+  ctx.restore();
+}

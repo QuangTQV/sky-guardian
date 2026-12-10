@@ -16,6 +16,7 @@
     <canvas id="hud" aria-hidden="true"></canvas>
 
     <button id="pauseBtn" class="hud-btn hidden" aria-label="Tạm dừng">❚❚</button>
+    <button id="viewBtn" class="hud-btn view hidden" aria-label="Đổi góc nhìn (phím V)">👁</button>
     <div id="controls" class="controls hidden">
       <button id="boostBtn" class="ctl boost" aria-label="Tăng tốc">TĂNG<br />TỐC</button>
       <button id="flareBtn" class="ctl flare" aria-label="Thả mồi nhiệt">MỒI<br />NHIỆT</button>
@@ -39,6 +40,8 @@
         <div class="actions">
           <button id="playTilt" class="btn primary">Bay bằng nghiêng máy</button>
           <button id="playTouch" class="btn">Bay bằng cần lái ảo</button>
+          <button id="dailyBtn" class="toggle daily" aria-pressed="false">📅 Thử thách hôm nay: Tắt</button>
+          <p id="dailyInfo" class="daily-info"></p>
         </div>
         <div class="settings">
           <div class="sens" id="sensStart" role="group" aria-label="Độ nhạy nghiêng máy">
@@ -48,7 +51,7 @@
           <button class="toggle" data-invert aria-pressed="false">Đảo lên/xuống: Tắt</button>
           <button class="toggle" data-sound aria-pressed="true">Âm thanh: Bật</button>
         </div>
-        <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt</p>
+        <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt, V đổi góc nhìn</p>
         <p id="bestStart" class="best"></p>
         <p id="rankStart" class="rank"></p>
       </div>
@@ -77,7 +80,7 @@
 
     <section id="perk" class="screen hidden">
       <h2 id="perkTitle">Chọn nâng cấp</h2>
-      <p class="tip">Chạm một thẻ (phím 1, 2, 3). Nâng cấp giữ tới hết ván.</p>
+      <p class="tip">Chạm một thẻ (phím số). Nâng cấp giữ tới hết ván.</p>
       <div id="perkCards" class="perk-cards"></div>
     </section>
 

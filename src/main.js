@@ -1,6 +1,6 @@
 // Ghép logic, hiển thị, điều khiển, âm thanh và các màn hình.
 
-import { PERKS, choosePerk, createGame, step } from './game.js';
+import { MODS, PERKS, choosePerk, createGame, step } from './game.js';
 import { EMPTY_CAREER, addRun, rankOf } from './career.js';
 import { createWorld } from './world.js';
 import { drawHud } from './hud.js';
@@ -11,6 +11,30 @@ import { AIRCRAFT, AIRCRAFT_ORDER } from './aircraft.js';
 const BEST_KEY = 'sky-guardian:best';
 const PLANE_KEY = 'sky-guardian:plane';
 const CAREER_KEY = 'sky-guardian:career';
+const VIEW_KEY = 'sky-guardian:view';
+const DAILY_KEY = 'sky-guardian:daily';
+
+// ---------- thử thách hằng ngày: cùng hạt giống và biến thể cho mọi người trong ngày ----------
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function dailySpec() {
+  const day = today();
+  let h = 2166136261;
+  for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const ids = Object.keys(MODS);
+  return { day, seed: h, mod: ids[h % ids.length] };
+}
+const getDaily = () => {
+  try {
+    const d = JSON.parse(localStorage.getItem(DAILY_KEY) ?? '{}');
+    return d.day === today() ? d : { day: today(), best: 0 };
+  } catch {
+    return { day: today(), best: 0 };
+  }
+};
+let daily = false;
 const getCareer = () => {
   try {
     return { ...EMPTY_CAREER, ...JSON.parse(localStorage.getItem(CAREER_KEY) ?? '{}') };
@@ -27,6 +51,21 @@ let W = 0;
 let H = 0;
 const input = createInput();
 bindTouch($('frame'), { fire: $('fireBtn'), flare: $('flareBtn'), boost: $('boostBtn') }, input);
+world.setView(localStorage.getItem(VIEW_KEY) ?? 'chase');
+function toggleView() {
+  world.setView(world.view === 'cockpit' ? 'chase' : 'cockpit');
+  localStorage.setItem(VIEW_KEY, world.view);
+  syncView();
+}
+function syncView() {
+  $('viewBtn').setAttribute('aria-pressed', String(world.view === 'cockpit'));
+  $('viewBtn').title = world.view === 'cockpit' ? 'Đang trong buồng lái' : 'Đang bám đuôi';
+}
+syncView();
+$('viewBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleView();
+});
 const audio = createAudio();
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 window.addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -90,6 +129,11 @@ function renderCard() {
   $('bestStart').textContent = best ? `Điểm cao nhất: ${best}` : '';
   const c = getCareer();
   const r = rankOf(c.xp);
+  const ds = dailySpec();
+  const db = getDaily();
+  $('dailyBtn').setAttribute('aria-pressed', String(daily));
+  $('dailyBtn').textContent = `📅 Thử thách hôm nay: ${daily ? 'Bật' : 'Tắt'}`;
+  $('dailyInfo').textContent = daily ? `${MODS[ds.mod].name}: ${MODS[ds.mod].desc} · cùng một trận cho mọi người trong ngày${db.best ? ` · điểm cao hôm nay ${db.best}` : ''}` : '';
   $('rankStart').textContent = `Quân hàm: ${r.name}${r.next ? ` · còn ${r.next.xp - c.xp} điểm tới ${r.next.name}` : ''}${c.games ? ` · ${c.games} ván, hạ ${c.kills} máy bay` : ''}`;
 }
 renderCard();
@@ -111,12 +155,14 @@ function start(selected) {
   mode = selected;
   input.setMode(mode);
   input.reset();
-  game = createGame({ plane: planeId() });
+  const ds = dailySpec();
+  game = daily ? createGame({ plane: planeId(), seed: ds.seed, mod: ds.mod }) : createGame({ plane: planeId() });
   perkShown = false;
   running = true;
   paused = false;
   show(null);
   $('pauseBtn').classList.remove('hidden');
+  $('viewBtn').classList.remove('hidden');
   $('controls').classList.remove('hidden');
   last = performance.now();
 }
@@ -175,6 +221,7 @@ function showPerks() {
   perkShown = true;
   input.reset();
   $('perkTitle').textContent = `Hoàn thành đợt ${game.wave} · Chọn nâng cấp`;
+  $('perkCards').classList.toggle('four', game.choice.options.length > 3);
   $('perkCards').replaceChildren(
     ...game.choice.options.map((id, i) => {
       const P = PERKS[id];
@@ -237,7 +284,7 @@ function loop(now) {
     hangarT += dtReal;
     world.renderHangar(planeId(), hangarT);
   }
-  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[mode] });
+  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[mode], view: world.killCamOn ? 'chase' : world.view });
   audio.update(running && !paused ? game : null, dtReal);
   requestAnimationFrame(loop);
 }
@@ -248,6 +295,11 @@ function handleEvents() {
     world.fx(e);
     audio.fx(e);
     if (e.type === 'kill' && e.slow) slowUntil = performance.now() + 650;
+    // Hạ trùm hay tàu: quay cận cảnh vụ nổ (bỏ qua nếu đang bị tên lửa bám, để người chơi kịp né).
+    if (e.type === 'kill' && e.boss && !e.by.startsWith('ally') && !game.warn.missile) {
+      world.killCam(e.pos, e.size);
+      slowUntil = performance.now() + 1500;
+    }
     if (e.type === 'hit') navigator.vibrate?.(60);
     else if (e.type === 'baseHit') navigator.vibrate?.([100, 50, 100]);
     else if (e.type === 'pickup') navigator.vibrate?.(30);
@@ -281,17 +333,22 @@ const OVER_TITLE = { base: 'Căn cứ bị phá huỷ', crash: 'Máy bay bị r�
 
 function gameOver() {
   $('pauseBtn').classList.add('hidden');
+  $('viewBtn').classList.add('hidden');
   const score = game.score;
-  const best = getBest();
+  // Thử thách hằng ngày có bảng điểm riêng trong ngày.
+  const dailyRun = !!game.mod;
+  const db = getDaily();
+  const best = dailyRun ? db.best : getBest();
   const isBest = score > best;
-  if (isBest) localStorage.setItem(BEST_KEY, String(score));
+  if (isBest && dailyRun) localStorage.setItem(DAILY_KEY, JSON.stringify({ day: db.day, best: score }));
+  else if (isBest) localStorage.setItem(BEST_KEY, String(score));
   $('overTitle').textContent = isBest ? 'Kỷ lục mới!' : OVER_TITLE[game.overReason] ?? 'Hết nhiệm vụ';
   const acc = game.shots ? Math.round((game.hits / game.shots) * 100) : 0;
-  $('overExtra').textContent = `Liên hoàn tốt nhất x${game.bestStreak} · Bắn trúng ${acc}% · Né ${game.dodges} tên lửa`;
+  $('overExtra').textContent = `Liên hoàn tốt nhất x${game.bestStreak} · Bắn trúng ${acc}% · Né ${game.dodges} tên lửa · Thử thách phụ ${game.bonusDone}`;
   $('overScore').textContent = score;
   $('overWave').textContent = game.wave;
   $('overKills').textContent = game.kills;
-  $('overBest').textContent = isBest ? '' : `Điểm cao nhất: ${best}`;
+  $('overBest').textContent = isBest ? (dailyRun ? 'Điểm cao nhất của thử thách hôm nay!' : '') : `${dailyRun ? 'Điểm cao hôm nay' : 'Điểm cao nhất'}: ${best}`;
   const run = addRun(getCareer(), { score, kills: game.kills, wave: game.wave });
   localStorage.setItem(CAREER_KEY, JSON.stringify(run.career));
   const r = run.after;
@@ -343,6 +400,7 @@ function home() {
   game = null;
   audio.resume();
   $('pauseBtn').classList.add('hidden');
+  $('viewBtn').classList.add('hidden');
   $('controls').classList.add('hidden');
   renderCard();
   show('start');
@@ -372,6 +430,10 @@ $('recenterBtn').addEventListener('click', () => {
   setTimeout(() => ($('recenterBtn').textContent = 'Đặt lại tư thế giữa'), 1500);
 });
 $('playTilt').addEventListener('click', playTilt);
+$('dailyBtn').addEventListener('click', () => {
+  daily = !daily;
+  renderCard();
+});
 $('playTouch').addEventListener('click', () => start('touch'));
 $('pauseBtn').addEventListener('click', pause);
 $('resumeBtn').addEventListener('click', resume);
@@ -381,6 +443,7 @@ $('homeBtn').addEventListener('click', home);
 document.addEventListener('visibilitychange', () => document.hidden && pause());
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') paused ? resume() : pause();
+  if ((e.code === 'KeyV' || e.code === 'KeyC') && running && !paused) toggleView();
   if (!running && !game && e.code === 'ArrowRight') $('nextPlane').click();
   if (!running && !game && e.code === 'ArrowLeft') $('prevPlane').click();
 });
