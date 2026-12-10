@@ -1,4 +1,5 @@
-// Tình huống chiến tranh: hộ tống oanh tạc cơ phe ta, chế áp phòng không (SEAD), tấn công mặt đất.
+// Tình huống chiến tranh: hộ tống oanh tạc cơ phe ta, chế áp phòng không (SEAD), tấn công mặt đất, yểm trợ quân ta
+// trên mặt đất (CAS), và mặt trận nền (pháo binh nổ xa, bộ đàm các đơn vị khác) chạy ở mọi đợt.
 // Thuần logic như game.js (không DOM, không Three.js), ngẫu nhiên qua g.rng.
 //
 // Mục tiêu mặt đất nằm trong g.enemies với `ground: true` (bệ tên lửa, radar, pháo phòng không, kho, nhà chứa,
@@ -6,7 +7,7 @@
 // mặt đất thì tên lửa đóng vai tên lửa không đối đất. Oanh tạc cơ phe ta nằm trong g.allies với kind 'escortee'.
 // Phòng không địch thuộc "Liên minh Thép" hư cấu, không mô phỏng hệ thống có thật.
 
-import { DEG, add, clamp, dist, len, norm, scale, sub, v3, yawPitchOf } from './math.js';
+import { DEG, add, clamp, dist, len, makeRng, norm, scale, sub, v3, yawPitchOf } from './math.js';
 import { ISLANDS, groundHeight } from './islands.js';
 import { ARENA_R, STEALTH, fwdOf, spawnEnemy, stealthOf, warApi } from './game.js';
 
@@ -32,6 +33,8 @@ export const GROUND = {
   depot: { name: 'Kho nhiên liệu', hp: 110, score: 500, size: 18, aim: 5 },
   hangar: { name: 'Nhà chứa máy bay', hp: 160, score: 600, size: 22, aim: 6 },
   command: { name: 'Sở chỉ huy', hp: 260, score: 1500, size: 20, aim: 6, boss: true },
+  tank: { name: 'Xe tăng', hp: 75, score: 450, size: 7, aim: 2 },
+  arty: { name: 'Pháo tự hành', hp: 65, score: 500, size: 8, aim: 2 },
 };
 /** Vỏ bê tông, thép: pháo kém hiệu quả, tên lửa (không đối đất) gây sát thương lớn. */
 export const GROUND_ARMOR = { gun: 0.6, missile: 2.5 };
@@ -43,6 +46,14 @@ export const GROUND_ARMOR = { gun: 0.6, missile: 2.5 };
  * rẽ kém hơn, nên rẽ gắt vào phút chót cũng thoát được. Mồi nhiễu (cùng nút mồi nhiệt) ít tác dụng hơn.
  */
 export const SAM = { range: 5200, radarK: 1.3, lockTime: 2.6, minAgl: 70, speed: 520, accel: 280, turn: 28 * DEG, life: 14, dmg: 45, decoyK: 0.55 };
+/**
+ * Yểm trợ mặt đất: quân ta giữ đầu cầu đổ bộ trên đảo địch, đoàn xe tăng địch tiến vào (tốc độ `speed` m/s),
+ * tới tầm `tankRange` thì bắn vào trận địa; pháo tự hành đứng xa nã đạn mỗi `artyEvery` giây (đạn bay `shellTime` s).
+ * Độ trụ vững của quân ta `hold` về 0 là thất bại. Sau `second` giây địch tung thêm một tốp xe tăng.
+ */
+export const CAS = { hold: 100, speed: 7, tankRange: 380, tankEvery: 3.2, tankDmg: 2.2, artyEvery: 7, artyDmg: 1.6, shellTime: 2.4, second: 40, markEvery: 14 };
+/** Mặt trận nền: pháo binh hai bên nã nhau trên các đảo xa, bộ đàm các phi đội khác (chỉ để tạo không khí). */
+const FRONT = { fireMin: 1.2, fireMax: 4.5, chatterMin: 38, chatterMax: 70 };
 /** Pháo phòng không: tầm gần, bắn chính xác hơn khi máy bay bay thấp (ngược với tên lửa phòng không). */
 export const AAA = { range: 1900, rate: 0.4, dmg: 6, blast: 28, lowAgl: 500 };
 
@@ -61,6 +72,23 @@ export const WAR_LINES = {
   samLaunch: ['Tên lửa phòng không đã phóng! Bay thấp, nấp sau núi!', 'Phát hiện tên lửa đất đối không! Cơ động ngay!'],
   radarDown: ['Radar cảnh giới đã tắt. Phòng không địch giờ là kẻ mù một nửa!'],
   commandDown: ['Sở chỉ huy địch đã sụp đổ! Mặt trận của chúng rối loạn!'],
+  cas: ['Quân ta đổ bộ lên đảo đang bị xe tăng địch phản công. Diệt thiết giáp trước khi chúng tràn qua đầu cầu!', 'Bộ binh cần yểm trợ trên không ngay! Pháo địch đang nã vào trận địa!'],
+  casMark: ['Khói đỏ đánh dấu xe tăng dẫn đầu, đánh ngay!', 'Đã thả khói đỏ vào đội hình địch. Mục tiêu ở chỗ khói!', 'Xe tăng địch cách trận địa vài trăm mét, khói đỏ đánh dấu!'],
+  casLow: ['Chúng tôi không trụ được lâu nữa! Cần yểm trợ ngay!', 'Thương vong nặng! Xe tăng đang tràn vào!'],
+  casReinf: ['Thêm một tốp thiết giáp địch đang tiến tới từ phía sau đảo!', 'Phát hiện xe tăng tăng viện của địch!'],
+  casHeld: ['Đầu cầu đã giữ vững! Cảm ơn không quân!', 'Thiết giáp địch bị đánh tan. Bộ binh tiến lên!'],
+  casLost: ['Đầu cầu thất thủ, quân ta đang rút ra bờ biển!'],
+  // bộ đàm của các đơn vị khác trên mặt trận (biệt danh hư cấu)
+  chatter: [
+    ['Hải Âu 3', 'Hải Âu 3 đã hạ một tiêm kích địch ở phía đông, quay về tiếp nhiên liệu.'],
+    ['Đài kiểm soát', 'Mọi đơn vị chú ý: phát hiện tổ bay lạ hướng tây bắc, độ cao năm nghìn.'],
+    ['Kiếm Bạc 1', 'Kiếm Bạc 1 trúng đạn, động cơ bên phải mất lực, đang về căn cứ.'],
+    ['Pháo binh', 'Pháo binh khai hoả vào toạ độ đã định. Tránh xa khu vực đảo phía nam!'],
+    ['Đài kiểm soát', 'Máy bay tiếp dầu đang ở điểm hẹn, ai cần tiếp nhiên liệu báo ngay.'],
+    ['Hải Âu 4', 'Đã thấy dù của tổ lái bị bắn rơi, gửi toạ độ cho trực thăng cứu hộ.'],
+    ['Soái hạm', 'Hạm đội đã vào vị trí, tên lửa phòng không sẵn sàng yểm trợ.'],
+    ['Kiếm Bạc 2', 'Tên lửa phòng không địch vừa phóng gần bờ biển, cẩn thận khi bay qua!'],
+  ],
 };
 
 // ---------- địa hình và đảo mục tiêu ----------
@@ -147,6 +175,202 @@ export function startStrike(g, w) {
   const kinds = ['command', 'depot', 'depot', 'hangar', ...Array(w.targets - 4).fill('depot'), 'aaa', 'aaa', ...Array(w.sams).fill('sam')];
   placeGround(g, isl, kinds);
   g.op = { kind: 'strike', x: isl.x, z: isl.z, R: isl.R };
+}
+
+/** Điểm trên đất liền theo hướng a (rad, 0 = bắc/−z) từ tâm đảo, cách tâm frac·R, lùi vào trong nếu gặp nước. */
+function landPoint(isl, a, frac) {
+  for (let r = isl.R * frac; r > 0; r -= 15) {
+    const x = isl.x + Math.sin(a) * r;
+    const z = isl.z - Math.cos(a) * r;
+    const h = groundHeight(x, z);
+    if (h > 5) return { x, y: h, z };
+  }
+  return { x: isl.x, y: groundHeight(isl.x, isl.z), z: isl.z };
+}
+
+/** n điểm trên đất liền quanh P trong bán kính spread, cách nhau ít nhất gap. */
+function landNear(g, P, n, spread, gap = 22) {
+  const out = [];
+  for (let i = 0; i < n * 40 && out.length < n; i++) {
+    const x = P.x + rand(g, -spread, spread);
+    const z = P.z + rand(g, -spread, spread);
+    const h = groundHeight(x, z);
+    if (h < 4 || out.some((q) => Math.hypot(q.x - x, q.z - z) < gap)) continue;
+    out.push({ x, y: h, z });
+  }
+  while (out.length < n) out.push({ ...P });
+  return out;
+}
+
+/** Xe tăng hoặc pháo tự hành địch tại điểm s, mũi hướng về đầu cầu quân ta. */
+function armorAt(g, kind, s, op) {
+  const e = spawnEnemy(g, kind, { pos: v3(s.x, s.y + GROUND[kind].aim, s.z) });
+  e.yaw = Math.atan2(op.fx - s.x, -(op.fz - s.z));
+  e.fireT = rand(g, 1, CAS.tankEvery + 2);
+  e.speedK = rand(g, 0.85, 1.15);
+  return e;
+}
+
+/**
+ * Yểm trợ mặt đất: đầu cầu quân ta ở bờ đảo phía căn cứ, thiết giáp địch xuất phát từ bờ bên kia,
+ * pháo tự hành đứng lại phía sau, có pháo phòng không đi kèm.
+ */
+export function startCas(g, w) {
+  const isl = opIsland(g);
+  const toBase = Math.atan2(-isl.x, isl.z);
+  const F = landPoint(isl, toBase, 0.72);
+  const E = landPoint(isl, toBase + Math.PI + rand(g, -0.5, 0.5), 0.4);
+  g.op = { kind: 'cas', x: isl.x, z: isl.z, R: isl.R, fx: F.x, fy: F.y, fz: F.z, ex: E.x, ez: E.z, hold: CAS.hold, low: 0, reinfAt: g.t + CAS.second, reinfN: Math.ceil(w.tanks / 2), markAt: g.t + 7, markSaid: -99, mark: null, fireT: 0, over: false, failed: false };
+  for (const s of landNear(g, E, w.tanks, 110)) armorAt(g, 'tank', s, g.op);
+  const back = landPoint(isl, toBase + Math.PI, 0.85);
+  for (const s of landNear(g, back, w.arty, 90, 40)) armorAt(g, 'arty', s, g.op);
+  for (const s of landNear(g, E, 1, 60)) spawnEnemy(g, 'aaa', { pos: v3(s.x, s.y + GROUND.aaa.aim, s.z) });
+  for (let i = 0; i < w.sams; i++) for (const s of landNear(g, back, 1, 150)) spawnEnemy(g, 'sam', { pos: v3(s.x, s.y + GROUND.sam.aim, s.z) });
+}
+
+/** Quân ta bị bắn: giảm độ trụ vững, cảnh báo khi nguy, thất thủ khi về 0. */
+function casDamage(g, n) {
+  const op = g.op;
+  if (!op || op.kind !== 'cas' || op.over) return;
+  op.hold = Math.max(0, op.hold - n);
+  const api = warApi();
+  if ((op.hold < 50 && op.low === 0) || (op.hold < 25 && op.low === 1)) {
+    op.low += 1;
+    api.radio(g, 'Bộ binh', pick(g, WAR_LINES.casLow), 2);
+  }
+  if (op.hold > 0) return;
+  op.failed = true;
+  op.over = true;
+  for (const e of g.enemies) e.gone = true;
+  api.toast(g, 'Đầu cầu thất thủ: nhiệm vụ yểm trợ thất bại', 'bad');
+  api.radio(g, 'Bộ binh', pick(g, WAR_LINES.casLost), 3);
+}
+
+/** Xe tăng: tiến về đầu cầu (tránh xuống biển), tới tầm thì dừng lại bắn vào trận địa. */
+function updateTank(g, e, dt) {
+  const op = g.op;
+  e.moving = false;
+  if (!op || op.kind !== 'cas' || op.over) return;
+  const dx = op.fx - e.pos.x;
+  const dz = op.fz - e.pos.z;
+  const d = Math.hypot(dx, dz);
+  const want = Math.atan2(dx, -dz);
+  if (d > CAS.tankRange * 0.7) {
+    let yaw = want;
+    for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) {
+      const a = want + off;
+      if (groundHeight(e.pos.x + Math.sin(a) * 14, e.pos.z - Math.cos(a) * 14) > 3) {
+        yaw = a;
+        break;
+      }
+    }
+    const turn = Math.atan2(Math.sin(yaw - e.yaw), Math.cos(yaw - e.yaw));
+    e.yaw += clamp(turn, -dt * 0.8, dt * 0.8);
+    const sp = CAS.speed * (e.speedK ?? 1);
+    e.pos.x += Math.sin(e.yaw) * sp * dt;
+    e.pos.z -= Math.cos(e.yaw) * sp * dt;
+    e.pos.y = groundHeight(e.pos.x, e.pos.z) + GROUND.tank.aim;
+    e.moving = true;
+  }
+  if (d > CAS.tankRange) return;
+  e.aimYaw = want;
+  e.fireT -= dt;
+  if (e.fireT > 0) return;
+  e.fireT = CAS.tankEvery * rand(g, 0.8, 1.3);
+  const hit = v3(op.fx + rand(g, -28, 28), 0, op.fz + rand(g, -28, 28));
+  hit.y = groundHeight(hit.x, hit.z) + 1;
+  const muzzle = add(e.pos, v3(Math.sin(want) * 5, 1.2, -Math.cos(want) * 5));
+  g.tracers.push({ from: muzzle, to: hit, life: 0.1, enemy: true });
+  g.events.push({ type: 'cannon', pos: muzzle });
+  g.events.push({ type: 'explode', pos: hit, small: true, ground: true, delay: 0.15 });
+  casDamage(g, CAS.tankDmg);
+}
+
+/** Pháo tự hành: đứng xa, nã đạn cầu vồng vào trận địa (đạn rơi sau shellTime giây). */
+function updateArty(g, e, dt) {
+  const op = g.op;
+  if (!op || op.kind !== 'cas' || op.over) return;
+  e.aimYaw = Math.atan2(op.fx - e.pos.x, -(op.fz - e.pos.z));
+  e.fireT -= dt;
+  if (e.fireT > 0) return;
+  e.fireT = CAS.artyEvery * rand(g, 0.8, 1.25);
+  const hit = v3(op.fx + rand(g, -45, 45), 0, op.fz + rand(g, -45, 45));
+  hit.y = groundHeight(hit.x, hit.z) + 1;
+  g.events.push({ type: 'cannon', pos: add(e.pos, v3(0, 3, 0)), big: true });
+  g.events.push({ type: 'explode', pos: hit, ground: true, delay: CAS.shellTime });
+  casDamage(g, CAS.artyDmg);
+}
+
+/** Mỗi khung trong nhiệm vụ yểm trợ: tăng viện, khói đỏ đánh dấu mục tiêu, quân ta bắn trả, kết thúc. */
+export function updateCasOp(g, dt) {
+  const op = g.op;
+  if (!op || op.kind !== 'cas' || op.over) return;
+  const api = warApi();
+  const F = v3(op.fx, op.fy, op.fz);
+  const armor = g.enemies.filter((e) => (e.kind === 'tank' || e.kind === 'arty') && e.hp > 0 && !e.gone);
+  if (op.reinfN && g.t >= op.reinfAt) {
+    for (const s of landNear(g, { x: op.ex, y: 0, z: op.ez }, op.reinfN, 110)) armorAt(g, 'tank', s, op);
+    op.reinfN = 0;
+    api.toast(g, 'Thiết giáp địch tăng viện!', 'bad');
+    api.radio(g, 'Bộ binh', pick(g, WAR_LINES.casReinf), 2);
+  }
+  // khói đỏ: bộ binh đánh dấu xe tăng gần đầu cầu nhất
+  const tanks = armor.filter((e) => e.kind === 'tank').sort((a, b) => dist(a.pos, F) - dist(b.pos, F));
+  if (g.t >= op.markAt && tanks.length) {
+    const t = tanks[0];
+    op.mark = { x: t.pos.x, y: t.pos.y - GROUND.tank.aim, z: t.pos.z, at: g.t };
+    op.markAt = g.t + CAS.markEvery;
+    if (g.t > op.markSaid + 30) {
+      op.markSaid = g.t;
+      api.radio(g, 'Bộ binh', pick(g, WAR_LINES.casMark), 1);
+    }
+  }
+  // quân ta bắn trả bằng súng máy, súng chống tăng (chỉ hình ảnh)
+  op.fireT -= dt;
+  if (op.fireT <= 0 && tanks.length && dist(tanks[0].pos, F) < 700) {
+    op.fireT = rand(g, 0.15, 0.5);
+    const t = tanks[Math.floor(g.rng() * Math.min(3, tanks.length))];
+    g.tracers.push({ from: v3(op.fx + rand(g, -25, 25), op.fy + 1.5, op.fz + rand(g, -25, 25)), to: add(t.pos, v3(rand(g, -8, 8), rand(g, 0, 4), rand(g, -8, 8))), life: 0.07, enemy: false });
+  }
+  if (armor.length || op.reinfN) return;
+  op.over = true;
+  const pts = Math.round(op.hold * 8 * Math.max(1, g.wave));
+  g.score += pts;
+  api.toast(g, 'Đầu cầu giữ vững ({hold}%) +{pts}', 'good', { hold: Math.round(op.hold), pts });
+  api.radio(g, 'Bộ binh', pick(g, WAR_LINES.casHeld), 2);
+}
+
+// ---------- mặt trận nền ----------
+
+/** Đảo có giao tranh nền (world.js vẽ cột khói, chớp pháo ở đây). */
+export function frontIslands() {
+  return enemyIslands();
+}
+
+/**
+ * Mặt trận nền ở mọi đợt: pháo binh nổ trên các đảo xa (sự kiện `front`, world vẽ chớp lửa, audio nghe tiếng rền
+ * tới trễ theo khoảng cách) và bộ đàm các đơn vị khác. Dùng bộ ngẫu nhiên riêng để không đổi diễn biến trận.
+ */
+export function updateFront(g) {
+  if (g.over || g.landing) return;
+  const f = (g.front ??= { rng: makeRng(0x5eed), fireAt: g.t + 2, chatAt: g.t + 30 });
+  const list = frontIslands();
+  if (g.t >= f.fireAt && list.length) {
+    f.fireAt = g.t + FRONT.fireMin + f.rng() * (FRONT.fireMax - FRONT.fireMin);
+    const isl = list[Math.floor(f.rng() * list.length)];
+    if (!(g.op && g.op.x === isl.x && g.op.z === isl.z)) {
+      const a = f.rng() * Math.PI * 2;
+      const P = landPoint(isl, a, 0.2 + f.rng() * 0.6);
+      g.events.push({ type: 'front', pos: v3(P.x, P.y + 2, P.z), big: f.rng() < 0.3 });
+    }
+  }
+  if (g.t >= f.chatAt) {
+    f.chatAt = g.t + FRONT.chatterMin + f.rng() * (FRONT.chatterMax - FRONT.chatterMin);
+    if (!g.radio || g.t > g.radio.until + 3) {
+      const [who, text] = WAR_LINES.chatter[Math.floor(f.rng() * WAR_LINES.chatter.length)];
+      warApi().radio(g, who, text, 0);
+    }
+  }
 }
 
 /**
@@ -283,11 +507,14 @@ export function updateEscortOp(g) {
 
 /** Đợt có đang chờ việc khác ngoài việc hạ hết địch không (hộ tống: oanh tạc cơ chưa về). */
 export function opBusy(g) {
-  return !!(g.op && g.op.kind === 'escort' && !g.op.over);
+  // yểm trợ mặt đất: còn tốp tăng viện chưa tới thì đợt chưa xong dù đã diệt hết xe tăng đầu tiên
+  return !!(g.op && !g.op.over && (g.op.kind === 'escort' || (g.op.kind === 'cas' && g.op.reinfN > 0)));
 }
 
 /** Mục tiêu mặt đất: radar quay, pháo phòng không bắn chặn, bệ tên lửa khoá và phóng. */
 export function updateGround(g, e, dt) {
+  if (e.kind === 'tank') return updateTank(g, e, dt);
+  if (e.kind === 'arty') return updateArty(g, e, dt);
   const p = g.player;
   if (e.kind === 'radar' || e.kind === 'depot' || e.kind === 'hangar' || e.kind === 'command') return;
   const api = warApi();

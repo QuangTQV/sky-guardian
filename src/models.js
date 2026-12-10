@@ -1900,12 +1900,25 @@ function truck(P, len = 9, w = 2.5) {
   }
 }
 
+/** Thân xe bánh xích: thân dưới vát, xích hai bên với bánh chịu lực. Gốc ở mặt đất, mũi về -z. */
+function tracked(P, len = 7, w = 3.4) {
+  P.olive.push(box(w * 0.78, 1.0, len, 0, 1.35, 0), box(w * 0.74, 0.5, len * 0.9, 0, 0.75, 0));
+  P.olive.push(new THREE.BoxGeometry(w * 0.78, 0.6, 1.2).rotateX(-0.5).translate(0, 1.1, -len / 2 + 0.15)); // tấm giáp mũi vát
+  for (const sx of [-1, 1]) {
+    P.tire.push(box(0.62, 0.95, len * 1.02, sx * (w / 2 - 0.31), 0.55, 0));
+    for (let i = 0; i < 6; i++) P.dark.push(new THREE.CylinderGeometry(0.36, 0.36, 0.66, 10).rotateZ(Math.PI / 2).translate(sx * (w / 2 - 0.31), 0.45, -len * 0.4 + (i * len * 0.8) / 5));
+    P.olive.push(box(0.7, 0.08, len, sx * (w / 2 - 0.3), 1.1, 0)); // chắn bùn
+  }
+}
+
 /**
  * Mô hình mục tiêu mặt đất theo loại (war.js GROUND). wrecked: xác cháy đen, sập thấp.
+ * friendly: xe của quân ta (sơn khác, chỉ để trang trí ở đầu cầu).
  * userData.turret: phần xoay theo hướng ngắm (bệ phóng, pháo); userData.spin: ăng-ten radar quay.
  */
-export function groundModel(type, wrecked = false) {
+export function groundModel(type, wrecked = false, friendly = false) {
   const M = GROUND_MATS();
+  if (friendly) M.olive = M.can = mat('#6b6650', { roughness: 0.85, metalness: 0.15 });
   const P = { olive: [], dark: [], tire: [], can: [], concrete: [], tank: [], sand: [], glass: [] };
   const T = { olive: [], dark: [], can: [] };
   let spinGeo = null;
@@ -1917,6 +1930,17 @@ export function groundModel(type, wrecked = false) {
       T.can.push(new THREE.CylinderGeometry(0.42, 0.42, 7, 12).rotateX(tilt - Math.PI / 2).translate(x, 3.6 + y + Math.sin(tilt) * 0.5, 1.6));
     }
     T.dark.push(box(2.4, 0.4, 2, 0, 2.5, 2.6));
+  } else if (type === 'tank') {
+    // xe tăng chiến đấu chủ lực chung chung (không mô phỏng mẫu thật): tháp pháo dẹt vát, pháo nòng dài
+    tracked(P, 7, 3.4);
+    T.olive.push(new THREE.CylinderGeometry(1.25, 1.55, 0.8, 8).translate(0, 2.25, 0.3), box(2.4, 0.7, 1.4, 0, 2.2, 1.5));
+    T.dark.push(new THREE.CylinderGeometry(0.1, 0.13, 5.2, 10).rotateX(Math.PI / 2).translate(0, 2.3, -3.6), new THREE.CylinderGeometry(0.2, 0.2, 0.9, 10).rotateX(Math.PI / 2).translate(0, 2.3, -1.6));
+    T.can.push(new THREE.CylinderGeometry(0.35, 0.35, 0.3, 10).translate(0.55, 2.8, 0.6), box(0.5, 0.35, 0.5, -0.6, 2.8, 0.4));
+  } else if (type === 'arty') {
+    // pháo tự hành: tháp pháo hộp lớn ở phía sau, nòng dài nâng cao
+    tracked(P, 7.6, 3.4);
+    T.olive.push(box(3, 1.9, 3.8, 0, 2.75, 1.2));
+    T.dark.push(new THREE.CylinderGeometry(0.13, 0.17, 7, 10).rotateX(-(Math.PI / 2 - 0.55)).translate(0, 4.9, -3.8), box(0.9, 0.9, 0.8, 0, 3.1, -0.8));
   } else if (type === 'radar') {
     P.olive.push(box(3, 2.6, 7, 0, 1.3, 0));
     P.dark.push(new THREE.CylinderGeometry(0.35, 0.45, 6, 10).translate(0, 5.6, 0));

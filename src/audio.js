@@ -319,7 +319,24 @@ export function createAudio() {
       noise({ dur: 2.6, vol: 0.6, freq: 1600, type: 'bandpass', sweep: -900, at: s.at, attack: 0.05, to });
     },
     explode(e) {
-      blast(e.pos, e.big, e.delay ?? 0);
+      blast(e.pos, e.big, e.delay ?? 0, e.small ? 0.5 : 1);
+    },
+    // pháo xe tăng, pháo tự hành: tiếng nổ đanh đầu nòng + tiếng dội
+    cannon(e) {
+      const s = spot(e.pos);
+      const to = out(s);
+      const k = e.big ? 1.3 : 1;
+      noise({ dur: 0.08, vol: 1.1 * k, freq: 1500, type: 'highpass', at: s.at, to });
+      noise({ buf: 'brown', dur: 1.1 * k, vol: 1.4 * k, freq: 700, sweep: -560, at: s.at, attack: 0.004, to });
+      tone(70, { dur: 0.6, vol: 0.7 * k, type: 'sine', slide: -30, at: s.at, to });
+    },
+    // pháo binh trên mặt trận xa: chỉ còn tiếng ùng trầm và tiếng vang kéo dài
+    front(e) {
+      const s = spot(e.pos);
+      const to = out(s);
+      const k = (e.big ? 1.6 : 1) * 2.2;
+      noise({ buf: 'brown', dur: 2.2, vol: 1.2 * k, freq: 260, sweep: -180, at: s.at, attack: 0.02, to });
+      tone(42, { dur: 1.4, vol: 0.8 * k, type: 'sine', slide: -14, at: s.at, attack: 0.02, to });
     },
     flak(e) {
       const s = spot(e.pos);

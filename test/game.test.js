@@ -126,7 +126,7 @@ test('bay ra ngoài vùng tác chiến thì tự quay về', () => {
 });
 
 test('các đợt: đợt 1 chỉ có UAV, hết địch thì sang đợt mới và nạp lại vũ khí', () => {
-  assert.deepEqual(waveSpec(1), { type: 'dogfight', drones: 4, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0, sams: 0, targets: 0, escort: null, round: 0 });
+  assert.deepEqual(waveSpec(1), { type: 'dogfight', drones: 4, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0, sams: 0, targets: 0, tanks: 0, arty: 0, escort: null, round: 0 });
   assert.ok(waveSpec(MISSION_CYCLE + 2).fighters >= 3);
   const g = createGame({ plane: 'mig21', seed: 1, perks: false });
   run(g, 2.5);

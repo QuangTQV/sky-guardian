@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, applyDamage, step } from '../src/game.js';
 import { add, scale, v3, norm } from '../src/math.js';
 import { ISLANDS, groundHeight } from '../src/islands.js';
-import { AAA, ESCORTEES, GROUND, SAM, enemyIslands, groundSpots, lineOfSight } from '../src/war.js';
+import { AAA, CAS, ESCORTEES, GROUND, SAM, enemyIslands, groundSpots, lineOfSight } from '../src/war.js';
 
 const idle = { stickX: 0, stickY: 0, boost: false, fire: false, flare: false };
 function run(g, sec, input = idle) {
@@ -192,4 +192,75 @@ test('tự chơi ngẫu nhiên qua các nhiệm vụ mới không lỗi chương
       for (const m of g.missiles) assert.ok(Number.isFinite(m.pos.x + m.pos.y + m.pos.z));
     }
   }
+});
+
+/** Đợt yểm trợ mặt đất (vòng lẻ của đợt 7), người chơi bất tử để chỉ thử diễn biến dưới đất. */
+function casWave() {
+  const g = startWave(16);
+  g.player.hp = 1e9;
+  return g;
+}
+const armorOf = (g) => g.enemies.filter((e) => e.kind === 'tank' || e.kind === 'arty');
+const killAll = (g, list) => list.forEach((e) => applyDamage(g, e, 1e4, 'missile'));
+
+test('yểm trợ mặt đất: đầu cầu trên đất liền, xe tăng tiến tới, pháo địch nã làm quân ta núng', () => {
+  const g = casWave();
+  assert.equal(g.mission, 'cas');
+  const op = g.op;
+  assert.equal(op.kind, 'cas');
+  assert.ok(groundHeight(op.fx, op.fz) > 3, 'đầu cầu không nằm dưới nước');
+  const tanks = g.enemies.filter((e) => e.kind === 'tank');
+  assert.ok(tanks.length >= 4);
+  assert.ok(g.enemies.some((e) => e.kind === 'arty'));
+  for (const e of tanks) assert.ok(groundHeight(e.pos.x, e.pos.z) > 3, 'xe tăng trên đất liền');
+  const far = (e) => Math.hypot(e.pos.x - op.fx, e.pos.z - op.fz);
+  const d0 = tanks.reduce((a, e) => a + far(e), 0) / tanks.length;
+  g.player.hp = 1e9;
+  run(g, 20);
+  const d1 = tanks.reduce((a, e) => a + far(e), 0) / tanks.length;
+  assert.ok(d1 < d0 - 50, `xe tăng tiến về đầu cầu (${d0.toFixed(0)} → ${d1.toFixed(0)} m)`);
+  for (const e of tanks) assert.ok(groundHeight(e.pos.x, e.pos.z) > 2, 'xe tăng không chạy xuống biển');
+  assert.ok(op.hold < CAS.hold, 'pháo địch làm giảm độ trụ vững');
+});
+
+test('yểm trợ mặt đất: diệt hết thiết giáp và tốp tăng viện thì đầu cầu giữ vững, có thưởng', () => {
+  const g = casWave();
+  killAll(g, armorOf(g));
+  run(g, 1);
+  assert.ok(!g.op.over, 'còn tốp tăng viện nên chưa xong');
+  assert.ok(g.nextWaveAt == null || g.enemies.length > 0 || g.op.reinfN > 0, 'đợt chưa kết thúc trước khi tăng viện tới');
+  g.player.hp = 1e9;
+  run(g, CAS.second);
+  const reinf = armorOf(g);
+  assert.ok(reinf.length >= 2, 'tốp xe tăng tăng viện xuất hiện');
+  const score = g.score;
+  killAll(g, reinf);
+  run(g, 0.2);
+  assert.ok(g.op.over && !g.op.failed, 'đầu cầu giữ vững');
+  assert.ok(g.score > score);
+});
+
+test('yểm trợ mặt đất: quân ta hết sức trụ thì thất bại, địch rút, không có thưởng đợt', () => {
+  const g = casWave();
+  const op = g.op;
+  op.hold = 1;
+  const score = g.score;
+  for (let i = 0; i < 60 * 15 && !op.failed; i++) step(g, idle, 1 / 60);
+  assert.ok(op.failed && op.over, 'thất thủ');
+  run(g, 0.1);
+  assert.equal(armorOf(g).length, 0, 'địch rút khỏi trận');
+  assert.equal(g.score, score, 'không có thưởng đợt khi thất bại');
+});
+
+test('mặt trận nền: pháo binh nổ trên đảo xa và bộ đàm các đơn vị khác, không đổi diễn biến trận', () => {
+  const g = startWave(1);
+  const h = startWave(1);
+  let front = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    step(g, idle, 1 / 60);
+    front += g.events.filter((e) => e.type === 'front').length;
+  }
+  assert.ok(front >= 5, `có ${front} tiếng pháo xa trong 40 giây`);
+  run(h, 40);
+  assert.deepEqual(g.enemies.map((e) => e.pos), h.enemies.map((e) => e.pos), 'cùng hạt giống thì cùng diễn biến');
 });

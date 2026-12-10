@@ -11,7 +11,7 @@ import { CINE, vtolPose } from './vtol.js';
 import { LEVELS, carrierCapable, startLanding, updateLanding } from './landing.js';
 import {
   ESCORTEES, GROUND, GROUND_ARMOR, SAM, WAR_LINES, escorteeDown, groundDestroyed, groundUnit, guideSam, opBusy,
-  startEscort, startSead, startStrike, updateEscortOp, updateEscortee, updateGround,
+  startCas, startEscort, startSead, startStrike, updateCasOp, updateEscortOp, updateEscortee, updateFront, updateGround,
 } from './war.js';
 
 /** Bán kính vùng tác chiến tính từ căn cứ (gốc toạ độ). */
@@ -141,6 +141,7 @@ const BONUS_FOR = {
   escort: ['noHit', 'gun', 'streak'],
   sead: ['noHit', 'low'],
   strike: ['noHit', 'low', 'gun'],
+  cas: ['noHit', 'low', 'gun'],
 };
 /** Biến thể của thử thách hằng ngày (cùng một biến thể cho mọi người chơi trong ngày). */
 export const MODS = {
@@ -354,6 +355,8 @@ export function step(g, input, dtRaw) {
   if (input.evade) playerEvade(g, true);
   for (const e of g.enemies) updateEnemy(g, e, dt);
   updateEscortOp(g);
+  updateCasOp(g, dt);
+  updateFront(g);
   const wasLocked = g.warn.locked;
   g.warn.locked = g.enemies.some((e) => e.target === g.player && (e.lockT ?? 0) > ENEMY_LOCK.warn);
   g.warn.sam = g.enemies.some((e) => e.kind === 'sam' && e.target === g.player && e.lockT > ENEMY_LOCK.warn);
@@ -1284,7 +1287,7 @@ function updateEnemy(g, e, dt) {
 export function waveSpec(n) {
   const c = ((n - 1) % MISSION_CYCLE) + 1;
   const round = Math.floor((n - 1) / MISSION_CYCLE);
-  const w = { type: 'dogfight', drones: 0, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0, sams: 0, targets: 0, escort: null, round };
+  const w = { type: 'dogfight', drones: 0, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0, sams: 0, targets: 0, tanks: 0, arty: 0, escort: null, round };
   if (c === 1) return { ...w, drones: 4, fighters: Math.min(6, round * 2) };
   if (c === 2) return { ...w, drones: 2, fighters: Math.min(6, 1 + round * 2) };
   if (c === 3) return { ...w, type: 'intercept', bombers: 2 + round, escorts: 2 + round };
@@ -1292,6 +1295,8 @@ export function waveSpec(n) {
   if (c === 4) return { ...w, type: 'escort', escort: round % 2 ? 'b2' : 'b1b', fighters: Math.min(6, 2 + round) };
   if (c === 5) return { ...w, type: 'sead', sams: Math.min(5, 2 + round), fighters: Math.min(3, round) };
   if (c === 6) return { ...w, type: 'awacs', awacs: 1, escorts: 2 + round, drones: 1 };
+  // Vòng chẵn tấn công mặt đất, vòng lẻ yểm trợ quân ta chống thiết giáp.
+  if (c === 7 && round % 2) return { ...w, type: 'cas', tanks: Math.min(8, 4 + round), arty: Math.min(3, 1 + Math.floor(round / 2)), sams: Math.min(2, Math.floor(round / 2)), fighters: Math.min(3, round - 1) };
   if (c === 7) return { ...w, type: 'strike', targets: Math.min(7, 5 + round), sams: Math.min(3, 1 + round), fighters: Math.min(3, round) };
   if (c === 8) return { ...w, type: 'ace', drones: 2, fighters: round, ace: 1 };
   return { ...w, type: 'carrier', carrier: 1, destroyers: Math.min(3, 2 + round), fighters: 1 + round };
@@ -1369,6 +1374,7 @@ function updateWaves(g) {
     if (w.escort) startEscort(g, w);
     if (w.type === 'sead') startSead(g, w);
     if (w.type === 'strike') startStrike(g, w);
+    if (w.type === 'cas') startCas(g, w);
     if (w.bombers) spawnFormation(g, spawnEnemy(g, 'bomber'), w.bombers - 1, w.escorts);
     if (w.awacs) spawnFormation(g, spawnEnemy(g, 'awacs'), 0, w.escorts);
     if (w.carrier) spawnCarrierGroup(g, w.destroyers);
@@ -1381,6 +1387,7 @@ function updateWaves(g) {
     else if (w.type === 'escort') toast(g, 'Đợt {wave} – HỘ TỐNG: đưa 2 oanh tạc cơ {name} tới mục tiêu và về căn cứ an toàn!', 'warn', { wave: g.wave, name: ESCORTEES[w.escort].name });
     else if (w.type === 'sead') toast(g, 'Đợt {wave} – CHẾ ÁP PHÒNG KHÔNG: phá radar và {n} bệ tên lửa trên đảo địch!', 'warn', { wave: g.wave, n: w.sams });
     else if (w.type === 'strike') toast(g, 'Đợt {wave} – TẤN CÔNG MẶT ĐẤT: phá sở chỉ huy, kho nhiên liệu và nhà chứa máy bay!', 'warn', { wave: g.wave });
+    else if (w.type === 'cas') toast(g, 'Đợt {wave} – YỂM TRỢ MẶT ĐẤT: diệt {n} xe tăng và pháo địch trước khi chúng tràn qua đầu cầu quân ta!', 'warn', { wave: g.wave, n: w.tanks });
     radio(g, CMD, pick(g, LINES[w.type] ?? WAR_LINES[w.type]));
     if (ace) g.aceTauntAt = g.t + 4.5;
     else if (w.type === 'dogfight' || w.type === 'intercept' || w.type === 'awacs' || w.type === 'carrier') toast(g, w.fighters ? 'Đợt {wave}: {fighters} tiêm kích, {drones} UAV' : 'Đợt {wave}: {drones} UAV', 'warn', { wave: g.wave, fighters: w.fighters, drones: w.drones });
@@ -1442,6 +1449,8 @@ function bonusWin(g) {
 function bonusFinish(g) {
   const b = g.bonus;
   if (!b) return false;
+  // nhiệm vụ thất bại (hộ tống mất hết oanh tạc cơ, đầu cầu thất thủ): thử thách "giữ tới hết đợt" không được tính
+  if (g.op?.failed) return false;
   if (!b.done && !b.failed && BONUS[b.id].kind === 'keep') bonusWin(g);
   return b.done;
 }

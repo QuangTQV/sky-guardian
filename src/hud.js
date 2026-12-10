@@ -16,10 +16,11 @@ const enemyColor = (e) => (e.boss ? GOLD : e.kind === 'drone' || e.kind === 'cru
 const LABEL = {
   drone: 'UAV', bomber: 'OANH TẠC', awacs: '★ CẢNH BÁO SỚM', carrier: '★ TÀU SÂN BAY', destroyer: 'KHU TRỤC', cruise: 'TL HÀNH TRÌNH',
   sam: 'TL PHÒNG KHÔNG', radar: 'RADAR', aaa: 'PHÁO PK', depot: 'KHO NHIÊN LIỆU', hangar: 'NHÀ CHỨA MB', command: '★ SỞ CHỈ HUY',
+  tank: 'XE TĂNG', arty: 'PHÁO TỰ HÀNH',
 };
 const enemyLabel = (e) => (e.ace ? `★ ${t(e.callsign)}` : LABEL[e.kind] ? t(LABEL[e.kind]) : e.name.split(' ')[0]);
 /** Độ lớn khung đánh dấu theo cỡ mục tiêu. */
-const MARK = { bomber: 16000, awacs: 20000, carrier: 60000, destroyer: 35000, cruise: 5000, sam: 12000, radar: 14000, aaa: 9000, depot: 22000, hangar: 26000, command: 30000 };
+const MARK = { bomber: 16000, awacs: 20000, carrier: 60000, destroyer: 35000, cruise: 5000, sam: 12000, radar: 14000, aaa: 9000, depot: 22000, hangar: 26000, command: 30000, tank: 7000, arty: 8000 };
 const FONT = 'system-ui, -apple-system, sans-serif';
 
 export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene, keys }) {
@@ -158,6 +159,35 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
       ctx.font = `700 ${10 * k}px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.fillText(t('KHU MỤC TIÊU {d} km', { d: (d / 1000).toFixed(1) }), s.x, s.y + 24 * k);
+    }
+  }
+  // Yểm trợ mặt đất: đầu cầu quân ta (thoi xanh ngọc, thanh trụ vững) và khói đỏ đánh dấu mục tiêu.
+  const op = g.op;
+  if (op?.kind === 'cas' && !op.over) {
+    const s = project({ x: op.fx, y: op.fy + 6, z: op.fz }, w, h);
+    const d = Math.hypot(op.fx - p.pos.x, op.fz - p.pos.z);
+    if (!(s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h) && d < 6000) {
+      const f = op.hold / 100;
+      ctx.strokeStyle = ALLY;
+      ctx.lineWidth = 2;
+      diamond(ctx, s.x, s.y, 10 * k);
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fillRect(s.x - 22 * k, s.y + 15 * k, 44 * k, 3.5 * k);
+      ctx.fillStyle = f > 0.5 ? '#4ade80' : f > 0.25 ? '#facc15' : '#ef4444';
+      ctx.fillRect(s.x - 22 * k, s.y + 15 * k, 44 * k * f, 3.5 * k);
+      ctx.fillStyle = ALLY;
+      ctx.font = `700 ${10 * k}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(t('QUÂN TA'), s.x, s.y + 29 * k);
+    }
+    if (op.mark && g.t - op.mark.at < 10) {
+      const m = project({ x: op.mark.x, y: op.mark.y + 18, z: op.mark.z }, w, h);
+      if (!(m.behind || m.x < 0 || m.x > w || m.y < 0 || m.y > h)) {
+        ctx.fillStyle = '#ff6b5a';
+        ctx.font = `800 ${10 * k}px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(t('▼ KHÓI ĐỎ'), m.x, m.y);
+      }
     }
   }
   // Đồng đội: khung tròn xanh ngọc và tên. Oanh tạc cơ cần bảo vệ: có thanh máu, chỉ hướng khi ngoài màn hình.
@@ -412,11 +442,13 @@ function drawTopBar(ctx, g, w, k) {
   ctx.fillText(String(g.score), w / 2, 22 * k);
   ctx.font = `600 ${11 * k}px ${FONT}`;
   ctx.fillStyle = '#cbd5e1';
-  const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến', awacs: 'Săn cảnh báo sớm', carrier: 'Săn tàu sân bay', escort: 'Hộ tống', sead: 'Chế áp phòng không', strike: 'Tấn công mặt đất' };
+  const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến', awacs: 'Săn cảnh báo sớm', carrier: 'Săn tàu sân bay', escort: 'Hộ tống', sead: 'Chế áp phòng không', strike: 'Tấn công mặt đất', cas: 'Yểm trợ mặt đất' };
   const op = g.op;
   const extra = op?.kind === 'escort'
     ? t(' · Oanh tạc cơ {n}/{total}', { n: op.total - op.lost, total: op.total }) + (op.bombed ? t(' · ĐÃ THẢ BOM, VỀ CĂN CỨ') : '')
-    : '';
+    : op?.kind === 'cas' && !op.over
+      ? t(' · Quân ta trụ vững {n}%', { n: Math.round(op.hold) })
+      : '';
   ctx.fillText(t('Đợt {wave} · {mission} · Còn {n} địch', { wave: g.wave || 1, mission: MISSION[g.mission] ?? '', n: g.enemies.length }) + extra + (g.mod ? t(' · Thử thách ngày: {name}', { name: MODS[g.mod].name }) : ''), w / 2, 42 * k);
   // Thử thách phụ của đợt: tiến độ, đạt (xanh), hỏng (xám).
   const b = g.bonus;
@@ -546,6 +578,7 @@ function drawRadar(ctx, g, cx, cy, r) {
   }
   for (const m of g.missiles) if (m.enemy) dot(m.pos.x, m.pos.z, '#fff', 3);
   for (const a of g.allies) dot(a.pos.x, a.pos.z, ALLY, a.kind === 'escortee' ? 8 : 5);
+  if (g.op?.kind === 'cas' && !g.op.over) dot(g.op.fx, g.op.fz, ALLY, 8);
   for (const it of g.pickups) dot(it.pos.x, it.pos.z, PICK[it.kind][0], 4);
   ctx.fillStyle = GREEN;
   ctx.beginPath();

@@ -3,7 +3,7 @@
 
 import * as THREE from '../vendor/three/three.module.js';
 import { fwdOf } from './game.js';
-import { GROUND } from './war.js';
+import { CAS, GROUND, frontIslands } from './war.js';
 import { AIRCRAFT } from './aircraft.js';
 import * as Mo from './models.js';
 import { createSky, PRESETS } from './gfx/sky.js';
@@ -15,7 +15,7 @@ import { createPost, drawOverlay } from './gfx/post.js';
 import { createCockpit } from './gfx/cockpit.js';
 import { glowTexture, puffTexture } from './gfx/textures.js';
 import { TERRAIN_U, baseIsland, forest, islandTerrain } from './gfx/terrain.js';
-import { ISLANDS } from './islands.js';
+import { ISLANDS, groundHeight } from './islands.js';
 import { padGround } from './vtol.js';
 
 const PRESET_NAMES = Object.keys(PRESETS);
@@ -285,6 +285,8 @@ export function createWorld(canvas) {
   const rnd = Math.random;
   const SMOKE = [0.42, 0.42, 0.44];
   const DARK_SMOKE = [0.12, 0.12, 0.13];
+  const DIRT = [0.33, 0.28, 0.21];
+  const RED_SMOKE = [0.78, 0.14, 0.09];
   // Rung camera: biên độ (m) tắt dần, cộng dồn khi trúng đạn hay có vụ nổ gần.
   let shake = 0;
   // Sự kiện hẹn giờ (chuỗi nổ của loạt bom): { at, e }
@@ -313,6 +315,22 @@ export function createWorld(canvas) {
       shake = Math.min(2.5, shake + 0.8 * Math.max(0, 1 - dc / 120));
       return;
     }
+    if (e.type === 'cannon') {
+      // chớp nòng pháo xe tăng / pháo tự hành, khói đẩy ra và bụi tung dưới đất
+      const { x, y, z } = e.pos;
+      const k = e.big ? 1.6 : 1;
+      fire.emit({ x, y, z, life: 0.08, size: 5 * k, grow: 25 * k, fire: true, heat: 1.6 });
+      for (let i = 0; i < 5; i++) smoke.emit({ x, y, z, vx: (rnd() - 0.5) * 8, vy: rnd() * 3, vz: (rnd() - 0.5) * 8, drag: 1.4, life: 2 + rnd(), size: 3 * k, grow: 6 * k, color: i < 2 ? SMOKE : DIRT, alpha: 0.6 });
+      return;
+    }
+    if (e.type === 'front') {
+      // pháo binh nổ trên đảo xa: chớp sáng lớn (bloom nhìn thấy từ xa) và cụm khói bốc lên
+      const { x, y, z } = e.pos;
+      const k = e.big ? 1.5 : 1;
+      fire.emit({ x, y, z, life: 0.22, size: 40 * k, grow: 80 * k, fire: true, heat: 1.6 });
+      for (let i = 0; i < 4; i++) smoke.emit({ x: x + (rnd() - 0.5) * 20, y, z: z + (rnd() - 0.5) * 20, vx: (rnd() - 0.5) * 6, vy: 6 + rnd() * 6, vz: (rnd() - 0.5) * 6, drag: 0.5, life: 7 + rnd() * 3, size: 22 * k, grow: 18, color: rnd() < 0.5 ? DARK_SMOKE : DIRT, alpha: 0.6 });
+      return;
+    }
     if (e.type === 'launch') {
       for (let i = 0; i < 10; i++) smoke.emit({ x: e.pos.x + (rnd() - 0.5) * 6, y: e.pos.y, z: e.pos.z + (rnd() - 0.5) * 6, vx: (rnd() - 0.5) * 10, vy: 3 + rnd() * 4, vz: (rnd() - 0.5) * 10, drag: 1, life: 2.5, size: 6, grow: 10, color: SMOKE, alpha: 0.6 });
       return;
@@ -321,7 +339,8 @@ export function createWorld(canvas) {
     const dc = camPos.distanceTo(tmp.set(e.pos.x, e.pos.y, e.pos.z));
     shake = Math.min(2.5, shake + (e.big ? 2.2 : 1.1) * Math.max(0, 1 - dc / (e.big ? 400 : 220)));
     const { x, y, z } = e.pos;
-    const k = e.big ? 1 : 0.6;
+    const k = e.big ? 1 : e.small ? 0.32 : 0.6;
+    const dark = e.ground ? DIRT : DARK_SMOKE; // nổ dưới đất tung bụi đất
     fire.emit({ x, y, z, life: 0.16, size: 30 * k, grow: 90 * k, fire: true, heat: 1.2 });
     for (let i = 0; i < (e.big ? 22 : 12); i++) {
       const s = 26 * k * (0.4 + rnd());
@@ -329,7 +348,7 @@ export function createWorld(canvas) {
     }
     for (let i = 0; i < (e.big ? 26 : 12); i++) {
       const s = 14 * k;
-      smoke.emit({ x, y, z, vx: (rnd() - 0.5) * 2 * s, vy: (rnd() - 0.3) * s, vz: (rnd() - 0.5) * 2 * s, drag: 1.2, life: 2.6 + rnd() * 1.8, size: (8 + rnd() * 8) * k, grow: 16 * k, color: rnd() < 0.5 ? DARK_SMOKE : SMOKE, alpha: 0.75 });
+      smoke.emit({ x, y, z, vx: (rnd() - 0.5) * 2 * s, vy: (rnd() - 0.3) * s, vz: (rnd() - 0.5) * 2 * s, drag: 1.2, life: 2.6 + rnd() * 1.8, size: (8 + rnd() * 8) * k, grow: 16 * k, color: rnd() < 0.5 ? dark : SMOKE, alpha: 0.75 });
     }
     // mảnh vỡ và tia lửa rơi theo trọng lực
     for (let i = 0; i < (e.big ? 16 : 8); i++) {
@@ -519,6 +538,60 @@ export function createWorld(canvas) {
 
   /** Tàu chạy: bọt trắng ở mũi và vệt sóng sau đuôi; tên lửa hành trình kéo vệt khói mỏng. */
   const FOAM = [0.93, 0.95, 0.97];
+  // ---------- chiến trường ----------
+  // Cột khói đen từ các đảo đang giao tranh (một cột mỗi đảo, vị trí cố định theo đảo).
+  const plumes = frontIslands().slice(0, 5).map((isl, i) => {
+    const a = i * 2.4 + 0.7;
+    for (let r = isl.R * 0.45; r > 0; r -= 20) {
+      const x = isl.x + Math.sin(a) * r;
+      const z = isl.z - Math.cos(a) * r;
+      if (groundHeight(x, z) > 5) return { x, y: groundHeight(x, z), z };
+    }
+    return { x: isl.x, y: groundHeight(isl.x, isl.z), z: isl.z };
+  });
+  // Đầu cầu quân ta trong nhiệm vụ yểm trợ: vài xe tăng phe ta quay về phía địch.
+  let beach = null;
+  let beachOp = null;
+  function battleFx(g, dt) {
+    for (const P of plumes) {
+      if (rnd() > dt * 2.2 || camPos.distanceTo(tmp.set(P.x, P.y, P.z)) > 9000) continue;
+      smoke.emit({ x: P.x + (rnd() - 0.5) * 12, y: P.y, z: P.z + (rnd() - 0.5) * 12, vx: 3 + rnd() * 2, vy: 20 + rnd() * 6, vz: (rnd() - 0.5) * 2, drag: 0.02, life: 18 + rnd() * 4, size: 16 + rnd() * 8, grow: 11, color: DARK_SMOKE, alpha: 0.6 });
+      if (rnd() < 0.3) fire.emit({ x: P.x, y: P.y + 2, z: P.z, vy: 6, life: 0.7, size: 12, grow: 10, fire: true, alpha: 0.6 });
+    }
+    // bụi sau xe tăng đang chạy
+    for (const e of g.enemies) {
+      if (!e.moving || rnd() > dt * 7) continue;
+      const bx = e.pos.x - Math.sin(e.yaw) * 4;
+      const bz = e.pos.z + Math.cos(e.yaw) * 4;
+      smoke.emit({ x: bx + (rnd() - 0.5) * 3, y: e.pos.y - 1.5, z: bz + (rnd() - 0.5) * 3, vx: (rnd() - 0.5) * 2, vy: 1 + rnd(), vz: (rnd() - 0.5) * 2, drag: 0.8, life: 3 + rnd() * 2, size: 4, grow: 7, color: DIRT, alpha: 0.5 });
+    }
+    const op = g.op;
+    // khói đỏ bộ binh thả đánh dấu mục tiêu, cháy trong một chu kỳ đánh dấu
+    if (op?.mark && g.t - op.mark.at < CAS.markEvery && rnd() < dt * 14) {
+      const m = op.mark;
+      smoke.emit({ x: m.x + (rnd() - 0.5) * 2, y: m.y + 0.5, z: m.z + (rnd() - 0.5) * 2, vx: 1.5 + rnd(), vy: 3 + rnd() * 2, vz: (rnd() - 0.5), drag: 0.4, life: 6 + rnd() * 2, size: 3, grow: 7, color: RED_SMOKE, alpha: 0.85 });
+    }
+    if (op !== beachOp) {
+      if (beach) scene.remove(beach);
+      beach = null;
+      beachOp = op;
+      if (op?.kind === 'cas') {
+        beach = new THREE.Group();
+        const face = Math.atan2(op.ex - op.fx, -(op.ez - op.fz));
+        for (let i = 0; i < 4; i++) {
+          const m = Mo.groundModel(i === 3 ? 'aaa' : 'tank', false, true);
+          const side = (i - 1.5) * 22;
+          const x = op.fx + Math.cos(face) * side + Math.sin(face) * (i % 2) * 10;
+          const z = op.fz + Math.sin(face) * side - Math.cos(face) * (i % 2) * 10;
+          m.position.set(x, groundHeight(x, z), z);
+          m.rotation.y = -face + (rnd() - 0.5) * 0.3;
+          beach.add(m);
+        }
+        scene.add(beach);
+      }
+    }
+  }
+
   function shipFx(g, dt) {
     for (const e of g.enemies) {
       if (e.kind === 'cruise') {
@@ -668,6 +741,7 @@ export function createWorld(canvas) {
     alive.clear();
     sync(g.enemies, makeEnemy, (o, e) => (e.ground ? placeGround(o, e, g.t) : placePlane(o, e, g.t)), alive);
     shipFx(g, dt);
+    battleFx(g, dt);
     // Đồng đội: sơn phe ta, có lửa động cơ.
     sync(g.allies, (a) => {
       const m = Mo.aircraftModel(a.type, AIRCRAFT[a.type]?.color ?? '#555');
