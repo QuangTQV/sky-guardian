@@ -16,7 +16,7 @@ export const AIRCRAFT = {
       'Nhỏ, nhẹ, giá rẻ và dễ bảo dưỡng nên được rất nhiều không quân trên thế giới sử dụng.',
       'Hai động cơ nhỏ đặt sát nhau ở đuôi, thân dài và mũi nhọn.',
     ],
-    stats: { cruise: 150, max: 230, turn: 52, roll: 210, hp: 80, missiles: 2, gun: 9 },
+    stats: { cruise: 150, max: 230, turn: 52, roll: 210, hp: 80, missiles: 4, gun: 9 },
     color: '#8d99a6',
   },
   mig21: {
@@ -32,7 +32,7 @@ export const AIRCRAFT = {
       'Tiêm kích phản lực siêu âm được sản xuất nhiều nhất lịch sử, hơn 11.000 chiếc.',
       'Dễ nhận ra nhờ cánh tam giác và cửa hút gió ở mũi có nón chống sốc.',
     ],
-    stats: { cruise: 170, max: 275, turn: 42, roll: 180, hp: 80, missiles: 2, gun: 10 },
+    stats: { cruise: 170, max: 275, turn: 42, roll: 180, hp: 80, missiles: 4, gun: 10 },
     color: '#b3b9bd',
   },
   f16: {
@@ -48,7 +48,7 @@ export const AIRCRAFT = {
       'Một trong những tiêm kích đầu tiên dùng điều khiển bay điện tử (fly-by-wire), chịu được quá tải 9G.',
       'Cửa hút gió nằm dưới bụng, buồng lái kính liền một khối cho tầm nhìn rất rộng.',
     ],
-    stats: { cruise: 175, max: 270, turn: 50, roll: 240, hp: 100, missiles: 4, gun: 10 },
+    stats: { cruise: 175, max: 270, turn: 50, roll: 240, hp: 100, missiles: 6, gun: 10 },
     color: '#9aa5ae',
   },
   jf17: {
@@ -65,7 +65,7 @@ export const AIRCRAFT = {
       'Dùng động cơ RD-93, một biến thể của động cơ RD-33 trên MiG-29.',
       'Cửa hút gió không vách ngăn (DSI) hai bên thân, một đuôi đứng.',
     ],
-    stats: { cruise: 165, max: 255, turn: 50, roll: 230, hp: 90, missiles: 4, gun: 10 },
+    stats: { cruise: 165, max: 255, turn: 50, roll: 230, hp: 90, missiles: 6, gun: 10 },
     color: '#8f979c',
   },
   fa18e: {
@@ -84,7 +84,7 @@ export const AIRCRAFT = {
       'Lớn hơn khoảng 20% so với F/A-18 Hornet đời đầu, cửa hút gió hình chữ nhật thay cho hình chữ D.',
       'Gờ gốc cánh rất lớn kéo dài tới buồng lái, hai đuôi đứng chếch ra ngoài.',
     ],
-    stats: { cruise: 170, max: 260, turn: 51, roll: 215, hp: 115, missiles: 6, gun: 10 },
+    stats: { cruise: 170, max: 260, turn: 51, roll: 215, hp: 115, missiles: 8, gun: 10 },
     color: '#8c9399',
   },
   su27: {
@@ -103,7 +103,7 @@ export const AIRCRAFT = {
       'Bay xa khoảng 3.500 km chỉ bằng nhiên liệu trong thân, không cần thùng dầu phụ.',
       'Là gốc của cả họ Su-30, Su-33, Su-34 và Su-35.',
     ],
-    stats: { cruise: 178, max: 285, turn: 53, roll: 225, hp: 120, missiles: 6, gun: 12 },
+    stats: { cruise: 178, max: 285, turn: 53, roll: 225, hp: 120, missiles: 10, gun: 12 },
     color: '#9fb3c6',
   },
   kf21: {
@@ -121,7 +121,7 @@ export const AIRCRAFT = {
       'Hình dáng góc cạnh giống máy bay tàng hình, nhưng bản đầu mang tên lửa bên ngoài, treo nửa chìm dưới bụng; khoang vũ khí trong để dành cho bản sau.',
       'Dùng hai động cơ F414, cùng loại với F/A-18E Super Hornet.',
     ],
-    stats: { cruise: 175, max: 275, turn: 52, roll: 230, hp: 110, missiles: 4, gun: 10 },
+    stats: { cruise: 175, max: 275, turn: 52, roll: 230, hp: 110, missiles: 6, gun: 10 },
     color: '#6f777d',
   },
   gripen: {
@@ -138,7 +138,7 @@ export const AIRCRAFT = {
       'Một tổ mặt đất nhỏ có thể tiếp nhiên liệu và nạp lại vũ khí trong khoảng 10 phút.',
       'Cánh tam giác kết hợp cánh mũi đặt sát cửa hút gió, một động cơ.',
     ],
-    stats: { cruise: 165, max: 260, turn: 53, roll: 245, hp: 90, missiles: 4, gun: 10 },
+    stats: { cruise: 165, max: 260, turn: 53, roll: 245, hp: 90, missiles: 6, gun: 10 },
     color: '#7f878d',
   },
   j10c: {
@@ -155,7 +155,7 @@ export const AIRCRAFT = {
       'J-10C có radar mạng pha quét điện tử chủ động (AESA) và cửa hút gió không vách ngăn (DSI) dưới bụng.',
       'Cánh tam giác và cánh mũi đặt sau buồng lái, một đuôi đứng và hai vây bụng.',
     ],
-    stats: { cruise: 172, max: 265, turn: 52, roll: 235, hp: 100, missiles: 4, gun: 10 },
+    stats: { cruise: 172, max: 265, turn: 52, roll: 235, hp: 100, missiles: 6, gun: 10 },
     color: '#7c858d',
   },
   mig29: {
@@ -171,7 +171,7 @@ export const AIRCRAFT = {
       'Khi lăn trên đất, cửa hút gió đóng lại và động cơ hút gió qua các cửa chớp trên lưng để khỏi hút phải sỏi đá.',
       'Hai động cơ đặt cách xa nhau dưới thân, hai đuôi đứng, cùng bố cục với Su-27 nhưng nhỏ hơn.',
     ],
-    stats: { cruise: 175, max: 280, turn: 53, roll: 220, hp: 105, missiles: 4, gun: 11 },
+    stats: { cruise: 175, max: 280, turn: 53, roll: 220, hp: 105, missiles: 6, gun: 11 },
     color: '#a3acb3',
   },
   f15c: {
@@ -187,7 +187,7 @@ export const AIRCRAFT = {
       'Hơn 100 lần bắn hạ máy bay đối phương trong không chiến mà chưa chiếc nào bị đối phương bắn rơi.',
       'Cửa hút gió hình hộp hai bên thân có tấm nghiêng điều chỉnh theo tốc độ, hai đuôi đứng thẳng.',
     ],
-    stats: { cruise: 182, max: 295, turn: 47, roll: 210, hp: 125, missiles: 6, gun: 10 },
+    stats: { cruise: 182, max: 295, turn: 47, roll: 210, hp: 125, missiles: 8, gun: 10 },
     color: '#8b949b',
   },
   typhoon: {
@@ -204,7 +204,7 @@ export const AIRCRAFT = {
       'Bay siêu âm khoảng Mach 1,5 mà không cần bật đốt sau khi mang nhẹ.',
       'Thiết kế cố ý mất ổn định, máy tính điều khiển bay giữ thăng bằng liên tục; cửa hút gió dưới bụng.',
     ],
-    stats: { cruise: 178, max: 280, turn: 55, roll: 245, hp: 105, missiles: 6, gun: 11 },
+    stats: { cruise: 178, max: 280, turn: 55, roll: 245, hp: 105, missiles: 10, gun: 11 },
     color: '#8a9197',
   },
   su30: {
@@ -220,7 +220,7 @@ export const AIRCRAFT = {
       'Thuộc họ Su-27 (dòng Su-30 bay lần đầu năm 1989), tầm bay khoảng 3.000 km không cần tiếp dầu.',
       'Hai động cơ cách xa nhau, hai đuôi đứng và thân nâng rất rộng.',
     ],
-    stats: { cruise: 165, max: 260, turn: 44, roll: 170, hp: 140, missiles: 6, gun: 12 },
+    stats: { cruise: 165, max: 260, turn: 44, roll: 170, hp: 140, missiles: 10, gun: 12 },
     color: '#7f97ad',
   },
   rafale: {
@@ -236,7 +236,7 @@ export const AIRCRAFT = {
       'Cánh tam giác kết hợp cánh mũi (canard) đặt sát phía trước, rất linh hoạt ở mọi tốc độ.',
       'Có bản Rafale M cất hạ cánh trên tàu sân bay. Bản trình diễn bay lần đầu năm 1986.',
     ],
-    stats: { cruise: 170, max: 265, turn: 53, roll: 230, hp: 110, missiles: 6, gun: 11 },
+    stats: { cruise: 170, max: 265, turn: 53, roll: 230, hp: 110, missiles: 8, gun: 11 },
     color: '#8e9aa4',
   },
   su35: {
@@ -254,7 +254,7 @@ export const AIRCRAFT = {
       'Phát triển sâu từ Su-27; miệng phụt động cơ đổi hướng giúp xoay trở cực gắt ở tốc độ thấp.',
       'Một chỗ ngồi, không có cánh mũi như các bản Su-27 cải tiến trước đó.',
     ],
-    stats: { cruise: 180, max: 285, turn: 55, roll: 210, hp: 140, missiles: 6, gun: 12 },
+    stats: { cruise: 180, max: 285, turn: 55, roll: 210, hp: 140, missiles: 10, gun: 12 },
     color: '#8aa0b4',
   },
   f35: {
@@ -273,7 +273,7 @@ export const AIRCRAFT = {
       'Mang vũ khí trong khoang kín và có hình dáng góc cạnh để radar khó phát hiện.',
       'Diện tích phản xạ radar nhìn từ phía trước được ước tính khoảng 0,001–0,005 m², cỡ một quả bóng golf.',
     ],
-    stats: { cruise: 165, max: 250, turn: 48, roll: 220, hp: 110, missiles: 4, gun: 10 },
+    stats: { cruise: 165, max: 250, turn: 48, roll: 220, hp: 110, missiles: 6, gun: 10 },
     color: '#7d858c',
   },
   f35b: {
@@ -293,7 +293,7 @@ export const AIRCRAFT = {
       'Lần hạ cánh thẳng đứng đầu tiên diễn ra vào tháng 3 năm 2010.',
       'Dùng trên tàu đổ bộ và tàu sân bay cỡ nhỏ không có máy phóng.',
     ],
-    stats: { cruise: 160, max: 240, turn: 46, roll: 210, hp: 110, missiles: 4, gun: 10 },
+    stats: { cruise: 160, max: 240, turn: 46, roll: 210, hp: 110, missiles: 6, gun: 10 },
     color: '#7d858c',
   },
   su57: {
@@ -314,7 +314,7 @@ export const AIRCRAFT = {
       'Hai động cơ đặt cách xa nhau, đuôi đứng nhỏ xoay được toàn bộ, có gờ gốc cánh di động.',
       'Diện tích phản xạ radar được ước tính khoảng 0,1–1 m², lớn hơn nhiều so với F-22 và F-35: ống phụt tròn, vỏ nhiều khe ghép, nên Su-57 dựa vào cơ động nhiều hơn tàng hình.',
     ],
-    stats: { cruise: 180, max: 280, turn: 56, roll: 230, hp: 120, missiles: 6, gun: 12 },
+    stats: { cruise: 180, max: 280, turn: 56, roll: 230, hp: 120, missiles: 8, gun: 12 },
     color: '#6f8496',
   },
   j20: {
@@ -334,7 +334,7 @@ export const AIRCRAFT = {
       'Không có pháo: mang tên lửa trong khoang bụng và hai khoang nhỏ hai bên thân.',
       'Được đánh giá tàng hình tốt nhất khi nhìn từ phía trước; hai bên và phía sau kém hơn, một phần vì miệng phụt tròn.',
     ],
-    stats: { cruise: 182, max: 285, turn: 50, roll: 220, hp: 120, missiles: 8, gun: 0 },
+    stats: { cruise: 182, max: 285, turn: 50, roll: 220, hp: 120, missiles: 10, gun: 0 },
     color: '#62686e',
   },
   f22: {
@@ -353,7 +353,7 @@ export const AIRCRAFT = {
       'Chỉ khoảng 190 chiếc được chế tạo và Mỹ không cho xuất khẩu.',
       'Diện tích phản xạ radar được ước tính chỉ khoảng 0,0001 m², cỡ một viên bi, được coi là tàng hình tốt nhất trong các tiêm kích.',
     ],
-    stats: { cruise: 185, max: 290, turn: 56, roll: 240, hp: 110, missiles: 6, gun: 10 },
+    stats: { cruise: 185, max: 290, turn: 56, roll: 240, hp: 110, missiles: 8, gun: 10 },
     color: '#858e96',
   },
 };

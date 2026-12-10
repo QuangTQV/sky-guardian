@@ -108,7 +108,7 @@ Mô hình bay lúc hạ cánh khác lúc không chiến: thả cần thì máy b
 | Su-57 | Nga | 2010 | Tàng hình hạn chế, nhanh, rẽ gắt |
 | F-22A Raptor | Mỹ | 1997 | Tàng hình rất tốt, nhanh nhất |
 
-**J-20:** không có pháo nên pháo không tự bắn; thay vào đó mang 8 tên lửa, vật phẩm pháo quá tải đổi thành tên lửa, không có nâng cấp hay thử thách phụ dính tới pháo. Át chủ bài địch lái J-20 cũng chỉ bắn tên lửa.
+**J-20:** không có pháo nên pháo không tự bắn; thay vào đó mang 10 tên lửa, vật phẩm pháo quá tải đổi thành tên lửa, không có nâng cấp hay thử thách phụ dính tới pháo. Át chủ bài địch lái J-20 cũng chỉ bắn tên lửa.
 
 **F-35B:** ván chơi mở đầu bằng cảnh cất cánh thẳng đứng từ sân đỗ của đảo căn cứ. Cửa quạt nâng sau buồng lái và hai cửa bụng mở ra, miệng phụt xoay ba khớp gập xuống khoảng 95°, máy bay bốc thẳng lên, bay treo, rồi tăng tốc chuyển sang bay bằng, thu càng, đóng cửa. Sau mỗi nhiệm vụ đánh chặn hoặc hạ át chủ bài, F-35B về căn cứ hạ cánh thẳng đứng để tiếp đạn và hồi đầy máu, rồi cất cánh lại. Chạm màn hình để bỏ qua cảnh.
 
