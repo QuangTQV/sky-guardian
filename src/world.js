@@ -522,10 +522,10 @@ export function createWorld(canvas) {
     const sw = o.userData.sweep;
     if (sw && a.swing != null) sw(a.swing);
     else if (sw && a.speed != null) {
-      // chậm hơn tốc độ hành trình một chút (lượn gắt, chuẩn bị hạ cánh) thì xoè hết 20°, gần tốc độ tối đa thì cụp hết 68°
+      // lượn gắt mất tốc hoặc chuẩn bị hạ cánh thì xoè hết 20°, bay thường khoảng 42°, tăng tốc là cụp hết 68°
       const st = AIRCRAFT[o.userData.type].stats;
-      const lo = st.cruise * 0.9;
-      const hi = st.max * 0.95;
+      const lo = st.cruise * 0.75;
+      const hi = st.cruise * 1.3;
       const want = (a.gear ?? 0) > 0.02 ? 0 : Math.max(0, Math.min(1, (a.speed - lo) / (hi - lo)));
       const k = (o.userData.swingK ??= want);
       const dt = Math.max(0, Math.min(0.1, t - (o.userData.swingT ?? t)));
