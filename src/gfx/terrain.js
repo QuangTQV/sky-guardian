@@ -166,34 +166,157 @@ export function islandTerrain(seed, R, H, { flat = 0, flatY = 0, seg = 72 } = {}
  * Rừng cây trên mọi đảo: một InstancedMesh (tán cây khối đa diện, màu xanh lệch nhau).
  * isl: [{height, R, H, x, z}] toạ độ thế giới của tâm đảo.
  */
+/**
+ * Một cây lá rộng: thân nâu và tán gồm ba khối tròn chụm lại (bóng cây không còn là một quả cầu).
+ * Màu theo đỉnh (thân nâu, tán xanh sáng dần lên ngọn), pháp tuyến tán bẻ ra từ tâm tán cho bóng tròn mềm
+ * kiểu tranh vẽ thay vì gờ cạnh. Gốc ở y = 0, cao khoảng 2 đơn vị.
+ */
+function broadleafGeo(r) {
+  const parts = [];
+  const trunk = new THREE.CylinderGeometry(0.07, 0.11, 0.9, 6, 1, true).translate(0, 0.45, 0);
+  parts.push({ g: trunk, color: (y) => [0.33, 0.24, 0.16].map((c) => c * (0.7 + 0.3 * y)), center: null });
+  const lumps = [
+    [0, 1.25, 0, 0.78],
+    [0.42 + (r() - 0.5) * 0.2, 1.0, 0.18, 0.55],
+    [-0.36, 1.05, -0.28 + (r() - 0.5) * 0.2, 0.58],
+    [0.05, 1.7, -0.08, 0.5],
+  ];
+  const C = new THREE.Vector3(0, 1.25, 0);
+  for (const [x, y, z, rad] of lumps) {
+    const g = new THREE.SphereGeometry(rad, 7, 5);
+    const gp = g.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < gp.count; i++) {
+      v.fromBufferAttribute(gp, i);
+      const k = 1 + 0.12 * Math.sin(v.x * 9.1 + v.y * 4.3) * Math.cos(v.z * 8.7 - v.y * 5.1);
+      v.multiplyScalar(k);
+      if (v.y < 0) v.y *= 0.6;
+      gp.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.translate(x, y, z);
+    parts.push({ g, center: C });
+  }
+  return finishTree(parts, (y, top) => {
+    // dưới tán tối và hơi lam, ngọn sáng và ngả vàng
+    const t = Math.min(1, Math.max(0, (y - 0.6) / 1.6));
+    return [0.42 + 0.48 * t + 0.08 * top, 0.5 + 0.42 * t, 0.42 + 0.14 * t];
+  });
+}
+
+/** Cây dừa: thân cong mảnh có đốt, chùm tàu lá rủ xuống. Gốc ở y = 0, cao khoảng 2 đơn vị. */
+function palmGeo(r) {
+  const parts = [];
+  const bend = 0.25 + r() * 0.25;
+  const pts = [];
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6;
+    pts.push(new THREE.Vector3(bend * t * t, t * 1.75, 0));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const trunk = new THREE.TubeGeometry(curve, 8, 0.045, 5, false);
+  const tp = trunk.attributes.position;
+  const tc = [];
+  for (let i = 0; i < tp.count; i++) {
+    const y = tp.getY(i);
+    const ring = 0.85 + 0.15 * Math.sin(y * 60);
+    tc.push(0.42 * ring, 0.33 * ring, 0.22 * ring);
+  }
+  trunk.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3));
+  parts.push({ g: trunk, fixed: true });
+  const top = pts[6];
+  const N = 8;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 + r() * 0.3;
+    const L = 0.8 + r() * 0.25;
+    // tàu lá: dải 5 đoạn, rộng ở giữa, cong rủ xuống theo parabol
+    const g = new THREE.PlaneGeometry(1, 1, 5, 1);
+    const gp = g.attributes.position;
+    for (let k = 0; k < gp.count; k++) {
+      const u = gp.getX(k) + 0.5;
+      const side = gp.getY(k);
+      const w = Math.sin(Math.PI * Math.min(1, u * 1.1)) * 0.17;
+      const x = u * L;
+      const y = 0.25 * u - 0.75 * u * u * L;
+      gp.setXYZ(k, x, y, side * w * 2 * (1 - u * 0.3));
+    }
+    g.rotateX((r() - 0.5) * 0.6);
+    g.rotateY(a);
+    g.translate(top.x, top.y, top.z);
+    parts.push({ g, center: new THREE.Vector3(top.x, top.y - 0.3, top.z) });
+  }
+  return finishTree(parts, (y) => {
+    const t = Math.min(1, Math.max(0, y - 1.2));
+    return [0.62 + 0.3 * t, 0.78 + 0.2 * t, 0.42];
+  });
+}
+
+/** Gộp các phần cây; phần có tâm tán thì pháp tuyến trộn với hướng từ tâm ra (bóng tròn mềm). */
+function finishTree(parts, leafColor) {
+  const out = [];
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  for (const { g, center, fixed, color } of parts) {
+    const geo = g.index ? g.toNonIndexed() : g;
+    geo.deleteAttribute('uv');
+    geo.computeVertexNormals();
+    const gp = geo.attributes.position;
+    const gn = geo.attributes.normal;
+    const cols = fixed ? null : [];
+    for (let i = 0; i < gp.count; i++) {
+      v.fromBufferAttribute(gp, i);
+      if (center) {
+        n.fromBufferAttribute(gn, i);
+        const out = v.clone().sub(center).normalize();
+        n.lerp(out, 0.75).normalize();
+        gn.setXYZ(i, n.x, n.y, n.z);
+      }
+      if (cols) cols.push(...(color ? color(v.y) : leafColor(v.y, Math.max(0, v.y - 1.5))));
+    }
+    if (cols) geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    out.push(geo);
+  }
+  return mergeAll(out);
+}
+
+function mergeAll(list) {
+  let count = 0;
+  for (const g of list) count += g.attributes.position.count;
+  const pos = new Float32Array(count * 3);
+  const nor = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  let o = 0;
+  for (const g of list) {
+    pos.set(g.attributes.position.array, o * 3);
+    nor.set(g.attributes.normal.array, o * 3);
+    col.set(g.attributes.color.array, o * 3);
+    o += g.attributes.position.count;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+
+/**
+ * Rừng cây cho mọi đảo, vẽ hàng loạt: ba kiểu cây lá rộng (khác dáng tán) và cây dừa ở dải gần bờ.
+ * Màu từng cây là một sắc nhân lên màu theo đỉnh (thân vẫn nâu, tán xanh lệch vàng / lam khác nhau).
+ */
 export function forest(isl, { count = 2600, seed = 5 } = {}) {
   const r = rng(seed);
-  // tán cây: khối cầu có gợn (nhiễu theo hướng), tối dần xuống gốc như bị che sáng
-  const geo = new THREE.SphereGeometry(1, 9, 6);
-  const gp = geo.attributes.position;
-  const tone = [];
-  const v = new THREE.Vector3();
-  for (let i = 0; i < gp.count; i++) {
-    v.fromBufferAttribute(gp, i);
-    const k = 1 + 0.16 * Math.sin(v.x * 5.1 + v.y * 2.3) * Math.cos(v.z * 4.7 - v.y * 3.1) + 0.08 * Math.sin(v.y * 9 + v.x * 7);
-    v.multiplyScalar(k);
-    if (v.y < 0) v.y *= 0.55; // đáy tán phẳng hơn
-    gp.setXYZ(i, v.x, v.y, v.z);
-    const ao = 0.45 + 0.55 * Math.min(1, Math.max(0, (v.y + 0.6) / 1.4));
-    tone.push(ao, ao, ao);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(tone, 3));
-  geo.computeVertexNormals();
-  geo.translate(0, 0.55, 0);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true });
-  const mesh = new THREE.InstancedMesh(geo, mat, count);
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const s = new THREE.Vector3();
-  const p = new THREE.Vector3();
-  const col = new THREE.Color();
-  const greens = ['#2c4a1c', '#36551f', '#243f18', '#3d5a24', '#2f4f2a'].map((c) => new THREE.Color(c));
+  const kinds = [broadleafGeo(rng(11)), broadleafGeo(rng(23)), broadleafGeo(rng(37)), palmGeo(rng(41)), palmGeo(rng(53))];
+  const palm = (k) => k >= 3;
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+  // Lá cây thật để ánh sáng xuyên qua: phía khuất nắng vẫn sáng nhẹ (bóng không đen kịt).
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.10, 0.13, 0.06);',
+    );
+  };
+  const items = kinds.map(() => []);
   const total = isl.reduce((a, i) => a + i.R * i.R, 0);
+  const tints = ['#3f6a26', '#4a7a2c', '#355f24', '#5a8030', '#36602f', '#4b6e25', '#2f5a2a'].map((c) => new THREE.Color(c));
   let n = 0;
   for (const it of isl) {
     const want = Math.round((count * it.R * it.R) / total);
@@ -204,25 +327,55 @@ export function forest(isl, { count = 2600, seed = 5 } = {}) {
       const x = (r() - 0.5) * it.R * 2.2;
       const z = (r() - 0.5) * it.R * 2.2;
       const h = it.height(x, z);
-      if (h < 6 || h > it.H * 0.8) continue;
+      if (h < 5 || h > it.H * 0.8) continue;
       const slope = Math.abs(it.height(x + 4, z) - h) + Math.abs(it.height(x, z + 4) - h);
       if (slope > 3.2) continue;
       if (it.clear && Math.hypot(x, z) < it.clear) continue;
-      const k = 6 + r() * 9;
-      p.set(it.x + x, h - 1, it.z + z);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28);
-      s.set(k * (0.8 + r() * 0.3), k * (1 + r() * 0.5), k * (0.8 + r() * 0.3));
-      m.compose(p, q, s);
-      mesh.setMatrixAt(n, m);
-      col.copy(greens[Math.floor(r() * greens.length)]).multiplyScalar(0.8 + r() * 0.4);
-      mesh.setColorAt(n, col);
+      // gần bờ (thấp) chủ yếu là dừa, lên cao là cây lá rộng
+      const coast = h < 16 ? 0.75 : h < 28 ? 0.25 : 0.03;
+      const k = r() < coast ? 3 + Math.floor(r() * 2) : Math.floor(r() * 3);
+      const size = palm(k) ? 9 + r() * 6 : 6.5 + r() * 9;
+      items[k].push({ x: it.x + x, y: h - 0.6, z: it.z + z, size, rot: r() * 6.28, sq: 0.85 + r() * 0.3, tint: tints[Math.floor(r() * tints.length)], light: 0.85 + r() * 0.3 });
       n++;
       placed++;
     }
   }
-  mesh.count = n;
-  mesh.computeBoundingSphere();
-  return mesh;
+  const group = new THREE.Group();
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const sc = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const col = new THREE.Color();
+  const Y = new THREE.Vector3(0, 1, 0);
+  kinds.forEach((geo, k) => {
+    const list = items[k];
+    if (!list.length) return;
+    // Xáo thứ tự để giảm mật độ (chỉ vẽ phần đầu danh sách) thì cây thưa đều trên mọi đảo.
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((t, i) => {
+      p.set(t.x, t.y, t.z);
+      q.setFromAxisAngle(Y, t.rot);
+      sc.set(t.size * t.sq, t.size * (palm(k) ? 1 : 0.9 + t.sq * 0.2), t.size * (2 - t.sq));
+      m.compose(p, q, sc);
+      mesh.setMatrixAt(i, m);
+      // sắc cây chuẩn hoá quanh màu trắng để thân giữ màu nâu
+      col.copy(t.tint).multiplyScalar(1 / 0.36).multiplyScalar(t.light * 0.47);
+      col.r = Math.min(col.r, 1.3);
+      mesh.setColorAt(i, col);
+    });
+    mesh.computeBoundingSphere();
+    mesh.userData.full = list.length;
+    group.add(mesh);
+  });
+  /** Mật độ 0..1 theo mức đồ hoạ (máy yếu vẽ bớt cây). */
+  group.userData.setDensity = (k) => {
+    for (const mesh of group.children) mesh.count = Math.max(1, Math.round(mesh.userData.full * k));
+  };
+  return group;
 }
 
 /** Hoạ tiết đường băng: vạch ngưỡng, vạch tâm, vạch chạm bánh, mép (không có chữ số thật của sân bay nào). */

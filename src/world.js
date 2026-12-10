@@ -372,6 +372,7 @@ export function createWorld(canvas) {
       sun.shadow.map = null;
     }
     post?.setMSAA(tier >= 2);
+    trees.userData.setDensity?.(tier >= 2 ? 1 : tier >= 1 ? 0.6 : 0.4);
     if (post) {
       post.rays = tier >= 2;
       post.sharp = tier >= 3 ? 0.5 : tier >= 2 ? 0.35 : 0.25;
