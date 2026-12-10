@@ -297,11 +297,6 @@ kbd {
 .perk-card .lvl { font-size: 11px; color: #fde68a; }
 @keyframes perk-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .rank { color: #93c5fd; font-weight: 700; font-size: 13px; }
-/* máy bay chưa mở khoá: mờ đi, dòng khoá vàng */
-.card.locked h2, .card.locked .bars { opacity: 0.45; }
-.lock { color: #fbbf24; font-weight: 700; font-size: 13px; margin: 6px 0 0; }
-.lock:empty { display: none; }
-.btn:disabled, .toggle:disabled { opacity: 0.4; cursor: not-allowed; }
 /* nhiệm vụ hằng ngày */
 .contracts-box { margin-top: 8px; text-align: left; }
 .contracts-box h3 { font-size: 13px; margin: 0 0 4px; color: #e2e8f0; }
@@ -309,9 +304,8 @@ kbd {
 .contracts li { margin: 2px 0; }
 .contracts li.done { color: #86efac; }
 .contracts:empty { display: none; }
-/* tiến độ tới máy bay mở khoá kế tiếp */
-.unlock { margin: 8px auto; max-width: 420px; font-size: 13px; color: #fde68a; font-weight: 700; }
-.unlock p { margin: 0 0 4px; }
+/* tiến độ tới quân hàm kế tiếp */
+.unlock { margin: 8px auto; width: 100%; max-width: 420px; font-size: 13px; color: #fde68a; font-weight: 700; }
 .unlock .bar { height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden; }
 .unlock .bar i { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); }
 @media (max-height: 430px) {

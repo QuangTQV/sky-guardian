@@ -654,10 +654,7 @@ export const EN = {
   'Phá {n} mục tiêu mặt đất hoặc tàu': 'Destroy {n} ground targets or ships',
   'Hạ cánh an toàn {n} lần trong chiến dịch': 'Land safely {n} time(s) during a campaign',
   'Hạ {n} át chủ bài': 'Shoot down {n} ace(s)',
-  '🔒 Mở khoá khi lên {rank} · còn {n} điểm': '🔒 Unlocks at {rank} · {n} points to go',
   '✅ Xong nhiệm vụ: {text} · +{xp} điểm kinh nghiệm': '✅ Contract complete: {text} · +{xp} XP',
-  '✈️ Mở khoá máy bay mới: {names}': '✈️ New aircraft unlocked: {names}',
-  'Còn {n} điểm nữa mở khoá {names}': '{n} more points to unlock {names}',
   'Nhiệm vụ hôm nay': "Today's contracts",
   'Tiêm kích đánh chặn tầm xa, hai chỗ ngồi': 'Two-seat long-range interceptor',
   'Tiêm kích đánh chặn nhanh nhất đang hoạt động; tốc độ tối đa Mach 2,83 bị giới hạn bởi nhiệt độ động cơ.':

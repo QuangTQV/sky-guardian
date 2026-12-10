@@ -1,26 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UNLOCKS, RANKS, isUnlocked, nextUnlock, unlockRank } from '../src/career.js';
-import { AIRCRAFT_ORDER } from '../src/aircraft.js';
 import { CONTRACTS, REWARD, applyRun, contractsFor } from '../src/contracts.js';
-
-test('mọi máy bay đều nằm trong bảng mở khoá đúng một lần, mỗi quân hàm mở ít nhất một chiếc', () => {
-  const all = UNLOCKS.flat();
-  assert.deepEqual([...all].sort(), [...AIRCRAFT_ORDER].sort());
-  assert.equal(new Set(all).size, all.length);
-  assert.equal(UNLOCKS.length, RANKS.length);
-});
-
-test('học viên lái được máy bay đời đầu, F-22 cần quân hàm cao nhất', () => {
-  assert.ok(isUnlocked('f16', 0));
-  assert.ok(!isUnlocked('f22', 0));
-  assert.equal(unlockRank('f22'), RANKS.length - 1);
-  assert.ok(isUnlocked('f22', RANKS[RANKS.length - 1].xp));
-  const n = nextUnlock(1500);
-  assert.equal(n.need, 500);
-  assert.deepEqual(n.ids, ['gripen', 'j10c']);
-  assert.equal(nextUnlock(1e9), null);
-});
 
 test('nhiệm vụ ngày: cố định theo ngày, đủ ba mức khó', () => {
   const a = contractsFor('2026-12-10');
