@@ -510,6 +510,37 @@ export function createWorld(canvas) {
     c.z += (want[2] - c.z) * k;
   }
 
+  // Sóng nhiệt sau ống phụt của máy bay người chơi: chiếu miệng phụt và điểm cuối luồng nóng (30 m sau) lên màn hình.
+  const hzA = new THREE.Vector3();
+  const hzB = new THREE.Vector3();
+  let hazeK = 0;
+  function hazeFx() {
+    const noz = playerModel?.userData.nozzles;
+    if (!noz?.length || !playerModel.visible || view === 'cockpit') return post.setHaze(0, 0, 0, 0, 0, 0);
+    hzA.set(0, 0, 0);
+    let r = 0;
+    for (const n of noz) {
+      hzA.x += n.x / noz.length;
+      hzA.y += n.y / noz.length;
+      hzA.z += n.z / noz.length;
+      r = Math.max(r, n.r ?? 0.5);
+    }
+    const spread = noz.length > 1 ? Math.abs(noz[0].x - noz[1].x) / 2 : 0;
+    playerModel.updateMatrixWorld();
+    hzB.copy(hzA).applyMatrix4(playerModel.matrixWorld);
+    const dist = hzB.distanceTo(camera.position);
+    // luồng nóng dài tới 30 m nhưng không vượt quá nửa khoảng cách tới camera bám đuôi
+    hzB.copy(hzA).setZ(hzA.z + Math.min(30, dist * 0.5));
+    hzA.applyMatrix4(playerModel.matrixWorld);
+    hzB.applyMatrix4(playerModel.matrixWorld);
+    hzA.project(camera);
+    hzB.project(camera);
+    if (hzA.z > 1 || hzB.z > 1 || hzA.z < -1) return post.setHaze(0, 0, 0, 0, 0, 0);
+    // bề rộng luồng ở miệng phụt tính theo chiều cao màn hình
+    const w = ((r + spread) * 1.4) / (dist * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    post.setHaze((hzA.x + 1) / 2, (hzA.y + 1) / 2, (hzB.x + 1) / 2, (hzB.y + 1) / 2, w, hazeK * 2);
+  }
+
   function placePlane(o, a, t) {
     o.position.set(a.pos.x, a.pos.y, a.pos.z);
     // Đang thao diễn: vẽ theo tư thế riêng (mũi có thể khác hướng bay, như rắn hổ mang).
@@ -748,6 +779,7 @@ export function createWorld(canvas) {
     playerModel.visible = !g.over;
     overlayOn = false;
     setFlames(flames, p.boosting ? 1 : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
+    hazeK = g.over ? 0 : p.boosting ? 1 : 0.55;
     // Nhoè tốc độ ở mép màn hình khi tăng tốc (tắt trong cảnh dàn dựng).
     const fast = !g.cine && !g.over && p.boosting ? Math.min(1, Math.max(0, (p.speed - g.spec.stats.cruise) / (g.spec.stats.max - g.spec.stats.cruise + 1))) : 0;
     speedBlur += (fast - speedBlur) * Math.min(1, dt * 3);
@@ -1082,6 +1114,7 @@ export function createWorld(canvas) {
       sunP.copy(camera.position).addScaledVector(U.uSunDir.value, 5000).project(camera);
       const on = sunP.z < 1 ? Math.max(0, 1 - Math.max(Math.abs(sunP.x), Math.abs(sunP.y)) / 1.15) : 0;
       post.setSun((sunP.x + 1) / 2, (sunP.y + 1) / 2, Math.min(1, on * 2), U.uSunColor.value);
+      hazeFx();
     }
     const overlay = overlayOn ? cockpitOverlay : null;
     if (tier >= 1 && post) post.render(scene, camera, time, overlay);

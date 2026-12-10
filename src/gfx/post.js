@@ -90,6 +90,11 @@ uniform float uSharp;
 uniform float uSpeed;
 uniform vec3 uLift;
 uniform vec3 uGain;
+// sóng nhiệt sau ống phụt: đoạn từ miệng phụt (A) tới cuối luồng nóng (B) trên màn hình, bề rộng ở miệng, độ mạnh
+uniform vec2 uHazeA;
+uniform vec2 uHazeB;
+uniform float uHazeW;
+uniform float uHazeK;
 varying vec2 vUv;
 
 float lumT(vec3 c) { c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -145,8 +150,34 @@ vec3 sharpen(vec3 c, vec2 uv) {
   return clamp(s, mn, mx);
 }
 
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// Không khí nóng sau miệng phụt khúc xạ ánh sáng: cảnh phía sau rung rinh. Vùng ảnh hưởng loe dần và yếu dần dọc luồng,
+// nhiễu trôi theo hướng luồng khí.
+vec2 hazeOff(vec2 uv) {
+  vec2 asp = vec2(uAspect, 1.0);
+  vec2 d = (uHazeB - uHazeA) * asp;
+  float L2 = max(dot(d, d), 1e-6);
+  vec2 p = (uv - uHazeA) * asp;
+  float t = clamp(dot(p, d) / L2, 0.0, 1.0);
+  float w = uHazeW * (1.0 + t * 2.5);
+  vec2 perp = p - d * t;
+  float m = exp(-dot(perp, perp) / (w * w)) * (1.0 - t) * step(-uHazeW, dot(p, d) / sqrt(L2));
+  if (m < 0.02) return vec2(0.0);
+  vec2 dir = d / sqrt(L2);
+  vec2 q = vec2(dot(p, dir), dot(p, vec2(-dir.y, dir.x))) / max(uHazeW, 0.003) * 1.6;
+  q.x -= uTime * 9.0;
+  vec2 n = vec2(vnoise(q), vnoise(q + 17.3)) + 0.5 * vec2(vnoise(q * 2.3 + 5.1), vnoise(q * 2.3 + 9.7)) - 0.75;
+  return n * uHazeW * 0.22 * m * uHazeK / asp;
+}
+
 void main() {
-  vec3 c = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
+  vec2 hz = uHazeK > 0.001 ? hazeOff(vUv) : vec2(0.0);
+  vec3 c = dot(hz, hz) > 1e-12 ? texture2D(tScene, vUv + hz).rgb : uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
   if (uSharp > 0.001) c = sharpen(c, vUv);
   // Tăng tốc: nhoè hướng tâm ở mép màn hình, lệch màu nhẹ (cảm giác tốc độ).
   if (uSpeed > 0.01) {
@@ -238,6 +269,10 @@ export function createPost(renderer) {
     uSpeed: { value: 0 },
     uLift: { value: new THREE.Vector3(0, 0, 0) },
     uGain: { value: new THREE.Vector3(1, 1, 1) },
+    uHazeA: { value: new THREE.Vector2() },
+    uHazeB: { value: new THREE.Vector2() },
+    uHazeW: { value: 0.01 },
+    uHazeK: { value: 0 },
   });
   let raysOn = false;
 
@@ -333,6 +368,14 @@ export function createPost(renderer) {
     setGrade(lift, gain) {
       comp.uniforms.uLift.value.set(...lift);
       comp.uniforms.uGain.value.set(...gain);
+    },
+    /** Sóng nhiệt: miệng phụt (ax, ay) và cuối luồng (bx, by) trên màn hình (0..1), bề rộng ở miệng (theo chiều cao màn hình), độ mạnh. */
+    setHaze(ax, ay, bx, by, w, k) {
+      const u = comp.uniforms;
+      u.uHazeA.value.set(ax, ay);
+      u.uHazeB.value.set(bx, by);
+      u.uHazeW.value = w;
+      u.uHazeK.value = k;
     },
     /** Vị trí mặt trời trên màn hình (0..1), độ hiện (0 = ngoài màn hình) và màu nắng. */
     setSun(x, y, on, color) {
