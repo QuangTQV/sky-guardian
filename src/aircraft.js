@@ -190,6 +190,24 @@ export const AIRCRAFT = {
     stats: { cruise: 182, max: 295, turn: 47, roll: 210, hp: 125, missiles: 8, gun: 10 },
     color: '#8b949b',
   },
+  f14: {
+    id: 'f14',
+    name: 'F-14D Tomcat',
+    origin: 'Mỹ',
+    maker: 'Grumman',
+    firstFlight: 1970,
+    role: 'Tiêm kích đánh chặn hạm tải, hai chỗ ngồi',
+    topSpeed: 'Mach 2,34',
+    length: 19.1,
+    swing: true,
+    facts: [
+      'Cánh cụp xoè: máy tính dữ liệu bay tự xoay cánh từ 20° (bay chậm, cất hạ cánh trên tàu sân bay) đến 68° (bay nhanh), sải cánh đổi từ 19,5 m xuống 11,6 m.',
+      'Hai người lái: phi công phía trước, sĩ quan radar phía sau điều khiển radar tầm xa và tên lửa Phoenix tầm bắn hơn 150 km.',
+      'Hải quân Mỹ cho nghỉ hưu năm 2006; Iran là nước duy nhất còn sử dụng.',
+    ],
+    stats: { cruise: 178, max: 292, turn: 46, roll: 190, hp: 130, missiles: 8, gun: 10 },
+    color: '#717a82',
+  },
   typhoon: {
     id: 'typhoon',
     name: 'Eurofighter Typhoon',
@@ -360,7 +378,7 @@ export const AIRCRAFT = {
 
 /** Thứ tự trong nhà chứa: từ thế hệ cũ đến mới. */
 export const AIRCRAFT_ORDER = [
-  'f5e', 'mig21', 'jf17', 'f16', 'gripen', 'j10c', 'mig29', 'fa18e', 'f15c', 'su27', 'su30',
+  'f5e', 'mig21', 'jf17', 'f16', 'gripen', 'j10c', 'mig29', 'fa18e', 'f14', 'f15c', 'su27', 'su30',
   'typhoon', 'rafale', 'kf21', 'su35', 'f35', 'f35b', 'j20', 'su57', 'f22',
 ];
 

@@ -144,6 +144,8 @@ function sectionAt(st, z) {
  */
 function jet(spec) {
   const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [], seam: [], rail: [], vapor: [] };
+  // cánh cụp xoè: cánh ngoài bên phải (sơn, khe bản lề, cần xả tĩnh điện), aircraftModel() gắn lên trục xoay hai bên
+  if (spec.swing) P.swing = { paint: [], seam: [], frame: [] };
   const body = spec.body;
   const r = spec.radome ?? 0;
   if (r > 1) {
@@ -261,7 +263,7 @@ function jet(spec) {
     P.frame.push(loft([[z - len, 0.004], [z - len + 0.05, 0.025], [z + 0.3, 0.035]], { seg: 8, sub: 1 }).translate(0, y, 0));
   }
   spec.extra?.(P);
-  return { parts: P, nozzles, eye, marks: marksOf(spec) };
+  return { parts: P, nozzles, eye, marks: marksOf(spec), swing: spec.swing };
 }
 
 /** Mép trên và dưới của thân tại z. */
@@ -458,7 +460,7 @@ const HINGE = 0.75; // trùng một vòng đỉnh của dây cung (cosine, 12 đ
 function controlSurfaces(P, spec) {
   const wings = spec.wings ?? [];
   const span = (w) => w[w.length - 1][0] - w[0][0];
-  const main = wings.reduce((b, w) => (!b || span(w) > span(b) ? w : b), null);
+  const main = spec.swing ? wings[spec.swing.wing] : wings.reduce((b, w) => (!b || span(w) > span(b) ? w : b), null);
   const mainTe = main ? main[0][2] : 0;
   const isTail = (w) => w !== main && w[0][1] > mainTe - 1.5 && span(w) > 1.2;
   const isCanard = (w) => w !== main && main && w[0][2] < main[0][1] + 0.6 && span(w) > 0.6;
@@ -466,7 +468,13 @@ function controlSurfaces(P, spec) {
   const rules = new Map();
   CTL.set(P, rules);
   for (const w of wings) {
-    if (w === main) {
+    if (w === main && spec.swing) {
+      // cánh xoay: không có cánh liệng (F-14 lăn bằng cánh cản trên lưng cánh và đuôi ngang lệch nhau), chỉ dựng nửa phải
+      P.swing.paint.push(tagCtl(wing(w, { mirror: false }), w, () => null));
+      for (const side of [1, -1]) P.swing.seam.push(spanLine(w, 0.76, 0.08, 0.95, side), chordLine(w, 0.5, 0.76, 1, side));
+      P.swing.seam.push(spanLine(w, 0.13, 0.05, 0.92, 1), spanLine(w, 0.5, 0.15, 0.72, 1));
+      P.swing.frame.push(wick(w, 0.97), wick(w, 0.86));
+    } else if (w === main) {
       const sec = splitSpan(w, [0.08, 0.5, 0.53, 0.95]);
       const rule = (s, u, c, side) => {
         if (u < HINGE + 0.004 || s < 0.075 || s > 0.951) return null;
@@ -501,6 +509,7 @@ function controlSurfaces(P, spec) {
 
 /** Màng hơi nước trên lưng cánh chính (chỉ hiện khi kéo gắt, xem vaporMaterial). */
 function vaporSheet(P, spec) {
+  if (spec.swing) return;
   const wings = spec.wings ?? [];
   const span = (w) => w[w.length - 1][0] - w[0][0];
   const main = wings.reduce((b, w) => (!b || span(w) > span(b) ? w : b), null);
@@ -559,10 +568,11 @@ function wicks(P, w, s) {
 function surfaces(P, spec) {
   const wings = spec.wings ?? [];
   const span = (w) => w[w.length - 1][0] - w[0][0];
-  const main = wings.reduce((b, w) => (!b || span(w) > span(b) ? w : b), null);
+  const main = spec.swing ? wings[spec.swing.wing] : wings.reduce((b, w) => (!b || span(w) > span(b) ? w : b), null);
   if (!main) return;
   const mainTe = main[0][2];
   for (const w of wings) {
+    if (w === main && spec.swing) continue;
     if (w === main) {
       const parts = [];
       for (const side of [1, -1]) parts.push(spanLine(w, 0.76, 0.05, 0.95, side), chordLine(w, 0.52, 0.76, 1, side));
@@ -942,6 +952,45 @@ const f15c = () => jet({
   pitot: [-9.7, 0, 0.8],
 });
 
+/**
+ * F-14D Tomcat (dài 19,1 m, sải 19,55 m khi xoè, 11,65 m khi cụp): hai khoang động cơ cách xa nhau, giữa là thân dẹt
+ * ("pancake"), cửa hút gió hình hộp dưới phần gốc cánh cố định (glove), cánh ngoài xoay từ 20° đến 68°, buồng lái
+ * hai chỗ ngồi nối tiếp, hai đuôi đứng hơi chếch ra ngoài, hai vây bụng, ổ cảm biến kép dưới cằm.
+ * Tên lửa Phoenix dưới khe giữa hai động cơ, Sidewinder trên giá ở phần gốc cánh.
+ */
+const f14 = () => jet({
+  body: [[-9.5, 0.02], [-8.7, 0.26, 0.26, 0.24], [-7.4, 0.5, 0.52, 0.46], [-5.9, 0.62, 0.66, 0.55, 0, 2.2], [-4.2, 0.74, 0.66, 0.52, 0, 2.6], [-2.2, 0.95, 0.5, 0.4, 0, 3], [1, 1.05, 0.42, 0.34, 0, 3.2], [5, 1.0, 0.38, 0.3, 0, 3.2], [8, 0.85, 0.2, 0.2, 0, 3], [9.6, 0.7, 0.06, 0.06, 0, 3]],
+  radome: 3,
+  pods: [{
+    st: [[-3.6, 0.52, 0.6, 0.6, -0.25, 7], [-2.2, 0.58, 0.62, 0.62, -0.22, 5], [1.5, 0.62, 0.6, 0.6, -0.2, 3], [6, 0.58, 0.56, 0.56, -0.12, 2.4], [8.9, 0.56, 0.54, 0.54, -0.06, 2]],
+    mirror: true, open: true, x: 1.55,
+  }],
+  canopy: [[-7.4, 0.02, 0.02, 0.02, 0.55], [-6.7, 0.4, 0.42, 0.05, 0.55], [-5.6, 0.48, 0.62, 0.05, 0.55], [-3.9, 0.48, 0.62, 0.05, 0.56], [-2.6, 0.36, 0.42, 0.05, 0.56], [-1.4, 0.12, 0.14, 0.05, 0.58]],
+  frames: [-6.65, -4.6],
+  seats: [-5.6, -3.7],
+  wings: [
+    // phần gốc cánh cố định: mép trước xuôi gắt, bọc gốc cánh ngoài khi cụp
+    [[0.9, -5.4, 2.4, 0.25, 0.035], [2.95, -0.9, 2.3, 0.25, 0.055]],
+    // cánh ngoài (vẽ ở góc xoè 20°), trục xoay trong gốc cánh
+    [[2.35, -0.55, 2.55, 0.26, 0.045], [9.75, 2.15, 3.35, 0.2, 0.03]],
+    // đuôi ngang xoay toàn bộ
+    [[1.2, 5.6, 8.6, -0.1, 0.04], [4.1, 8.1, 9.2, -0.12, 0.035]],
+  ],
+  swing: { wing: 1, pivot: [2.7, 0.25, 0.35], max: 48 },
+  fins: [
+    { sec: [[-0.2, 4.4, 8.3, 0.045], [3.0, 7.4, 9.0, 0.04]], x: 1.55, y: 0.36, cant: 0.09, mirror: true },
+    { sec: [[0.2, 6.6, 8.2, 0.05], [-0.7, 7.6, 8.4, 0.05]], x: 1.6, y: -0.62, cant: -0.3, mirror: true },
+  ],
+  nozzles: [{ x: 1.55, y: -0.06, z: 8.9, r: 0.52, len: 0.9, petals: 16 }],
+  missiles: [
+    { x: 0.42, y: -0.62, z: -1.4, pylon: -0.36, len: 3.96, r: 0.19 },
+    { x: 0.42, y: -0.55, z: 3.6, pylon: -0.3, len: 3.96, r: 0.19 },
+    { x: 2.2, y: -0.42, z: -1.6, pylon: 0.18 },
+  ],
+  sensors: [{ kind: 'chin', z: -7.6 }],
+  pitot: [-9.5, 0, 0.6],
+});
+
 /** Eurofighter Typhoon (dài 16 m, sải 10,95 m): cửa hút gió dưới bụng, cánh mũi phía trước buồng lái, cánh tam giác, một đuôi đứng. */
 const typhoon = () => jet({
   body: [[-8.0, 0.02], [-7.2, 0.24, 0.25, 0.2], [-5.9, 0.48, 0.5, 0.4], [-4.3, 0.62, 0.62, 0.5, 0, 2.2], [-2.3, 0.7, 0.62, 0.5, 0, 2.4], [1, 0.82, 0.6, 0.5, 0, 2.6], [4.5, 0.85, 0.56, 0.5, 0, 2.6], [7.2, 0.78, 0.5, 0.48, 0, 2.4], [7.6, 0.76, 0.48, 0.46, 0, 2.4]],
@@ -1093,14 +1142,14 @@ const b1b = () => jet({
   pitot: [-22.2, 0, 0.8],
 });
 
-const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, gripen, j10c, mig29, f15c, typhoon, j20, jf17, fa18e, kf21, su27, drone, bomber, awacs, b2, b1b };
+const BUILDERS = { mig21, f5e, f16, su30, su35, f22, f35, f35b, su57, rafale, gripen, j10c, mig29, f15c, f14, typhoon, j20, jf17, fa18e, kf21, su27, drone, bomber, awacs, b2, b1b };
 
 // Sơn theo từng loại (không có phù hiệu quốc gia). Kính phủ vàng cho các loại có lớp phủ thật.
 const GOLD_GLASS = new Set(['f16', 'f22', 'f35', 'f35b', 'j20', 'fa18e', 'kf21']);
 
 /** Dựng máy bay hoàn chỉnh: gom hình theo vật liệu (vài lượt vẽ), thêm đèn hàng hải và đèn đuôi địch. */
 export function aircraftModel(type, color, enemy = false) {
-  const { parts, nozzles, eye, marks } = (BUILDERS[type] ?? f16)();
+  const { parts, nozzles, eye, marks, swing } = (BUILDERS[type] ?? f16)();
   const g = new THREE.Group();
   // Sơn: muội khói bắt đầu từ miệng phụt (hoặc đuôi thân), mép đuôi đỏ của địch ở 30% trên cùng của đuôi đứng.
   const rear = nozzles.length ? Math.min(...nozzles.map((n) => n.z)) - 0.3 : 99;
@@ -1147,25 +1196,31 @@ export function aircraftModel(type, color, enemy = false) {
       box = geo;
     }
   }
+  const wingRig = swing ? swingRig(g, parts.swing, swing, matFor.paint) : null;
   // đầu cánh (điểm xa nhất theo x) và đỉnh đuôi (điểm cao nhất)
-  const p = box.attributes.position;
   let right = null;
   let top = null;
   const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    if (!right || v.x > right.x) right = v.clone();
-    if (!top || v.y > top.y) top = v.clone();
+  for (const geo of wingRig ? [box, wingRig.geo] : [box]) {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      if (!right || v.x > right.x) right = v.clone();
+      if (!top || v.y > top.y) top = v.clone();
+    }
   }
   const lights = [];
   const addLight = (pos, rgb, glowCol, size) => {
     // bóng đèn chỉ sáng vừa: chấm nhỏ hơn 1 điểm ảnh mà quá sáng sẽ lấp lánh qua bloom, quầng sáng do sprite lo
+    // cánh cụp xoè: đèn gắn lên cánh ngoài, đi theo trục xoay
+    const host = wingRig ? wingRig.pivots[pos.x > 0 ? 0 : 1] : g;
+    const at = wingRig ? pos.clone().sub(host.position) : pos;
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), light(...rgb.map((v) => v * 0.3)));
-    m.position.copy(pos);
-    g.add(m);
+    m.position.copy(at);
+    host.add(m);
     const s = glowSprite(glowCol, size);
-    s.position.copy(pos);
-    g.add(s);
+    s.position.copy(at);
+    host.add(s);
     lights.push(s);
   };
   if (enemy) addLight(top.clone().setY(top.y + 0.08), [6, 0.4, 0.3], '#ff3020', 2.5);
@@ -1180,15 +1235,66 @@ export function aircraftModel(type, color, enemy = false) {
     g.userData.prop = prop;
   }
   g.userData.nozzles = nozzles;
+  g.userData.type = type;
   g.userData.eye = eye ?? new THREE.Vector3(0, 1, -3);
   if (type === 'f35b') stovlRig(g, matFor.paint);
   bakeAO(g, `${type}:${enemy}`);
   // Càng đáp thêm sau khi tính bóng khuất: lúc bay càng thu, không được làm tối bụng máy bay.
   if (!enemy && type !== 'drone' && type !== 'f35b' && type !== 'b2' && type !== 'b1b') gearRig(g, box, type);
   g.userData.tips = [right.clone(), right.clone().setX(-right.x)];
+  if (wingRig) wingRig.bind(g.userData.tips);
   g.userData.lights = lights;
   if (!enemy) g.userData.ctl = matFor.paint.userData.ctl ?? null;
   return g;
+}
+
+/**
+ * Cánh cụp xoè (F-14): cánh ngoài hai bên gắn trên trục xoay ở gốc cánh. Hình cánh giữ toạ độ máy bay (sơn tính
+ * theo toạ độ đỉnh nên hoạ tiết không trượt), lưới con lùi lại đúng bằng vị trí trục. userData.sweep(k) đặt góc:
+ * k = 0 xoè hết (20°), k = 1 cụp hết (thêm spec.max độ, tới 68°); đầu cánh userData.tips đi theo để vệt hơi đúng chỗ.
+ */
+function swingRig(g, parts, spec, paint) {
+  const [px, py, pz] = spec.pivot;
+  const geo = mergeGeos(parts.paint);
+  const seam = parts.seam.length ? mergeGeos(parts.seam) : null;
+  const frame = mergeGeos(parts.frame);
+  const pivots = [1, -1].map((sx) => {
+    const pv = new THREE.Group();
+    pv.position.set(sx * px, py, pz);
+    const add = (gm, m, key) => {
+      const mesh = new THREE.Mesh(sx > 0 ? gm : mirrorX(gm), m);
+      mesh.position.set(-sx * px, -py, -pz);
+      const solid = key !== 'seam';
+      mesh.castShadow = solid;
+      mesh.receiveShadow = solid;
+      if (!solid) mesh.renderOrder = 1;
+      mesh.userData.part = key;
+      pv.add(mesh);
+    };
+    add(geo, paint, 'paint');
+    if (seam) add(seam, MATS.seam(), 'seam');
+    add(frame, MATS.frame(), 'frame');
+    g.add(pv);
+    return pv;
+  });
+  const max = THREE.MathUtils.degToRad(spec.max);
+  let tips = null;
+  let rest = null;
+  const sweep = (k) => {
+    const a = max * Math.max(0, Math.min(1, k));
+    pivots[0].rotation.y = -a;
+    pivots[1].rotation.y = a;
+    if (!tips) return;
+    // đầu cánh phải quanh trục: x' = x cos a − z sin a, z' = x sin a + z cos a (so với trục)
+    const dx = rest.x - px;
+    const dz = rest.z - pz;
+    const x = px + dx * Math.cos(a) - dz * Math.sin(a);
+    const z = pz + dx * Math.sin(a) + dz * Math.cos(a);
+    tips[0].set(x, rest.y, z);
+    tips[1].set(-x, rest.y, z);
+  };
+  g.userData.sweep = sweep;
+  return { geo, pivots, bind: (t) => ((tips = t), (rest = t[0].clone())) };
 }
 
 // ---------- càng đáp (máy bay phe ta, dùng trong màn hạ cánh) ----------
@@ -1234,7 +1340,7 @@ function gearRig(g, box, type) {
       parts.door.push(new THREE.BoxGeometry(0.03, 0.55, nose ? 1.1 : 1.5).translate(x + ds * (nose ? 0.32 : 0.28), -0.62, zc + (nose ? -0.2 : 0.1)));
     }
   }
-  if (type === 'fa18e') {
+  if (type === 'fa18e' || type === 'f14') {
     // Móc hãm: thanh dài chĩa xuống phía sau, đầu móc sơn vạch vàng đen.
     parts.strut.push(new THREE.CylinderGeometry(0.06, 0.05, 2.6, 8).rotateX(-1.05).translate(0, -0.95, bb.max.z - 2.2));
     parts.chrome.push(new THREE.BoxGeometry(0.22, 0.1, 0.3).translate(0, -1.6, bb.max.z - 1.1));

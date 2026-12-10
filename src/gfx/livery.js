@@ -39,6 +39,8 @@ export const LIVERY = {
   j10c: { pattern: 0, c: ['#7c858d'], under: '#a2aab0', rough: 0.55 },
   // MiG-29: hai tông xám
   mig29: { pattern: 1, c: ['#a3acb3', '#7c868e'], under: '#c4cad0', scale: 2.8, rough: 0.5 },
+  // F-14D: sơn chiến thuật hải quân, lưng xám tối hơn bụng
+  f14: { pattern: 0, c: ['#717a82'], under: '#8f989f', rough: 0.55 },
   // F-15C: hai tông xám "Mod Eagle", mép mềm
   f15c: { pattern: 1, c: ['#8b949b', '#6f787f'], under: '#8b949b', scale: 3.4, rough: 0.55, soft: 1 },
   // Typhoon: xám nhạt một màu

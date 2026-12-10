@@ -207,6 +207,12 @@ export const EN = {
   'Trung Quốc': 'China',
   'Thành Đô (Chengdu)': 'Chengdu',
   'McDonnell Douglas, nay là Boeing': 'McDonnell Douglas, now Boeing',
+  'Tiêm kích đánh chặn hạm tải, hai chỗ ngồi': 'Two-seat carrier-based interceptor',
+  'Cánh cụp xoè: máy tính dữ liệu bay tự xoay cánh từ 20° (bay chậm, cất hạ cánh trên tàu sân bay) đến 68° (bay nhanh), sải cánh đổi từ 19,5 m xuống 11,6 m.':
+    'Variable-sweep wings: the air data computer swings them automatically from 20° (slow flight, carrier take-off and landing) to 68° (high speed), shrinking the span from 19.5 m to 11.6 m.',
+  'Hai người lái: phi công phía trước, sĩ quan radar phía sau điều khiển radar tầm xa và tên lửa Phoenix tầm bắn hơn 150 km.':
+    'Two crew: the pilot in front and the radar intercept officer behind, running the long-range radar and the Phoenix missile with a range of over 150 km.',
+  'Hải quân Mỹ cho nghỉ hưu năm 2006; Iran là nước duy nhất còn sử dụng.': 'Retired by the US Navy in 2006; Iran is the only remaining operator.',
   'Anh, Đức, Ý, Tây Ban Nha': 'UK, Germany, Italy, Spain',
   'Tiêm kích đa năng hạng trung, một động cơ': 'Single-engine medium multirole fighter',
   'Tiêm kích chiếm ưu thế trên không hạng nhẹ': 'Light air superiority fighter',

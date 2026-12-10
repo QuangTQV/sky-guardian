@@ -95,6 +95,7 @@ Mô hình bay lúc hạ cánh khác lúc không chiến: thả cần thì máy b
 | J-10C | Trung Quốc | 1998 (dòng J-10) | Cân bằng, rẽ gắt |
 | MiG-29 | Liên Xô | 1977 | Nhanh, rẽ gắt |
 | F/A-18E Super Hornet | Mỹ | 1995 | Bền, nhiều tên lửa |
+| F-14D Tomcat | Mỹ | 1970 | **Cánh cụp xoè** tự đổi góc theo tốc độ, bền, 8 tên lửa, rẽ chậm |
 | F-15C Eagle | Mỹ | 1972 | Rất nhanh, bền, nhiều tên lửa, rẽ kém hơn |
 | Su-27 | Liên Xô | 1977 | Nhanh, bền, né bằng rắn hổ mang |
 | Su-30MK2 | Nga | 1989 | Bền nhất, nhiều tên lửa |
@@ -172,6 +173,6 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 ## Hướng phát triển
 
 - Nhiệm vụ thêm: hộ tống máy bay vận tải, phá trận địa tên lửa trên đảo.
-- Mở khoá máy bay theo tiến độ (hiện cả 20 chiếc đều chọn được ngay), thêm MiG-31, Mirage 2000, Tejas.
+- Mở khoá máy bay theo tiến độ (hiện cả 21 chiếc đều chọn được ngay), thêm MiG-31, Mirage 2000, Tejas.
 - Huấn luyện thêm: bay qua vòng, cất cánh bằng máy phóng trên tàu sân bay, hạ cánh ban đêm.
 - Thời tiết: ban đêm, mây dày, mưa.

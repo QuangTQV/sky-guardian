@@ -518,6 +518,17 @@ export function createWorld(canvas) {
     if (o.userData.prop) o.userData.prop.rotation.z = t * 40;
     if (o.userData.ctl) steerSurfaces(o.userData, q, t);
     o.userData.stovl?.(a.stovl ?? 0, t);
+    // cánh cụp xoè: xoè hết khi bay chậm hoặc thả càng, cụp dần khi tăng tốc (như máy tính dữ liệu bay của F-14)
+    const sw = o.userData.sweep;
+    if (sw && a.swing != null) sw(a.swing);
+    else if (sw && a.speed != null) {
+      const st = AIRCRAFT[o.userData.type].stats;
+      const lo = st.cruise * 0.8;
+      const want = (a.gear ?? 0) > 0.02 ? 0 : Math.max(0, Math.min(1, (a.speed - lo) / (st.max - lo)));
+      const k = (o.userData.swingK ??= want);
+      o.userData.swingK = k + (want - k) * 0.04;
+      sw(o.userData.swingK);
+    }
     const gear = o.userData.gear;
     if (gear) {
       gear.visible = (a.gear ?? 0) > 0.02;
@@ -1096,7 +1107,8 @@ export function createWorld(canvas) {
     U.uTime.value = time;
     setPlayer(type);
     const pos = { x: 0, y: 2300, z: -t * 60 };
-    placePlane(playerModel, { pos, yaw: 0, pitch: 0.05, bank: Math.sin(t * 0.6) * 0.25 }, t);
+    // cánh cụp xoè chậm rãi trong nhà chứa cho thấy cơ cấu
+    placePlane(playerModel, { pos, yaw: 0, pitch: 0.05, bank: Math.sin(t * 0.6) * 0.25, swing: 0.5 - 0.5 * Math.cos(t * 0.5) }, t);
     playerModel.visible = true;
     for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor' || m.userData.part === 'hud') m.visible = true;
     setFlames(flames, 0.55 + 0.45 * Math.max(0, Math.sin(t * 0.4)), playerFlame);
