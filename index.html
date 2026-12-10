@@ -17,6 +17,22 @@
 
     <button id="pauseBtn" class="hud-btn hidden" aria-label="Tạm dừng">❚❚</button>
     <button id="viewBtn" class="hud-btn view hidden" aria-label="Đổi góc nhìn (phím V)">👁</button>
+    <aside id="keyHelp" class="key-help hidden" aria-label="Bảng phím">
+      <div class="key-head">Phím điều khiển <small>H để ẩn</small></div>
+      <table class="keytable">
+        <tr><td><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></td><td>Nghiêng cánh, rẽ</td></tr>
+        <tr><td><kbd>↑</kbd><kbd>↓</kbd> / <kbd>W</kbd><kbd>S</kbd></td><td>Ngóc lên / chúi xuống</td></tr>
+        <tr><td><kbd>Shift</kbd> (giữ)</td><td>Tăng tốc</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Phóng tên lửa (đợi KHOÁ)</td></tr>
+        <tr><td><kbd>F</kbd> / <kbd>E</kbd></td><td>Thả mồi nhiệt</td></tr>
+        <tr><td>Tự động</td><td>Pháo bắn khi địch vào vòng ngắm</td></tr>
+        <tr><td><kbd>V</kbd></td><td>Đổi góc nhìn (bám đuôi / buồng lái)</td></tr>
+        <tr><td><kbd>P</kbd> / <kbd>Esc</kbd></td><td>Tạm dừng</td></tr>
+        <tr><td><kbd>1</kbd>–<kbd>4</kbd></td><td>Chọn thẻ nâng cấp</td></tr>
+        <tr><td><kbd>H</kbd></td><td>Ẩn / hiện bảng phím</td></tr>
+      </table>
+    </aside>
+    <div id="keyChip" class="key-chip hidden">H: xem phím</div>
     <div id="controls" class="controls hidden">
       <button id="boostBtn" class="ctl boost" aria-label="Tăng tốc">TĂNG<br />TỐC</button>
       <button id="flareBtn" class="ctl flare" aria-label="Thả mồi nhiệt">MỒI<br />NHIỆT</button>
@@ -51,7 +67,7 @@
           <button class="toggle" data-invert aria-pressed="false">Đảo lên/xuống: Tắt</button>
           <button class="toggle" data-sound aria-pressed="true">Âm thanh: Bật</button>
         </div>
-        <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt, V đổi góc nhìn</p>
+        <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt, V đổi góc nhìn, H xem bảng phím</p>
         <p id="bestStart" class="best"></p>
         <p id="rankStart" class="rank"></p>
       </div>
@@ -75,6 +91,20 @@
         <button class="btn" data-invert aria-pressed="false">Đảo lên/xuống: Tắt</button>
         <button class="btn" data-sound aria-pressed="true">Âm thanh: Bật</button>
         <button id="quitBtn" class="btn ghost">Về nhà chứa máy bay</button>
+      </div>
+      <div id="pauseKeys" class="pause-keys">
+        <table class="keytable">
+          <tr><td><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></td><td>Nghiêng cánh, rẽ</td></tr>
+          <tr><td><kbd>↑</kbd><kbd>↓</kbd> / <kbd>W</kbd><kbd>S</kbd></td><td>Ngóc lên / chúi xuống</td></tr>
+          <tr><td><kbd>Shift</kbd> (giữ)</td><td>Tăng tốc</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Phóng tên lửa (đợi KHOÁ)</td></tr>
+          <tr><td><kbd>F</kbd> / <kbd>E</kbd></td><td>Thả mồi nhiệt</td></tr>
+          <tr><td>Tự động</td><td>Pháo bắn khi địch vào vòng ngắm</td></tr>
+          <tr><td><kbd>V</kbd></td><td>Đổi góc nhìn (bám đuôi / buồng lái)</td></tr>
+          <tr><td><kbd>P</kbd> / <kbd>Esc</kbd></td><td>Tạm dừng</td></tr>
+          <tr><td><kbd>1</kbd>–<kbd>4</kbd></td><td>Chọn thẻ nâng cấp</td></tr>
+          <tr><td><kbd>H</kbd></td><td>Ẩn / hiện bảng phím</td></tr>
+        </table>
       </div>
     </section>
 

@@ -109,6 +109,50 @@ h2 { margin: 0; font-size: 22px; }
 }
 .sens button[aria-pressed="true"] { background: #facc15; border-color: #facc15; color: #0f172a; }
 .keys { font-size: 11px; color: #8aa3b8; }
+/* Bảng phím cho máy tính: góc phải dưới khi đang bay, và trong màn tạm dừng. */
+.key-help {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(10, 15, 30, 0.62);
+  color: #e2e8f0;
+  font-size: 12px;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+.key-head { font-weight: 800; margin-bottom: 6px; }
+.key-head small { font-weight: 500; color: #94a3b8; margin-left: 6px; }
+.keytable { border-collapse: collapse; }
+.keytable td { padding: 2px 6px 2px 0; vertical-align: middle; text-align: left; }
+.keytable td:first-child { white-space: nowrap; color: #cbd5e1; }
+kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  margin: 0 1px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  font: 700 11px/1.4 system-ui, sans-serif;
+  text-align: center;
+}
+.key-chip {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(10, 15, 30, 0.5);
+  color: #cbd5e1;
+  font-size: 12px;
+  pointer-events: none;
+}
+.pause-keys { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: rgba(10, 15, 30, 0.88); font-size: 13px; }
+@media (pointer: coarse) { .key-help, .key-chip, .pause-keys { display: none !important; } }
+@media (max-height: 520px) { .pause-keys { display: none; } }
 .best { color: #fde68a; font-weight: 700; font-size: 14px; }
 .tip { font-size: 13px; color: #cbd5e1; }
 

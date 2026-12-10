@@ -35,6 +35,7 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
   4. *Át chủ bài* (đợt 5, 11…): phi công trùm có biệt danh (Bão Thép, Diều Hâu Đen, Sói Xám, Rắn Lục, Sấm Sét), máu dày gấp 2,5 lần, né gắt, thả mồi nhiệt giỏi.
   5. *Săn tàu sân bay* (đợt 6, 12…): cụm tàu hư cấu gồm một tàu sân bay và hai khu trục hạm đi trên biển. Tàu sân bay phóng tiêm kích từ sàn bay. Khu trục hạm có pháo phòng không, tên lửa phòng không, và phóng tên lửa hành trình bay bám địa hình vào căn cứ (bắn hạ được). Pháo gần như không xuyên vỏ tàu (40% sát thương), tên lửa gây sát thương gấp ba. Bay sát mặt biển (dưới 120 m) thì pháo phòng không bắn tản mát và tàu không phóng được tên lửa. Tàu trúng đủ đòn thì cháy, nổ dây chuyền và chìm.
   - Hết một đợt được thưởng điểm, hồi 30% máu, nạp lại tên lửa và mồi nhiệt.
+- **Bảng phím trên máy tính:** hiện ở góc phải dưới khi đang bay (phím H để ẩn/hiện) và trong màn tạm dừng.
 - **Góc nhìn:** nút 👁 (phím V) đổi giữa bám đuôi và trong buồng lái. Buồng lái có bảng đồng hồ, hai màn hình chạy thật (radar quét, chân trời nhân tạo, máu, tên lửa, số G), khung kính, kính HUD với thang độ cao mũi; đầu phi công ngoảnh theo hướng lượn và bị ép xuống khi kéo G.
 - **Lực G:** lượn gắt thì mép màn hình tối dần (từ khoảng 5 G).
 - **Cảnh quay cận:** hạ át chủ bài, máy bay cảnh báo sớm hay tàu thì camera quay chậm quanh vụ nổ (bỏ qua nếu đang bị tên lửa bám).

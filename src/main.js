@@ -12,6 +12,7 @@ const BEST_KEY = 'sky-guardian:best';
 const PLANE_KEY = 'sky-guardian:plane';
 const CAREER_KEY = 'sky-guardian:career';
 const VIEW_KEY = 'sky-guardian:view';
+const KEYS_KEY = 'sky-guardian:keys';
 const DAILY_KEY = 'sky-guardian:daily';
 
 // ---------- thử thách hằng ngày: cùng hạt giống và biến thể cho mọi người trong ngày ----------
@@ -56,6 +57,13 @@ function toggleView() {
   world.setView(world.view === 'cockpit' ? 'chase' : 'cockpit');
   localStorage.setItem(VIEW_KEY, world.view);
   syncView();
+}
+// Bảng phím (máy tính): hiện khi đang bay, H để ẩn/hiện, nhớ lựa chọn.
+let keysOpen = localStorage.getItem(KEYS_KEY) !== '0';
+function syncKeys() {
+  const flying = running && !paused && !perkShown;
+  $('keyHelp').classList.toggle('hidden', !flying || !keysOpen);
+  $('keyChip').classList.toggle('hidden', !flying || keysOpen);
 }
 function syncView() {
   $('viewBtn').setAttribute('aria-pressed', String(world.view === 'cockpit'));
@@ -170,6 +178,7 @@ function start(selected) {
 const HINTS = {
   tilt: ['Xoay máy như vô lăng để lượn, kéo mép trên về phía mình để ngóc lên', 'Pháo tự bắn khi địch vào vòng ngắm. Đợi KHOÁ rồi bấm TÊN LỬA'],
   touch: ['Kéo nửa trái màn hình để lái', 'Pháo tự bắn khi địch vào vòng ngắm. Đợi KHOÁ rồi bấm TÊN LỬA'],
+  keys: ['Mũi tên hoặc WASD để lái, giữ Shift tăng tốc', 'Pháo tự bắn khi địch vào vòng ngắm. Đợi KHOÁ rồi bấm Space'],
 };
 
 // Giữ khung hình mượt: đo mỗi giây; chậm thì giảm độ phân giải trước, hết mức mới tắt bớt hiệu ứng.
@@ -284,8 +293,9 @@ function loop(now) {
     hangarT += dtReal;
     world.renderHangar(planeId(), hangarT);
   }
-  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[mode], view: world.killCamOn ? 'chase' : world.view });
+  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[touchDevice ? mode : 'keys'], view: world.killCamOn ? 'chase' : world.view });
   audio.update(running && !paused ? game : null, dtReal);
+  syncKeys();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -444,6 +454,10 @@ document.addEventListener('visibilitychange', () => document.hidden && pause());
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') paused ? resume() : pause();
   if ((e.code === 'KeyV' || e.code === 'KeyC') && running && !paused) toggleView();
+  if (e.code === 'KeyH' || e.key === '?') {
+    keysOpen = !keysOpen;
+    localStorage.setItem(KEYS_KEY, keysOpen ? '1' : '0');
+  }
   if (!running && !game && e.code === 'ArrowRight') $('nextPlane').click();
   if (!running && !game && e.code === 'ArrowLeft') $('prevPlane').click();
 });
