@@ -97,7 +97,7 @@ function sectionAt(st, z) {
  * wings, fins, nozzles, missiles, pitot, extra
  */
 function jet(spec) {
-  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [], seam: [] };
+  const P = { paint: [], radome: [], glass: [], frame: [], dark: [], nozzle: [], inner: [], missile: [], pilot: [], visor: [], hud: [], form: [], seam: [], rail: [] };
   const body = spec.body;
   const r = spec.radome ?? 0;
   if (r > 1) {
@@ -197,7 +197,8 @@ function jet(spec) {
       const r = m.r ?? 0.065;
       const rail = new THREE.BoxGeometry(0.075, 0.16, len * 0.72).translate(m.x, m.y + r + 0.075, m.z - len * 0.04);
       const nose = new THREE.BoxGeometry(0.075, 0.1, 0.25).rotateX(0.5).translate(m.x, m.y + r + 0.09, m.z - len * 0.4);
-      P.paint.push(rail, mirrorX(rail), nose, mirrorX(nose));
+      // để riêng (cùng sơn) cho đèn đầu cánh còn tìm đúng mút cánh
+      P.rail.push(rail, mirrorX(rail), nose, mirrorX(nose));
     }
     if (m.pylon) {
       const top = m.pylon - m.y;
@@ -911,6 +912,7 @@ export function aircraftModel(type, color, enemy = false) {
     paint: liveryMaterial(`${livKey}:${type}`, LIVERY[livKey], { rear, tipY: topY * 0.7, marks: type === 'drone' ? null : marks }),
     glass: glass(GOLD_GLASS.has(type) && !enemy),
   };
+  matFor.rail = matFor.paint;
   // Máy bay địch thường ở xa: gộp bớt vật liệu nhỏ để đỡ lượt vẽ.
   if (enemy) {
     parts.frame.push(...parts.pilot.splice(0), ...parts.visor.splice(0), ...parts.radome.splice(0));
@@ -949,7 +951,8 @@ export function aircraftModel(type, color, enemy = false) {
   }
   const lights = [];
   const addLight = (pos, rgb, glowCol, size) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), light(...rgb));
+    // bóng đèn chỉ sáng vừa: chấm nhỏ hơn 1 điểm ảnh mà quá sáng sẽ lấp lánh qua bloom, quầng sáng do sprite lo
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), light(...rgb.map((v) => v * 0.3)));
     m.position.copy(pos);
     g.add(m);
     const s = glowSprite(glowCol, size);
