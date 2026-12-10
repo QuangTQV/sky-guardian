@@ -54,7 +54,8 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 - **Vật phẩm:** địch bị hạ có thể rơi quả cầu sáng: xanh lá sửa chữa, vàng +2 tên lửa, xanh dương pháo quá tải 10 giây (bắn nhanh, sát thương gấp đôi). Bay qua để nhặt, vật phẩm tự hút về khi tới gần.
 - **Bộ đàm:** chỉ huy giao nhiệm vụ, khen liên hoàn, cảnh báo khi hư hại; đồng đội và át chủ bài cũng lên tiếng (phụ đề góc dưới bên trái).
 - **Âm thanh:** tổng hợp hoàn toàn bằng code. Động cơ nhiều lớp (gầm, hú tua-bin, buồng đốt tăng lực lách tách), vòng tua có quán tính; gió và rung khung theo tốc độ, lực G; trong buồng lái tiếng ngoài nghẹt lại, nghe tiếng thở qua mặt nạ. Tiếng nổ to nhỏ, trái phải theo vị trí và tới trễ theo tốc độ âm thanh, có tiếng vang ngoài trời; máy bay vụt qua và tên lửa lao tới có hiệu ứng Doppler.
-- **Quân hàm:** điểm mọi ván cộng dồn thành kinh nghiệm, thăng từ Học viên tới Đại tá, hiện ở nhà chứa máy bay và màn kết thúc.
+- **Quân hàm và mở khoá máy bay:** điểm mọi ván cộng dồn thành kinh nghiệm, thăng từ Học viên tới Đại tá. Học viên lái được F-5E, MiG-21, JF-17, F-16; mỗi quân hàm mở thêm vài chiếc, đời mới dần (Thiếu uý: Gripen, J-10C; Trung uý: MiG-29, F/A-18E; Thượng uý: F-14, F-15C, Su-27; Đại uý: Su-30, Typhoon, Rafale; Thiếu tá: KF-21, Su-35; Trung tá: F-35A/B; Thượng tá: J-20, Su-57; Đại tá: F-22). Máy bay chưa mở vẫn xem được hình và thông tin ở nhà chứa. Màn kết thúc báo máy bay vừa mở hoặc còn bao nhiêu điểm tới đợt mở kế tiếp.
+- **Nhiệm vụ hôm nay:** mỗi ngày 3 nhiệm vụ (dễ, vừa, khó) giống nhau cho mọi người, ví dụ hạ 12 mục tiêu, né 6 tên lửa, hạ một át chủ bài, đạt liên hoàn x5. Tiến độ cộng dồn qua các ván trong ngày; xong được thưởng 1.000 / 2.000 / 3.500 điểm kinh nghiệm.
 - **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.
 - **Né tên lửa:** tên lửa địch bám bạn mà hụt thì được cộng 150 điểm.
 - **Địa hình thật:** đâm vào núi là rơi. Có cảnh báo "KÉO LÊN" trước 2,5 giây. Tên lửa cũng nổ khi chạm núi, nên lượn sát sườn đồi là một cách cắt đuôi tên lửa.
@@ -149,7 +150,8 @@ Game không dùng logo, phù hiệu quốc gia hay thương hiệu của hãng c
 index.html, style.css   Khung trang và các màn hình (nhà chứa máy bay, hiệu chỉnh, tạm dừng, kết thúc)
 src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên lửa, mồi nhiệt, AI địch, nhiệm vụ theo đợt, liên hoàn (không đụng DOM)
 src/islands.js          Hàm độ cao địa hình dùng chung cho va chạm và đồ hoạ
-src/career.js           Quân hàm phi công từ điểm tích luỹ (hàm thuần)
+src/career.js           Quân hàm phi công từ điểm tích luỹ, mở khoá máy bay theo quân hàm (hàm thuần)
+src/contracts.js        Nhiệm vụ hằng ngày: chọn theo ngày, cộng tiến độ, thưởng kinh nghiệm (hàm thuần)
 src/vtol.js             Đường bay cảnh cất / hạ cánh thẳng đứng của F-35B (hàm thuần theo thời gian)
 src/war.js              Hộ tống oanh tạc cơ, chế áp phòng không, tấn công và yểm trợ mặt đất, mặt trận nền: mục tiêu mặt đất, xe tăng, tên lửa và pháo phòng không (thuần logic)
 src/landing.js          Màn hạ cánh: mô hình bay tiếp cận, chạm đất, móc cáp, trượt cáp, chấm điểm (thuần logic)
@@ -173,6 +175,7 @@ Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên 
 ## Hướng phát triển
 
 - Nhiệm vụ thêm: hộ tống máy bay vận tải, phá trận địa tên lửa trên đảo.
-- Mở khoá máy bay theo tiến độ (hiện cả 21 chiếc đều chọn được ngay), thêm MiG-31, Mirage 2000, Tejas.
+- Thêm MiG-31, Mirage 2000, Tejas.
+- Huân chương thành tích, sơn riêng mở theo số giờ bay từng máy bay.
 - Huấn luyện thêm: bay qua vòng, cất cánh bằng máy phóng trên tàu sân bay, hạ cánh ban đêm.
 - Thời tiết: ban đêm, mây dày, mưa.

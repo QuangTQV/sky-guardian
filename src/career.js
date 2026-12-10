@@ -35,3 +35,33 @@ export function addRun(career, { score, kills, wave }) {
 }
 
 export const EMPTY_CAREER = { xp: 0, kills: 0, games: 0, bestWave: 0 };
+
+// ---------- mở khoá máy bay theo quân hàm ----------
+// Mỗi quân hàm mở thêm vài máy bay, đi từ thế hệ cũ tới mới: luôn có một chiếc kế tiếp để phấn đấu.
+export const UNLOCKS = [
+  ['f5e', 'mig21', 'jf17', 'f16'],
+  ['gripen', 'j10c'],
+  ['mig29', 'fa18e'],
+  ['f14', 'f15c', 'su27'],
+  ['su30', 'typhoon', 'rafale'],
+  ['kf21', 'su35'],
+  ['f35', 'f35b'],
+  ['j20', 'su57'],
+  ['f22'],
+];
+
+/** Chỉ số quân hàm cần để lái máy bay id (không có trong bảng thì mở sẵn). */
+export function unlockRank(id) {
+  const i = UNLOCKS.findIndex((l) => l.includes(id));
+  return i < 0 ? 0 : i;
+}
+
+export const isUnlocked = (id, xp) => rankOf(xp).index >= unlockRank(id);
+
+/** Đợt mở khoá kế tiếp: { rank, xp còn thiếu, ids } hoặc null khi đã mở hết. */
+export function nextUnlock(xp) {
+  const r = rankOf(xp);
+  const i = r.index + 1;
+  if (i >= UNLOCKS.length) return null;
+  return { rank: RANKS[i], need: RANKS[i].xp - xp, ids: UNLOCKS[i], progress: r.progress };
+}

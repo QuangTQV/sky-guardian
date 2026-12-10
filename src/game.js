@@ -201,6 +201,8 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     nextWaveAt: 2,
     score: 0,
     kills: 0,
+    // hạ của chính người chơi theo loại (nhiệm vụ hằng ngày, xem contracts.js)
+    tally: { gun: 0, missile: 0, low: 0, ace: 0, ground: 0 },
     toasts: [],
     /** Sự kiện một lần cho lớp hiển thị và âm thanh; main.js đọc rồi xoá. */
     events: [],
@@ -695,6 +697,11 @@ function damageEnemy(g, e, amount, by) {
   const mult = Math.min(5, s.n);
   if (s.n >= 3 && s.n <= 5) radio(g, CMD, pick(g, LINES.streak));
   if (by === 'gun') bonusCount(g, 'gun');
+  const ty = g.tally;
+  ty[by === 'gun' ? 'gun' : 'missile'] += 1;
+  if (g.player.pos.y < 200) ty.low += 1;
+  if (e.ace) ty.ace += 1;
+  if (e.ground || e.ship) ty.ground += 1;
   if (g.player.pos.y < 200) bonusCount(g, 'low');
   if (g.bonus?.id === 'streak') bonusCount(g, 'streak', s.n);
   const pts = enemyScore(e) * mult;

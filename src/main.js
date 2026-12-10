@@ -1,7 +1,8 @@
 // Ghép logic, hiển thị, điều khiển, âm thanh và các màn hình.
 
 import { MODS, PERKS, choosePerk, createGame, step } from './game.js';
-import { EMPTY_CAREER, addRun, rankOf } from './career.js';
+import { EMPTY_CAREER, UNLOCKS, addRun, isUnlocked, nextUnlock, rankOf, unlockRank, RANKS } from './career.js';
+import { REWARD, applyRun, contractsFor, freshState } from './contracts.js';
 import { createWorld } from './world.js';
 import { drawHud } from './hud.js';
 import { createAudio } from './audio.js';
@@ -13,6 +14,7 @@ import { LEVELS, NAVY_PLANE, carrierCapable } from './landing.js';
 const BEST_KEY = 'sky-guardian:best';
 const PLANE_KEY = 'sky-guardian:plane';
 const CAREER_KEY = 'sky-guardian:career';
+const CONTRACTS_KEY = 'sky-guardian:contracts';
 const VIEW_KEY = 'sky-guardian:view';
 const KEYS_KEY = 'sky-guardian:keys';
 const DAILY_KEY = 'sky-guardian:daily';
@@ -75,6 +77,13 @@ const getCareer = () => {
     return { ...EMPTY_CAREER };
   }
 };
+const getContracts = () => {
+  try {
+    return freshState(JSON.parse(localStorage.getItem(CONTRACTS_KEY) ?? 'null'), today());
+  } catch {
+    return freshState(null, today());
+  }
+};
 const $ = (id) => document.getElementById(id);
 const touchDevice = matchMedia('(pointer: coarse)').matches;
 const simpleStart = !('DeviceOrientationEvent' in window) || !touchDevice;
@@ -118,6 +127,10 @@ let running = false;
 let paused = false;
 let last = performance.now();
 let planeIdx = Math.max(0, AIRCRAFT_ORDER.indexOf(localStorage.getItem(PLANE_KEY)));
+// máy bay lưu lần trước chưa mở khoá (quân hàm chưa đủ): chọn chiếc mạnh nhất đã mở
+if (!isUnlocked(AIRCRAFT_ORDER[planeIdx], getCareer().xp)) {
+  planeIdx = AIRCRAFT_ORDER.reduce((b, id, i) => (isUnlocked(id, getCareer().xp) ? i : b), 0);
+}
 let factIdx = 0;
 let hangarT = 0;
 
@@ -142,6 +155,22 @@ const getBest = () => Number(localStorage.getItem(BEST_KEY) ?? 0);
 const planeId = () => AIRCRAFT_ORDER[planeIdx];
 
 const STEALTH_LEVEL = (s) => (s >= 0.9 ? 'Tàng hình rất tốt' : s >= 0.7 ? 'Tàng hình tốt' : s >= 0.5 ? 'Tàng hình khá' : 'Tàng hình hạn chế');
+const UNLOCKS_AT = (i) => UNLOCKS[i] ?? [];
+const planeNames = (ids) => ids.map((id) => AIRCRAFT[id].name).join(', ');
+/** Ba nhiệm vụ hôm nay kèm tiến độ, mỗi dòng một phần tử. */
+function renderContracts(el) {
+  const st = getContracts();
+  el.replaceChildren(
+    ...contractsFor(st.day).map((c) => {
+      const done = st.done.includes(c.id);
+      const v = Math.min(c.n, st.prog[c.id] ?? 0);
+      const li = document.createElement('li');
+      li.className = done ? 'done' : '';
+      li.textContent = `${done ? '✅' : '◻️'} ${t(c.text, { n: c.n })}` + (done ? '' : ` · ${v}/${c.n}`) + ` · +${REWARD[c.tier]}`;
+      return li;
+    }),
+  );
+}
 const rankLine = (r, xp) =>
   t('Quân hàm: {rank}', { rank: r.name }) + (r.next ? t(' · còn {n} điểm tới {rank}', { n: r.next.xp - xp, rank: r.next.name }) : '');
 
@@ -174,7 +203,14 @@ function renderCard() {
     }),
   );
   $('planeFact').textContent = t(a.facts[factIdx % a.facts.length]);
-  localStorage.setItem(PLANE_KEY, planeId());
+  const c0 = getCareer();
+  const locked = !isUnlocked(planeId(), c0.xp);
+  if (!locked) localStorage.setItem(PLANE_KEY, planeId());
+  const need = RANKS[unlockRank(planeId())];
+  $('planeLock').textContent = locked ? t('🔒 Mở khoá khi lên {rank} · còn {n} điểm', { rank: t(need.name), n: need.xp - c0.xp }) : '';
+  $('planeName').closest('.card').classList.toggle('locked', locked);
+  for (const id of ['playTilt', 'playTouch', 'landBtn']) $(id).disabled = locked;
+  renderContracts($('contracts'));
   const best = getBest();
   $('bestStart').textContent = best ? t('Điểm cao nhất: {n}', { n: best }) : '';
   const c = getCareer();
@@ -204,6 +240,7 @@ $('nextPlane').addEventListener('click', () => {
 
 // ---------- ván chơi ----------
 function start(selected) {
+  if (!isUnlocked(planeId(), getCareer().xp)) return;
   mode = selected;
   input.setMode(mode);
   input.reset();
@@ -497,12 +534,31 @@ function gameOver() {
   $('overWave').textContent = game.wave;
   $('overKills').textContent = game.kills;
   $('overBest').textContent = isBest ? (dailyRun ? t('Điểm cao nhất của thử thách hôm nay!') : '') : t(dailyRun ? 'Điểm cao hôm nay: {n}' : 'Điểm cao nhất: {n}', { n: best });
-  const run = addRun(getCareer(), { score, kills: game.kills, wave: game.wave });
+  // nhiệm vụ hằng ngày: cộng ván này, nhiệm vụ nào xong thì thưởng thêm điểm kinh nghiệm
+  const ty = game.tally;
+  const cr = applyRun(getContracts(), today(), {
+    kills: game.kills, gun: ty.gun, missile: ty.missile, low: ty.low, ace: ty.ace, ground: ty.ground,
+    dodges: game.dodges, wave: game.wave, streak: game.bestStreak, bonus: game.bonusDone, landings: game.landings ?? 0,
+  });
+  localStorage.setItem(CONTRACTS_KEY, JSON.stringify(cr.state));
+  const run = addRun(getCareer(), { score: score + cr.xp, kills: game.kills, wave: game.wave });
   localStorage.setItem(CAREER_KEY, JSON.stringify(run.career));
   const r = run.after;
   $('overRank').textContent = r.index > run.before.index
     ? t('🎖️ Thăng cấp: {rank}!', { rank: r.name })
     : rankLine(r, run.career.xp);
+  $('overContracts').replaceChildren(
+    ...cr.finished.map((c) => Object.assign(document.createElement('li'), { textContent: t('✅ Xong nhiệm vụ: {text} · +{xp} điểm kinh nghiệm', { text: t(c.text, { n: c.n }), xp: REWARD[c.tier] }) })),
+  );
+  // máy bay vừa mở khoá, hoặc còn bao nhiêu điểm tới đợt mở khoá kế tiếp
+  const fresh = [];
+  for (let i = run.before.index + 1; i <= r.index; i++) fresh.push(...UNLOCKS_AT(i));
+  const nu = nextUnlock(run.career.xp);
+  $('overUnlock').textContent = fresh.length
+    ? t('✈️ Mở khoá máy bay mới: {names}', { names: planeNames(fresh) })
+    : nu ? t('Còn {n} điểm nữa mở khoá {names}', { n: nu.need, names: planeNames(nu.ids) }) : '';
+  $('overUnlockBar').style.width = `${Math.round((fresh.length ? 1 : r.progress) * 100)}%`;
+  $('overUnlockWrap').classList.toggle('hidden', !fresh.length && !nu);
   $('overTip').textContent = t('Mẹo: {tip}', { tip: TIPS[Math.floor(Math.random() * TIPS.length)] });
   show('over');
 }

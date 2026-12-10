@@ -53,6 +53,7 @@
             <p id="planeMeta" data-dyn class="meta"></p>
             <div id="planeStats" data-dyn class="bars"></div>
             <p id="planeFact" data-dyn class="fact"></p>
+            <p id="planeLock" data-dyn class="lock"></p>
           </div>
           <button id="nextPlane" class="arrow" aria-label="Máy bay sau">›</button>
         </div>
@@ -76,6 +77,10 @@
         <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt, V đổi góc nhìn, H xem bảng phím</p>
         <p id="bestStart" data-dyn class="best"></p>
         <p id="rankStart" data-dyn class="rank"></p>
+        <div class="contracts-box">
+          <h3>Nhiệm vụ hôm nay</h3>
+          <ul id="contracts" data-dyn class="contracts"></ul>
+        </div>
       </div>
     </section>
 
@@ -146,6 +151,11 @@
       </div>
       <p id="overExtra" data-dyn class="tip"></p>
       <p id="overRank" data-dyn class="rank"></p>
+      <ul id="overContracts" data-dyn class="contracts" data-camp></ul>
+      <div id="overUnlockWrap" class="unlock" data-camp>
+        <p id="overUnlock" data-dyn></p>
+        <div class="bar"><i id="overUnlockBar"></i></div>
+      </div>
       <p id="overBest" data-dyn class="best"></p>
       <p id="overTip" data-dyn class="tip"></p>
       <div class="actions row">
