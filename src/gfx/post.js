@@ -198,7 +198,7 @@ vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
   vec2 p = (uv - A) * asp;
   float along = dot(p, dir);
   float t = clamp(along / L, 0.0, 1.0);
-  float w = uHazeW * (1.5 + t * 6.0);
+  float w = uHazeW * (1.2 + t * 4.0);
   float side = dot(p, vec2(-dir.y, dir.x));
   // lõi nóng hơn mép; đoạn đầu sát miệng phụt mạnh nhất rồi nguội theo hàm mũ
   float m = exp(-side * side / (w * w)) * exp(-t * 1.2) * smoothstep(-uHazeW, uHazeW * 0.5, along);
@@ -216,7 +216,7 @@ vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
   float T = 0.0;
   mat2 R = mat2(1.0, 0.0, 0.0, 1.0);
   const mat2 ROT = mat2(0.8, 0.6, -0.6, 0.8);
-  float f = 1.1;
+  float f = 1.7;
   for (int i = 0; i < 4; i++) {
     float fi = float(i);
     // biên độ đạo hàm giảm chậm theo lớp: vẫn thấy rõ gợn mảnh như sợi tóc của không khí nóng
@@ -227,7 +227,7 @@ vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
     R = R * ROT;
     f *= 2.05;
   }
-  vec2 off = (dir * g.x + vec2(-dir.y, dir.x) * g.y) * s * 0.9 * m * uHazeK;
+  vec2 off = (dir * g.x + vec2(-dir.y, dir.x) * g.y) * s * 0.5 * m * uHazeK;
   shim -= T * m * uHazeK * 0.07;
   return off / asp;
 }
