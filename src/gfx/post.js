@@ -174,9 +174,22 @@ float hazeMask(vec2 uv) {
   // cả chiếc máy bay (cánh, đuôi nằm trước miệng phụt tới ~20 m, tức xa camera hơn) đều được loại ra
   return smoothstep(uHazeD + 22.0, uHazeD + 40.0, sceneDist(uv));
 }
-// Một luồng khí nóng sau một miệng phụt: vùng ảnh hưởng loe dần và nguội dần dọc luồng. Xoáy ba lớp trôi theo luồng:
-// sát miệng phụt xoáy nhỏ, dày, chạy nhanh (khí nóng nhất, rối nhất); ra xa xoáy to dần, chậm lại và yếu đi.
-// Trả về độ lệch lấy mẫu; shim cộng thêm độ lấp lánh sáng / tối (mật độ không khí đổi làm ánh sáng hội tụ, phân kỳ).
+// Nhiễu giá trị kèm đạo hàm giải tích (nội suy bậc 5 nên đạo hàm liên tục, không lộ lưới ô).
+float hash2(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+vec3 dnoise(vec2 x) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+  float a = hash2(i), b = hash2(i + vec2(1.0, 0.0)), c = hash2(i + vec2(0.0, 1.0)), d = hash2(i + vec2(1.0, 1.0));
+  float k1 = b - a, k2 = c - a, k4 = a - b - c + d;
+  return vec3(a + k1 * u.x + k2 * u.y + k4 * u.x * u.y, du * vec2(k1 + k4 * u.y, k2 + k4 * u.x));
+}
+// Một luồng khí nóng sau một miệng phụt, mô phỏng khúc xạ thật: không khí nóng loãng hơn nên chiết suất thấp hơn,
+// tia sáng bị bẻ theo GRADIENT của trường nhiệt độ rối (không phải dịch ngẫu nhiên) -> gợn kiểu thấu kính, nét mảnh.
+// Trường nhiệt: 4 lớp xoáy, mỗi lớp xoay một góc (giấu lưới), trôi theo luồng, lớp nhỏ trôi nhanh hơn; cả trường còn
+// bị uốn bởi một lớp xoáy lớn biến đổi theo thời gian nên xoáy sôi, đổi hình liên tục chứ không trượt như ảnh cuộn.
+// Luồng loe dần, nguội dần; xoáy to dần theo quãng đường. Trả về độ lệch lấy mẫu; shim = nhiệt độ (sáng/tối rất nhẹ).
 vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
   vec2 asp = vec2(uAspect, 1.0);
   vec2 d = (B - A) * asp;
@@ -191,18 +204,31 @@ vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
   float m = exp(-side * side / (w * w)) * exp(-t * 1.2) * smoothstep(-uHazeW, uHazeW * 0.5, along);
   if (m < 0.015) return vec2(0.0);
   float s = max(uHazeW, 0.003);
-  // toạ độ theo luồng (đơn vị = bề rộng miệng phụt); xoáy càng xa càng to (chia cho độ loe)
-  vec2 q = vec2(along, side) / s;
-  float grow = 1.0 + t * 2.5;
-  vec2 q1 = vec2(q.x - uTime * 14.0, q.y) * 1.2 / grow;
-  vec2 q2 = vec2(q.x - uTime * 22.0, q.y * 1.3) * 4.2 / grow;
-  vec2 q3 = vec2(q.x - uTime * 34.0, q.y * 1.6) * 9.5 / grow;
-  vec2 n = (vec2(vnoise(q1), vnoise(q1 + 17.3)) - 0.5) * 1.0
-         + (vec2(vnoise(q2 + 3.1), vnoise(q2 + 41.7)) - 0.5) * 0.6
-         + (vec2(vnoise(q3 + 9.4), vnoise(q3 + 23.9)) - 0.5) * 0.35;
-  // xoáy cuộn ngang nhiều hơn dọc (khí phụt đi thẳng, rối chủ yếu theo chiều ngang luồng)
-  vec2 off = (dir * n.x * 0.6 + vec2(-dir.y, dir.x) * n.y) * s * 2.2 * m * uHazeK;
-  shim += (vnoise(q2 * 0.7 + 5.5) - 0.5) * m * uHazeK * 0.2;
+  // toạ độ theo luồng (đơn vị = bề rộng miệng phụt), kéo dài theo hướng phụt; xoáy càng xa càng to
+  vec2 q = vec2(along, side) / s / (1.0 + t * 2.5) * vec2(0.65, 1.0);
+  // thời gian quấn vòng (nhiễu ngẫu nhiên nên lúc quấn không thấy gì) để toạ độ không lớn tới mức mất độ chính xác
+  float tm = mod(uTime, 600.0);
+  float flow = tm * (1.0 - 0.45 * t);
+  // uốn miền: xoáy lớn tự biến đổi -> các xoáy nhỏ sôi, méo, sinh và tan
+  vec2 wq = q * 0.35;
+  q += vec2(dnoise(wq + vec2(-tm * 2.6, tm * 0.8)).x, dnoise(wq + vec2(7.1 - tm * 2.6, 3.3 - tm * 0.9)).x) * 1.1 - 0.55;
+  vec2 g = vec2(0.0);
+  float T = 0.0;
+  mat2 R = mat2(1.0, 0.0, 0.0, 1.0);
+  const mat2 ROT = mat2(0.8, 0.6, -0.6, 0.8);
+  float f = 1.1;
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    // biên độ đạo hàm giảm chậm theo lớp: vẫn thấy rõ gợn mảnh như sợi tóc của không khí nóng
+    float wgt = 1.0 - fi * 0.18;
+    vec3 nd = dnoise(R * (q * f - vec2(flow * (9.0 + fi * 7.0), 0.0)) + fi * 13.7);
+    T += (nd.x - 0.5) * wgt / f;
+    g += (nd.yz * R) * wgt;
+    R = R * ROT;
+    f *= 2.05;
+  }
+  vec2 off = (dir * g.x + vec2(-dir.y, dir.x) * g.y) * s * 0.9 * m * uHazeK;
+  shim -= T * m * uHazeK * 0.07;
   return off / asp;
 }
 
@@ -217,8 +243,9 @@ void main() {
   if (dot(hz, hz) > 1e-12) {
     float hm = hazeMask(vUv);
     hz *= hm * hazeMask(vUv + hz);
-    // khúc xạ tách màu rất nhẹ (đỏ lệch ít, lam lệch nhiều) như ánh sáng qua lớp khí nóng không đều
-    c = vec3(texture2D(tScene, vUv + hz * 0.82).r, texture2D(tScene, vUv + hz).g, texture2D(tScene, vUv + hz * 1.2).b);
+    // không khí gần như không tán sắc nên không tách màu; hai mẫu lệch khác nhau trộn lại làm nền hơi mờ, run run
+    // như mắt thấy qua khí nóng (gợn đổi nhanh hơn một khung hình)
+    c = texture2D(tScene, vUv + hz).rgb * 0.6 + texture2D(tScene, vUv + hz * 1.45).rgb * 0.4;
     c *= 1.0 + shim * hm;
   } else c = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
   if (uSharp > 0.001) c = sharpen(c, vUv);
