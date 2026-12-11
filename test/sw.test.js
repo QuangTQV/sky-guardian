@@ -23,3 +23,14 @@ test('sw.js lưu trang, giao diện, biểu tượng trong manifest và mọi fi
   for (const f of ['./', 'index.html', 'style.css', 'manifest.webmanifest', ...manifest.icons.map((i) => i.src)]) assert.ok(files.includes(f), `thiếu ${f}`);
   for (const f of files) if (f !== './') assert.ok(existsSync(join(root, f)), `${f} không tồn tại`);
 });
+
+test('bước triển khai GitHub Pages chép đủ các file ở thư mục gốc mà sw.js cần', () => {
+  const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
+  const cp = ci.match(/cp -r ([^\n]*) _site\//)[1].split(/\s+/);
+  const glob = (p) => new RegExp(`^${p.replace(/[.]/g, '\\.').replace(/\*/g, '.*')}$`);
+  for (const f of files) {
+    if (f === './' || f.includes('/')) continue;
+    assert.ok(cp.some((p) => glob(p).test(f)), `${f} chưa được chép khi triển khai (ci.yml)`);
+  }
+  for (const d of ['src', 'vendor']) assert.ok(cp.includes(d), `thiếu thư mục ${d} khi triển khai`);
+});
