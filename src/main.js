@@ -7,6 +7,7 @@ import { MODS, PERKS, choosePerk, createGame, step } from './game.js';
 import { EMPTY_CAREER, addRun, rankOf, gradeOf, GRADES } from './career.js';
 import { REWARD, applyRun, contractsFor, freshState } from './contracts.js';
 import { createWorld } from './world.js';
+import { prepareAircraft } from './models.js';
 import { setMap } from './islands.js';
 import { MAPS, MAP_ORDER, mapOf } from './maps.js';
 import { drawHud } from './hud.js';
@@ -134,6 +135,20 @@ const audio = createAudio();
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 // sinh sẵn âm thanh khi trình duyệt rảnh (sau khi màn chọn máy bay đã hiện)
 (window.requestIdleCallback ?? ((f) => setTimeout(f, 1500)))(() => audio.prepare(), { timeout: 3000 });
+// Bóng che khuất của từng loại máy bay địch: tính sẵn khi máy rảnh (mỗi lượt rảnh một loại, phần lớn xong ngay ở màn
+// chọn máy bay), kẻo loại mới xuất hiện lần đầu giữa trận thì khựng. Kết quả được lưu vào máy, lần sau không phải tính.
+{
+  const queue = [...AIRCRAFT_ORDER, 'drone', 'bomber', 'awacs'];
+  const idle = window.requestIdleCallback ?? ((f) => setTimeout(() => f({ didTimeout: true, timeRemaining: () => 0 }), 200));
+  const next = (dl) => {
+    // giữa trận chỉ làm khi khung hình còn dư nhiều thời gian; ở màn chọn máy bay thì cứ làm
+    while (queue.length && (!running || dl.timeRemaining() > 12)) {
+      if (prepareAircraft(queue.shift())) break;
+    }
+    if (queue.length) idle(next);
+  };
+  setTimeout(() => idle(next), 1500);
+}
 window.addEventListener('keydown', () => audio.unlock(), { capture: true });
 
 let game = null;
@@ -405,7 +420,10 @@ pacer.cap = fpsCap();
 function tuneQuality(raw) {
   if (document.hidden || raw > 0.25) return;
   quality.frames++;
-  quality.time += raw;
+  // Một khung khựng lẻ (dựng mô hình mới, trình duyệt dọn bộ nhớ) chỉ tính tối đa bằng hai khung bình thường: nếu không,
+  // một cú khựng 0,3 giây đủ kéo trung bình cả giây vượt ngưỡng, bộ chỉnh hạ độ phân giải rồi vài giây sau nâng lại,
+  // mỗi lần đổi lại thêm một cú khựng và hình lúc nét lúc mờ. Máy chậm thật thì khung nào cũng chậm, vẫn bị hạ như cũ.
+  quality.time += Math.min(raw, 2 / pacer.target());
   if (quality.time < 1) return;
   const ms = (quality.time / quality.frames) * 1000;
   if (showFps) {

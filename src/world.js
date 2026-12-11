@@ -414,10 +414,17 @@ export function createWorld(canvas) {
   }
 
   const objects = new Map();
+  // Dựng mô hình mới tốn vài chục ms trên điện thoại: mỗi khung chỉ dựng một cái ở xa (địch xuất hiện cách 2-3 km
+  // nên trễ một hai khung không ai thấy), cái ở gần (tên lửa vừa bắn, máy bay sát bên) thì dựng ngay.
+  let builds = 0;
   function sync(list, make, place, alive) {
     for (const it of list) {
       let o = objects.get(it);
       if (!o) {
+        const far = it.pos && camera.position.distanceToSquared(it.pos) > 900 * 900;
+        // khung đầu của trận (đang biên dịch sẵn shader) thì dựng hết
+        if (far && builds >= 1 && warmedFor === current) continue;
+        builds++;
         o = make(it);
         objects.set(it, o);
         scene.add(o);
@@ -1008,6 +1015,7 @@ export function createWorld(canvas) {
 
     landingScene(g);
     alive.clear();
+    builds = 0;
     sync(g.enemies, makeEnemy, (o, e) => (e.ground ? placeGround(o, e, g.t) : placePlane(o, e, g.t)), alive);
     shipFx(g, dt);
     battleFx(g, dt);

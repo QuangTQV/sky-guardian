@@ -1547,17 +1547,63 @@ const AO_DIRS = (() => {
 const aoCache = new Map();
 const aoMatCache = new Map();
 
+// Bóng che khuất tính một lần cho mỗi loại máy bay (~15 ms trên máy tính, ~70 ms trên điện thoại). Lưu vào máy
+// (1 byte mỗi đỉnh) để các lần mở game sau khỏi tính lại; đổi thuật toán / hình máy bay thì số đỉnh lệch và tự tính lại.
+const AO_VER = 1;
+const AO_KEY = (key) => `sky-guardian:ao${AO_VER}:${key}`;
+const fits = (ao, counts) => !!ao && ao.length === counts.length && ao.every((a, i) => a.length === counts[i]);
+function loadAO(key, counts) {
+  try {
+    const raw = globalThis.localStorage?.getItem(AO_KEY(key));
+    if (!raw) return null;
+    const { n, d } = JSON.parse(raw);
+    if (n.length !== counts.length || n.some((c, i) => c !== counts[i])) return null;
+    const bytes = Uint8Array.from(atob(d), (ch) => ch.charCodeAt(0));
+    let at = 0;
+    return n.map((c) => Float32Array.from(bytes.subarray(at, (at += c)), (b) => b / 255));
+  } catch {
+    return null;
+  }
+}
+function saveAO(key, ao) {
+  try {
+    const total = ao.reduce((s, a) => s + a.length, 0);
+    const bytes = new Uint8Array(total);
+    let at = 0;
+    for (const a of ao) for (let i = 0; i < a.length; i++) bytes[at++] = Math.round(Math.max(0, Math.min(1, a[i])) * 255);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    globalThis.localStorage?.setItem(AO_KEY(key), JSON.stringify({ n: ao.map((a) => a.length), d: btoa(bin) }));
+  } catch {
+    // hết chỗ lưu: lần sau tính lại, không sao
+  }
+}
+/**
+ * Tính sẵn bóng che khuất cho một loại máy bay (dựng thử rồi bỏ) khi máy rảnh, để lúc địch loại đó xuất hiện lần đầu
+ * không khựng. Trả về true nếu đã phải làm việc (đã có sẵn thì false).
+ */
+export function prepareAircraft(type, enemy = true) {
+  const key = `${type}:${enemy}`;
+  if (aoCache.has(key)) return false;
+  const m = aircraftModel(type, '#888', enemy);
+  m.traverse((o) => o.geometry?.dispose());
+  return true;
+}
+
 function bakeAO(g, key) {
   g.updateMatrixWorld(true);
   const meshes = [];
   g.traverse((o) => {
     if (o.isMesh && !o.material.transparent && !o.material.isMeshBasicMaterial) meshes.push(o);
   });
+  const counts = meshes.map((m) => m.geometry.attributes.position.count);
   let ao = aoCache.get(key);
-  if (!ao || ao.length !== meshes.length) {
+  if (!fits(ao, counts)) ao = loadAO(key, counts);
+  if (!fits(ao, counts)) {
     ao = computeAO(meshes);
-    aoCache.set(key, ao);
+    saveAO(key, ao);
   }
+  aoCache.set(key, ao);
   meshes.forEach((m, i) => {
     const geo = m.geometry;
     const a = ao[i];
