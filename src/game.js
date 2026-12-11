@@ -98,7 +98,7 @@ export const PICKUPS = {
 };
 const PICKUP = { life: 30, r: 45, pull: 170 };
 /** Tiếp tế tên lửa: còn ≤ low quả thì sau delay giây thả một kiện +n quả ngay phía trước; hai lần thả cách nhau ≥ gap giây. */
-export const RESUPPLY = { low: 1, delay: 6, gap: 20, n: 4, ahead: 550, life: 45 };
+export const RESUPPLY = { low: 1, delay: 6, gap: 20, n: 4, ahead: 900, life: 60, pull: 1.8, r: 1.7 };
 const DROP = { drone: 0.15, fighter: 0.3, bomber: 0.6, awacs: 1, carrier: 1, destroyer: 1, cruise: 0.1 };
 const ALLY_NAMES = ['Đại Bàng 2', 'Chim Ưng 3'];
 /** Câu bộ đàm (phụ đề). Tên đài và biệt danh đều hư cấu. */
@@ -1801,8 +1801,10 @@ function updatePickups(g, dt) {
     it.t += dt;
     const to = sub(p.pos, it.pos);
     const d = len(to);
-    if (d < PICKUP.pull * k) it.pos = add(it.pos, scale(norm(to), Math.min(d, (140 + p.speed) * dt)));
-    if (d < PICKUP.r * k) {
+    // kiện tiếp tế dù to, dễ thấy: vùng hút rộng hơn để bay lướt qua là nhặt được
+    const big = it.supply ? RESUPPLY.pull : 1;
+    if (d < PICKUP.pull * k * big) it.pos = add(it.pos, scale(norm(to), Math.min(d, (140 + p.speed) * dt)));
+    if (d < PICKUP.r * k * (it.supply ? RESUPPLY.r : 1)) {
       it.t = Infinity;
       if (it.kind === 'repair') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
       else if (it.kind === 'missile') p.missiles = Math.min(p.maxMissiles, p.missiles + (it.supply ? RESUPPLY.n : 2));
@@ -1833,7 +1835,7 @@ function updateResupply(g) {
   g.pickups.push({ id: g.nextId++, kind: 'missile', supply: true, life: RESUPPLY.life, pos, t: 0 });
   g.supplyLast = g.t;
   g.supplyAt = null;
-  radio(g, CMD, 'Tiếp tế tên lửa đã thả ngay phía trước, bay qua để nhặt.', 1);
+  radio(g, CMD, 'Tiếp tế tên lửa đã thả phía trước, theo khói cam và mũi tên vàng mà bay qua để nhặt.', 1);
 }
 
 // ---------- bộ đàm ----------

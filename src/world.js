@@ -414,11 +414,50 @@ export function createWorld(canvas) {
     const g = new THREE.Group();
     const c = new THREE.Color(...PICK_COL[it.kind]);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
-    glow.scale.setScalar(26);
+    glow.scale.setScalar(it.supply ? 38 : 26);
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     g.add(glow, ring);
     g.userData.glow = glow;
     g.userData.ring = ring;
+    if (it.supply) {
+      // Kiện tiếp tế thả dù: thùng hàng sọc vàng, dù tròn cam trắng, dây dù, và cột sáng vàng cao
+      // để thấy từ xa (như pháo hiệu đánh dấu bãi thả). Khói cam bốc từ thùng (xem chỗ cập nhật).
+      ring.scale.setScalar(2.2);
+      const crate = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 6), new THREE.MeshStandardMaterial({ color: '#4b5320', roughness: 0.8 }));
+      const band = new THREE.MeshStandardMaterial({ color: '#f2b705', roughness: 0.6, emissive: '#f2b705', emissiveIntensity: 0.4 });
+      for (const z of [-1.8, 1.8]) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(4.1, 3.1, 0.5), band);
+        b.position.z = z;
+        crate.add(b);
+      }
+      crate.add(box);
+      const chute = new THREE.Mesh(
+        new THREE.SphereGeometry(9, 16, 6, 0, Math.PI * 2, 0, Math.PI * 0.42),
+        new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: 0.9, side: THREE.DoubleSide, emissive: '#ff5a00', emissiveIntensity: 0.25 }),
+      );
+      chute.position.y = 14;
+      const lineMat = new THREE.LineBasicMaterial({ color: '#d9d9d9' });
+      const pts = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        pts.push(new THREE.Vector3(0, 1.5, 0), new THREE.Vector3(Math.cos(a) * 8.2, 14 + 9 * Math.cos(Math.PI * 0.42) - 0.3, Math.sin(a) * 8.2));
+      }
+      const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(4, 4, 1600, 8, 1, true),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.25), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      beam.position.y = -300; // cao 500 m trên kiện hàng, xuyên xuống tận mặt đất
+      // dù chở hàng nặng thật (G-11) rộng khoảng 30 m: phóng to cả thùng lẫn dù theo đúng tỉ lệ đó
+      const rig = new THREE.Group();
+      rig.add(crate, chute, lines);
+      rig.scale.setScalar(1.6);
+      g.add(rig, beam);
+      g.userData.crate = crate;
+      g.userData.chute = chute;
+      g.userData.beam = beam;
+    }
     return g;
   }
   const enemyFlame = makeFlameMat();
@@ -520,6 +559,7 @@ export function createWorld(canvas) {
   const rnd = Math.random;
   const SMOKE = [0.42, 0.42, 0.44];
   const DARK_SMOKE = [0.12, 0.12, 0.13];
+  const SUPPLY_SMOKE = [1.0, 0.5, 0.12];
   const DIRT = [0.33, 0.28, 0.21];
   const RED_SMOKE = [0.78, 0.14, 0.09];
   // Rung camera: biên độ (m) tắt dần, cộng dồn khi trúng đạn hay có vụ nổ gần.
@@ -1172,9 +1212,22 @@ export function createWorld(canvas) {
     sync(g.pickups, makePickup, (o, it) => {
       o.position.set(it.pos.x, it.pos.y + Math.sin(it.t * 2.2) * 2, it.pos.z);
       o.userData.ring.rotation.set(it.t * 1.3, it.t * 2.1, 0);
-      const fade = Math.min(1, (30 - it.t) / 3) * (it.t > 26 ? 0.5 + 0.5 * Math.sin(it.t * 18) : 1);
-      o.userData.glow.material.opacity = fade;
+      // mờ dần và nhấp nháy trong 4 giây cuối đời của vật phẩm (tiếp tế sống lâu hơn vật phẩm thường)
+      const life = it.life ?? 30;
+      const fade = Math.max(0, Math.min(1, (life - it.t) / 3)) * (it.t > life - 4 ? 0.5 + 0.5 * Math.sin(it.t * 18) : 1);
+      const pulse = it.supply ? 0.75 + 0.25 * Math.sin(it.t * 5) : 1;
+      o.userData.glow.material.opacity = fade * pulse;
       o.userData.ring.material.opacity = fade * 0.9;
+      if (o.userData.crate) {
+        // dù đung đưa nhẹ, cột sáng nhấp nháy; khói cam bốc lên và trôi theo gió
+        o.userData.crate.rotation.set(Math.sin(it.t * 1.3) * 0.08, it.t * 0.2, Math.sin(it.t * 1.7) * 0.08);
+        o.userData.chute.rotation.y = it.t * 0.2;
+        o.userData.beam.material.opacity = 0.45 * fade * pulse;
+        // pháo khói đánh dấu bãi thả: cột khói cam đặc bốc cao ~250 m, loe rộng dần, thấy từ vài km
+        if (fade > 0 && rnd() < dt * 14) {
+          smoke.emit({ x: o.position.x + (rnd() - 0.5) * 4, y: o.position.y - 2, z: o.position.z + (rnd() - 0.5) * 4, vx: 3 + rnd() * 4, vy: 26 + rnd() * 10, vz: (rnd() - 0.5) * 4, drag: 0.1, life: 14, size: 14, grow: 22, color: SUPPLY_SMOKE, alpha: 0.85 * fade });
+        }
+      }
     }, alive);
     // Xác tàu: nghiêng dần, chìm xuống, cháy và bốc khói.
     sync(g.wrecks, (w) => (w.ground ? Mo.groundModel(w.type, true) : Mo.shipModel(w.type)), (o, w) => {

@@ -1,7 +1,7 @@
 // HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
 
 import { INTRO_S, MISSIONS } from './campaign.js';
-import { ACE_NAMES, ARENA_R, ENEMY_LOCK, MODS, PERKS, STREAK_WINDOW, fwdOf, radarRange } from './game.js';
+import { ACE_NAMES, ARENA_R, ENEMY_LOCK, MODS, PERKS, RESUPPLY, STREAK_WINDOW, fwdOf, radarRange } from './game.js';
 import { ESCORTEES } from './war.js';
 import { add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
@@ -306,6 +306,10 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   for (const it of g.pickups) {
     const s = project(it.pos, w, h);
     const [col, sym] = PICK[it.kind];
+    if (it.supply) {
+      drawSupply(ctx, g, it, s, w, h, k);
+      continue;
+    }
     if (s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h) {
       if (Math.hypot(it.pos.x - p.pos.x, it.pos.z - p.pos.z) < 2500) edgeArrow(ctx, s, w, h, col, k);
       continue;
@@ -656,6 +660,14 @@ function drawObjectives(ctx, g, obj, k) {
     const { clock, d } = clockTo(p, obj.primary.pos);
     rows.push({ txt: t('➤ {name}: hướng {c} giờ · {dist} km', { name: enemyLabel(obj.primary), c: clock, dist: (d / 1000).toFixed(1) }), col: GOLD, bold: true });
   }
+  // Tiếp tế tên lửa: đếm ngược tới lúc thả, rồi chỉ hướng tới kiện hàng (nhấp nháy cho dễ để ý).
+  const sup = g.pickups.find((it) => it.supply);
+  if (sup) {
+    const { clock, d } = clockTo(p, sup.pos);
+    rows.push({ txt: t('➤ Tiếp tế tên lửa: hướng {c} giờ · {dist} km', { c: clock, dist: (d / 1000).toFixed(1) }), col: '#fbbf24', bold: true });
+  } else if (g.supplyAt != null && !g.over) {
+    rows.push({ txt: t('⏳ Tiếp tế tên lửa sẽ thả sau {s} giây', { s: Math.max(1, Math.ceil(g.supplyAt - g.t)) }), col: '#fbbf24' });
+  }
   if (!rows.length) return;
   // dòng dài (thường là mẹo) xuống dòng thay vì bị cắt, giữ trong 284 đơn vị
   const maxW = 284 * k;
@@ -778,7 +790,11 @@ function drawRadar(ctx, g, cx, cy, r, obj) {
   for (const m of g.missiles) if (m.enemy) dot(m.pos.x, m.pos.z, '#fff', 3);
   for (const a of g.allies) dot(a.pos.x, a.pos.z, ALLY, a.kind === 'escortee' ? 8 : 5);
   if (g.op?.kind === 'cas' && !g.op.over) dot(g.op.fx, g.op.fz, ALLY, 8);
-  for (const it of g.pickups) dot(it.pos.x, it.pos.z, PICK[it.kind][0], 4);
+  for (const it of g.pickups) {
+    // kiện tiếp tế: chấm to nhấp nháy, kẹp ở mép radar khi ở xa
+    if (it.supply) Math.floor(g.t * 4) % 2 === 0 && dot(it.pos.x, it.pos.z, PICK.missile[0], 9);
+    else dot(it.pos.x, it.pos.z, PICK[it.kind][0], 4);
+  }
   // mục tiêu chính: chấm vàng lớn nhấp nháy (vẫn hiện ở mép khi ngoài tầm radar)
   if (obj?.primary && Math.floor(g.t * 3) % 2 === 0) dot(obj.primary.pos.x, obj.primary.pos.z, GOLD, 10);
   ctx.fillStyle = GREEN;
@@ -891,6 +907,61 @@ function edgeArrow(ctx, s, w, h, col, k, big = false) {
   return { x, y, a };
 }
 
+
+/**
+ * Kiện tiếp tế tên lửa: khung vàng lớn nhấp nháy, nhãn và khoảng cách. Ngoài màn hình thì luôn có mũi tên lớn
+ * ở mép (không giới hạn tầm như vật phẩm thường) kèm nhãn, để người chơi biết quay về hướng nào.
+ */
+function drawSupply(ctx, g, it, s, w, h, k) {
+  const p = g.player;
+  const d = Math.hypot(it.pos.x - p.pos.x, it.pos.y - p.pos.y, it.pos.z - p.pos.z);
+  const col = '#fbbf24';
+  const blink = 0.6 + 0.4 * Math.sin(g.t * 8);
+  const dist = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
+  ctx.save();
+  ctx.globalAlpha = blink;
+  ctx.font = `800 ${10 * k}px ${FONT}`;
+  ctx.textAlign = 'center';
+  if (s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h) {
+    const a = edgeArrow(ctx, s, w, h, col, k * 1.4, true);
+    // nhãn lùi vào phía trong màn hình so với mũi tên
+    const lx = a.x - Math.cos(a.a) * 58 * k;
+    const ly = a.y - Math.sin(a.a) * 30 * k;
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillStyle = col;
+    for (const [txt, y] of [[t('TIẾP TẾ'), ly], [dist, ly + 12 * k]]) {
+      ctx.strokeText(txt, lx, y);
+      ctx.fillText(txt, lx, y);
+    }
+    ctx.restore();
+    return;
+  }
+  // khung ngắm bốn góc co lại khi tới gần, bên trong là hình thoi
+  const r = Math.max(14, Math.min(34, 9000 / Math.max(d, 1))) * k;
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2.5;
+  const c = r * 0.45;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    ctx.beginPath();
+    ctx.moveTo(s.x + sx * r, s.y + sy * (r - c));
+    ctx.lineTo(s.x + sx * r, s.y + sy * r);
+    ctx.lineTo(s.x + sx * (r - c), s.y + sy * r);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 2;
+  diamond(ctx, s.x, s.y, 8 * k);
+  // một dòng phía trên khung: phía dưới thường là máy bay của người chơi (kiện hàng nằm trên đường bay)
+  const label = `${t('TIẾP TẾ +{n} TL', { n: RESUPPLY.n })} · ${dist}`;
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+  ctx.strokeText(label, s.x, s.y - r - 7 * k);
+  ctx.fillStyle = col;
+  ctx.fillText(label, s.x, s.y - r - 7 * k);
+  ctx.restore();
+}
 
 /** Tốc độ (trái) và độ cao (phải) cạnh tâm ngắm; kiểu 'box' đóng khung như HUD phương Tây, kèm số Mach. */
 function drawReadouts(ctx, p, aim, k, HS) {

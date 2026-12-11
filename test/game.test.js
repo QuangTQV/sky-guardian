@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA_R, BONUS, MISSION_CYCLE, PERKS, choosePerk, continueRun, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
+import { ARENA_R, BONUS, MISSION_CYCLE, PERKS, RESUPPLY, choosePerk, continueRun, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
 import { AIRCRAFT, AIRCRAFT_ORDER } from '../src/aircraft.js';
 import { DEG, add, forwardOf, scale, v3, wrapAngle, yawPitchOf, rotateToward, angleBetween } from '../src/math.js';
 
@@ -819,7 +819,7 @@ test('sắp hết tên lửa thì chỉ huy thả tiếp tế phía trước, ba
   assert.ok(g.radio?.text.includes('Tiếp tế'));
   // nằm phía trước, trên đường bay
   const f = { x: box.pos.x - p.pos.x, z: box.pos.z - p.pos.z };
-  assert.ok(Math.hypot(f.x, f.z) < 700);
+  assert.ok(Math.hypot(f.x, f.z) < RESUPPLY.ahead + 150);
   p.missiles = 0;
   p.pos = { ...box.pos };
   run(g, 0.1);
