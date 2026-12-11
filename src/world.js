@@ -758,6 +758,8 @@ export function createWorld(canvas) {
   const tmp2 = new THREE.Vector3();
   const tmp3 = new THREE.Vector3();
   const Y5 = new THREE.Vector3(0, 5, 0);
+  /** Hệ số khoảng lùi camera bám đuôi (người chơi thu phóng). */
+  let chaseZoom = 1;
   let chaseOn = false;
   const tmp = new THREE.Vector3();
   const up = new THREE.Vector3();
@@ -1309,7 +1311,8 @@ export function createWorld(canvas) {
     // camera đuổi theo vị trí, độ trễ (≈ vận tốc × dt / 2) đổi theo từng khung hình và máy bay giật trên màn hình.
     const pp = tmp2.set(p.pos.x, p.pos.y, p.pos.z);
     // Khoảng lùi gồm cả phần tụt theo tốc độ (≈ vận tốc / 7) mà cách cũ tạo ra, để khung hình giữ như trước.
-    const wantOff = tmp.copy(fwd).multiplyScalar(-21 - p.speed * 0.173).add(Y5);
+    // chaseZoom: người chơi thu phóng (nhỏ hơn 1 là kéo camera lại gần máy bay)
+    const wantOff = tmp.copy(fwd).multiplyScalar((-21 - p.speed * 0.173) * chaseZoom).addScaledVector(Y5, Math.sqrt(chaseZoom));
     if (!wasChase) camOff.subVectors(camPos, pp);
     if (g.t < 0.1 || dt === 0) camOff.copy(wantOff);
     else camOff.lerp(wantOff, 1 - Math.exp(-dt * 7));
@@ -1769,6 +1772,8 @@ export function createWorld(canvas) {
     get playerModel() { return playerModel; },
     get view() { return view; },
     setView(v) { view = v === 'cockpit' ? 'cockpit' : 'chase'; },
+    get chaseZoom() { return chaseZoom; },
+    set chaseZoom(z) { chaseZoom = Math.max(0.5, Math.min(2.4, z)); },
     get killCamOn() { return !!kc; },
     get lost() { return lost; },
     /** đang biên dịch shader cho trận mới: chưa vẽ, main.js chưa chạy đồng hồ trận */

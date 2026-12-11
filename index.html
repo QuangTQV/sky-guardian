@@ -27,6 +27,8 @@
 
     <button id="pauseBtn" class="hud-btn hidden" aria-label="Tạm dừng">❚❚</button>
     <button id="viewBtn" data-dyn class="hud-btn view hidden" aria-label="Đổi góc nhìn (phím V)">👁</button>
+    <button id="zoomInBtn" class="hud-btn zoom zin hidden" aria-label="Phóng to máy bay">＋</button>
+    <button id="zoomOutBtn" class="hud-btn zoom zout hidden" aria-label="Thu nhỏ máy bay">−</button>
     <aside id="keyHelp" class="key-help hidden" aria-label="Bảng phím">
       <div class="key-head">Phím điều khiển <small>H để ẩn</small></div>
       <table class="keytable">
@@ -53,6 +55,10 @@
     </div>
 
     <section id="start" class="screen start">
+      <div class="hangar-zoom">
+        <button data-zoom="1" aria-label="Phóng to máy bay">＋</button>
+        <button data-zoom="-1" aria-label="Thu nhỏ máy bay">−</button>
+      </div>
       <div class="panel">
         <header class="brand">
           <div>
@@ -246,6 +252,7 @@
       <p id="overTip" data-dyn class="tip"></p>
       <div class="actions row">
         <button id="nextMissionBtn" data-dyn class="btn primary hidden"></button>
+        <button id="continueBtn" class="btn primary hidden">▶ Chơi tiếp</button>
         <button id="againBtn" data-dyn class="btn primary">Bay lại</button>
         <button id="homeBtn" data-dyn class="btn">Đổi máy bay</button>
       </div>

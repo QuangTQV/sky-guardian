@@ -151,6 +151,10 @@ There are 11 story missions set in the fictional Lam Hai Archipelago, fighting t
 
 Clearing a wave gives bonus points, restores 30% health and reloads your missiles.
 
+**Continue after a loss:** on the game-over screen, tap **▶ Continue** to respawn over the base with full health and missiles and replay the wave you lost. Your score goes back to what it was when that wave started, and a destroyed base is repaired to 50%. In campaign missions this replays the failed wave instead of the whole mission.
+
+**Zoom:** in flight, the **＋ / −** buttons next to 👁 move the chase camera closer or farther. In the aircraft selection screen, use the ＋ / − buttons at the bottom left, pinch with two fingers, or scroll the mouse wheel. Both settings are remembered.
+
 ### The living battlefield
 
 - **The background front:** in every wave, distant islands are at war. Black smoke columns rise, artillery flashes (the boom arrives late with distance), and radio calls from other squadrons and units come in now and then.

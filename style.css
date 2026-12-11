@@ -482,3 +482,26 @@ body:not(.touch) .touch-only, body:not(.gyro) .gyro-only { display: none !import
 /* Chọn bản đồ ở nhà chứa máy bay */
 .map-pick { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .map-pick small { font-size: 11px; color: #9fb7cc; max-width: 420px; text-align: center; }
+
+/* Thu phóng máy bay: hai nút cạnh nút góc nhìn khi bay, và góc trái dưới ở màn chọn máy bay. */
+.hud-btn.zoom { font-size: 18px; }
+.hud-btn.zin { right: calc(max(10px, env(safe-area-inset-right)) + 104px); }
+.hud-btn.zout { right: calc(max(10px, env(safe-area-inset-right)) + 156px); }
+.hangar-zoom {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+  z-index: 2;
+}
+.hangar-zoom button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.55);
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+}

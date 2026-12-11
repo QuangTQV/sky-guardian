@@ -874,4 +874,8 @@ export const EN = {
   "Nhiều mây": "Overcast",
   "Mưa": "Rain",
   "Giông bão": "Thunderstorm",
+  "Phóng to máy bay": "Zoom in",
+  "Thu nhỏ máy bay": "Zoom out",
+  "▶ Chơi tiếp": "▶ Continue",
+  "Chơi tiếp: đánh lại đợt {wave}": "Continue: replaying wave {wave}",
 };

@@ -540,6 +540,46 @@ function gameOver(g) {
   g.events.push({ type: 'over' });
 }
 
+/**
+ * Chơi tiếp sau khi thua: hồi sinh trên căn cứ (đầy máu, đầy tên lửa), căn cứ bị phá thì sửa lại một nửa,
+ * đánh lại từ đầu đợt vừa thua; điểm quay về mốc đầu đợt đó. Không áp dụng cho màn luyện hạ cánh hay nhiệm vụ đã thắng.
+ */
+export function continueRun(g) {
+  if (!g.over || g.mode === 'landing' || g.story?.won || g.overReason === 'victory') return false;
+  const p = g.player;
+  const s = g.pstats;
+  g.over = false;
+  g.overReason = null;
+  g.continues = (g.continues ?? 0) + 1;
+  if (g.waveScore != null) g.score = g.waveScore;
+  g.enemies = [];
+  g.allies = [];
+  g.missiles = [];
+  g.flares = [];
+  g.tracers = [];
+  g.pickups = [];
+  g.op = null;
+  g.choice = null;
+  g.cine = null;
+  g.landing = null;
+  g.pendingLand = false;
+  g.pendingTrap = false;
+  g.escortBroke = false;
+  g.base.hp = Math.max(g.base.hp, Math.round(g.base.max * 0.5));
+  Object.assign(p, {
+    pos: v3(0, 900, 600), yaw: 0, pitch: 0, bank: 0, rollRate: 0, pitchRate: 0, levelRate: 0, speed: s.cruise,
+    hp: p.maxHp, missiles: p.maxMissiles, boost: 1, boosting: false, man: null, manCd: 0, firing: false,
+    lock: { target: null, t: 0, locked: false },
+  });
+  g.lowSaid = false;
+  g.supplyAt = null;
+  g.wave = Math.max(0, g.wave - 1);
+  g.nextWaveAt = g.t + 3;
+  toast(g, 'Chơi tiếp: đánh lại đợt {wave}', 'good', { wave: g.wave + 1 });
+  g.events.push({ type: 'continue' });
+  return true;
+}
+
 // ---------- vũ khí người chơi ----------
 
 /** Mục tiêu gần tâm ngắm nhất trong một hình nón phía trước. */
@@ -1467,6 +1507,8 @@ function updateWaves(g) {
   if (g.nextWaveAt != null && g.t >= g.nextWaveAt) {
     g.nextWaveAt = null;
     g.wave += 1;
+    // điểm lúc vào đợt: chơi tiếp sau khi thua thì quay về mốc này
+    g.waveScore = g.score;
     const w = g.story ? storyWave(g, g.wave) : waveSpec(g.wave);
     g.mission = w.type;
     const more = g.mod === 'swarm' ? 1.5 : 1;

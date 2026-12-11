@@ -3,7 +3,7 @@
 import { EPILOGUE, MISSIONS, STORY_KEY, nextMission, saveStars, starText, starsFor, totalStars } from './campaign.js';
 import { createPacer } from './pacing.js';
 import { TUTORIAL_KEY, createTutorial, tutorialHint, updateTutorial } from './tutorial.js';
-import { MODS, PERKS, choosePerk, createGame, step } from './game.js';
+import { MODS, PERKS, choosePerk, continueRun, createGame, step } from './game.js';
 import { EMPTY_CAREER, addRun, rankOf, gradeOf, GRADES } from './career.js';
 import { REWARD, applyRun, contractsFor, freshState } from './contracts.js';
 import { createWorld } from './world.js';
@@ -130,7 +130,52 @@ syncView();
 $('viewBtn').addEventListener('click', (e) => {
   e.stopPropagation();
   toggleView();
+  syncZoomBtns();
 });
+
+// ---------- thu phóng máy bay: camera bám đuôi khi bay, camera nhà chứa ở màn chọn máy bay ----------
+const ZOOM_KEY = 'sky-guardian:zoom';
+const HZOOM_KEY = 'sky-guardian:hangarZoom';
+world.chaseZoom = Number(localStorage.getItem(ZOOM_KEY)) || 1;
+world.hangarView.dist = Math.max(0.85, Math.min(3.2, Number(localStorage.getItem(HZOOM_KEY)) || world.hangarView.dist));
+/** dir > 0: phóng to (camera lại gần), dir < 0: thu nhỏ; số lẻ cho chuột lăn / chụm hai ngón. */
+function zoomBy(dir) {
+  if (game && !game.over) {
+    world.chaseZoom *= 1.2 ** -dir;
+    localStorage.setItem(ZOOM_KEY, world.chaseZoom.toFixed(3));
+  } else if (!game) {
+    world.hangarView.dist = Math.max(0.85, Math.min(3.2, world.hangarView.dist * 1.15 ** -dir));
+    localStorage.setItem(HZOOM_KEY, world.hangarView.dist.toFixed(3));
+  }
+}
+function syncZoomBtns(on = running) {
+  const show = on && world.view !== 'cockpit';
+  $('zoomInBtn').classList.toggle('hidden', !show);
+  $('zoomOutBtn').classList.toggle('hidden', !show);
+}
+for (const [id, dir] of [['zoomInBtn', 1], ['zoomOutBtn', -1]]) {
+  $(id).addEventListener('click', (e) => {
+    e.stopPropagation();
+    zoomBy(dir);
+  });
+}
+for (const b of document.querySelectorAll('[data-zoom]')) b.addEventListener('click', () => zoomBy(Number(b.dataset.zoom)));
+// chuột lăn: trên cảnh 3D (không phải trên bảng chữ cuộn được)
+const onScene = (el) => el === $('game') || el === $('hud') || el?.id === 'start';
+addEventListener('wheel', (e) => {
+  if (!onScene(e.target)) return;
+  e.preventDefault();
+  zoomBy(-Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 100));
+}, { passive: false });
+// chụm / dang hai ngón ở màn chọn máy bay
+let pinch = null;
+addEventListener('touchmove', (e) => {
+  if (game || e.touches.length !== 2 || !onScene(e.target)) return (pinch = null);
+  const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  if (pinch) zoomBy(Math.log(d / pinch) / Math.log(1.15));
+  pinch = d;
+}, { passive: true });
+addEventListener('touchend', () => (pinch = null));
 const audio = createAudio();
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 // sinh sẵn âm thanh khi trình duyệt rảnh (sau khi màn chọn máy bay đã hiện)
@@ -343,6 +388,7 @@ function start(selected = 'touch') {
   show(null);
   $('pauseBtn').classList.remove('hidden');
   $('viewBtn').classList.remove('hidden');
+  syncZoomBtns();
   $('controls').classList.remove('hidden');
   last = performance.now();
   // thời tiết xấu: báo ngay đầu trận để người chơi hiểu vì sao trời tối, máy bay bị xô
@@ -735,10 +781,14 @@ const OVER_TITLE = {
 function gameOver() {
   $('pauseBtn').classList.add('hidden');
   $('viewBtn').classList.add('hidden');
+  syncZoomBtns(false);
   const training = game.mode === 'landing';
   for (const el of document.querySelectorAll('[data-camp]')) el.classList.toggle('hidden', training);
   for (const el of document.querySelectorAll('[data-train]')) el.classList.toggle('hidden', !training);
-  if (training) return trainingOver();
+  if (training) {
+    $('continueBtn').classList.add('hidden');
+    return trainingOver();
+  }
   const score = game.score;
   // Thử thách hằng ngày có bảng điểm riêng trong ngày.
   const dailyRun = !!game.mod;
@@ -768,6 +818,9 @@ function gameOver() {
   $('overStory').classList.toggle('hidden', !st);
   $('nextMissionBtn').classList.add('hidden');
   $('againBtn').textContent = t(st ? 'Thử lại' : 'Bay lại');
+  // thua giữa chừng: chơi tiếp từ đầu đợt vừa thua thay vì bay lại từ đầu
+  const canGoOn = !game.story?.won && game.overReason !== 'victory';
+  $('continueBtn').classList.toggle('hidden', !canGoOn);
   $('homeBtn').textContent = t(st ? 'Danh sách nhiệm vụ' : 'Đổi máy bay');
   if (st) {
     const p = game.player;
@@ -797,18 +850,24 @@ function gameOver() {
       $('againBtn').classList.remove('primary');
     } else $('againBtn').classList.add('primary');
   } else $('againBtn').classList.add('primary');
+  if (canGoOn) $('againBtn').classList.remove('primary');
   $('overScore').textContent = score;
   $('overWave').textContent = game.wave;
   $('overKills').textContent = game.kills;
   $('overBest').textContent = isBest ? (dailyRun ? t('Điểm cao nhất của thử thách hôm nay!') : '') : t(dailyRun ? 'Điểm cao hôm nay: {n}' : 'Điểm cao nhất: {n}', { n: best });
   // nhiệm vụ hằng ngày: cộng ván này, nhiệm vụ nào xong thì thưởng thêm điểm kinh nghiệm
   const ty = game.tally;
-  const cr = applyRun(getContracts(), today(), {
+  // Đã chơi tiếp sau lần thua trước: chỉ cộng phần làm thêm từ lần đó, không tính trùng.
+  const now = {
     kills: game.kills, gun: ty.gun, missile: ty.missile, low: ty.low, ace: ty.ace, ground: ty.ground,
-    dodges: game.dodges, wave: game.wave, streak: game.bestStreak, bonus: game.bonusDone, landings: game.landings ?? 0,
-  });
+    dodges: game.dodges, bonus: game.bonusDone, landings: game.landings ?? 0, score,
+  };
+  const was = game.counted ?? {};
+  const fresh = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, Math.max(0, v - (was[k] ?? 0))]));
+  game.counted = { ...now, score: Math.max(score, was.score ?? 0) };
+  const cr = applyRun(getContracts(), today(), { ...fresh, wave: game.wave, streak: game.bestStreak });
   localStorage.setItem(CONTRACTS_KEY, JSON.stringify(cr.state));
-  const run = addRun(getCareer(), { score: score + cr.xp, kills: game.kills, wave: game.wave });
+  const run = addRun(getCareer(), { score: fresh.score + cr.xp, kills: fresh.kills, wave: game.wave });
   localStorage.setItem(CAREER_KEY, JSON.stringify(run.career));
   const r = run.after;
   $('overRank').textContent = r.index > run.before.index
@@ -919,6 +978,7 @@ function home() {
   audio.resume();
   $('pauseBtn').classList.add('hidden');
   $('viewBtn').classList.add('hidden');
+  syncZoomBtns(false);
   $('controls').classList.add('hidden');
   renderCard();
   show('start');
@@ -1098,6 +1158,21 @@ $('pauseBtn').addEventListener('click', pause);
 $('resumeBtn').addEventListener('click', resume);
 $('quitBtn').addEventListener('click', home);
 $('againBtn').addEventListener('click', play);
+$('continueBtn').addEventListener('click', () => {
+  if (!game || !continueRun(game)) return;
+  enterFullscreen();
+  input.reset();
+  if (input.getGyro()) input.calibrate();
+  perkShown = false;
+  running = true;
+  paused = false;
+  show(null);
+  $('pauseBtn').classList.remove('hidden');
+  $('viewBtn').classList.remove('hidden');
+  syncZoomBtns();
+  $('controls').classList.remove('hidden');
+  last = performance.now();
+});
 $('homeBtn').addEventListener('click', () => {
   const wasStory = storyIdx != null;
   home();

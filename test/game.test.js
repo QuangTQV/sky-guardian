@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA_R, BONUS, MISSION_CYCLE, PERKS, choosePerk, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
+import { ARENA_R, BONUS, MISSION_CYCLE, PERKS, choosePerk, continueRun, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
 import { AIRCRAFT, AIRCRAFT_ORDER } from '../src/aircraft.js';
 import { DEG, add, forwardOf, scale, v3, wrapAngle, yawPitchOf, rotateToward, angleBetween } from '../src/math.js';
 
@@ -857,4 +857,30 @@ test('nghiêng cánh rồi kéo cần thì siết vòng rẽ (như tiêm kích t
   // con quay: đang nghiêng cánh, ngả máy về phía mình cũng siết vòng rẽ
   const gyroPull = turned({ stickX: 1, stickY: 0, tiltPitch: 0.8, manY: 0 });
   assert.ok(gyroPull.turn > bankOnly.turn * 1.2);
+});
+
+test('thua rồi bấm chơi tiếp: hồi sinh đầy máu, đầy tên lửa, đánh lại đúng đợt vừa thua, điểm về mốc đầu đợt', () => {
+  const g = createGame({ plane: 'f16', seed: 7 });
+  g.player.pos.y = 1500;
+  run(g, 8);
+  assert.equal(g.wave, 1);
+  const s0 = g.waveScore;
+  g.score += 500;
+  g.player.missiles = 0;
+  g.player.pos.y = 0; // đâm xuống biển
+  run(g, 0.1);
+  assert.ok(g.over);
+  assert.ok(continueRun(g));
+  assert.ok(!g.over);
+  assert.equal(g.player.hp, g.player.maxHp);
+  assert.equal(g.player.missiles, g.player.maxMissiles);
+  assert.equal(g.score, s0);
+  assert.equal(g.enemies.length, 0);
+  run(g, 4);
+  assert.equal(g.wave, 1, 'đánh lại đợt 1');
+  assert.ok(g.enemies.length > 0);
+  // màn luyện hạ cánh thì không có chơi tiếp
+  const l = createGame({ mode: 'landing', level: 0 });
+  l.over = true;
+  assert.equal(continueRun(l), false);
 });
