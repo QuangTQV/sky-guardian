@@ -201,8 +201,8 @@ vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
          + (vec2(vnoise(q2 + 3.1), vnoise(q2 + 41.7)) - 0.5) * 0.6
          + (vec2(vnoise(q3 + 9.4), vnoise(q3 + 23.9)) - 0.5) * 0.35;
   // xoáy cuộn ngang nhiều hơn dọc (khí phụt đi thẳng, rối chủ yếu theo chiều ngang luồng)
-  vec2 off = (dir * n.x * 0.6 + vec2(-dir.y, dir.x) * n.y) * s * 0.75 * m * uHazeK;
-  shim += (vnoise(q2 * 0.7 + 5.5) - 0.5) * m * uHazeK * 0.12;
+  vec2 off = (dir * n.x * 0.6 + vec2(-dir.y, dir.x) * n.y) * s * 1.2 * m * uHazeK;
+  shim += (vnoise(q2 * 0.7 + 5.5) - 0.5) * m * uHazeK * 0.16;
   return off / asp;
 }
 

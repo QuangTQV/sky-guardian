@@ -918,7 +918,8 @@ export function createWorld(canvas) {
     playerModel.visible = !g.over;
     overlayOn = false;
     setFlames(flames, p.boosting ? 1 : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
-    hazeK = g.over ? 0 : p.boosting ? 1 : 0.55;
+    // bật buồng đốt: luồng nóng hơn hẳn, rung mạnh gần gấp đôi lúc bay thường
+    hazeK = g.over ? 0 : p.boosting ? 1.25 : 0.6;
     // Nhoè tốc độ ở mép màn hình khi tăng tốc (tắt trong cảnh dàn dựng).
     const fast = !g.cine && !g.over && p.boosting ? Math.min(1, Math.max(0, (p.speed - g.spec.stats.cruise) / (g.spec.stats.max - g.spec.stats.cruise + 1))) : 0;
     speedBlur += (fast - speedBlur) * Math.min(1, dt * 3);
@@ -1046,6 +1047,9 @@ export function createWorld(canvas) {
 
     updateNukeFx(g, dt);
     const inside = view === 'cockpit' && !g.over;
+    // mặt phẳng cắt gần: trong buồng lái cần sát mắt (0,5 m); các góc nhìn khác để 2 m cho độ sâu chính xác hơn
+    // 4 lần ở xa, nếu không mép bờ đảo và mặt biển cách vài km giành nhau hiện (nhấp nháy)
+    camera.near = inside ? 0.5 : 2;
     for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor' || m.userData.part === 'hud') m.visible = !inside || !!g.cine || !!kc;
     const wasChase = chaseOn;
     chaseOn = false;

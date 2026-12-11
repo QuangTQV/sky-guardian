@@ -57,14 +57,23 @@ export function createCity(isl, height, U, { seed = 21 } = {}) {
   // mặt tường: lưới cửa sổ (tầng 3,5 m, ô 3,2 m); mái: tối hơn, không cửa
   float wall = 1.0 - step(0.6, abs(vCityN.y));
   vec2 f = vec2(abs(vCityN.x) > abs(vCityN.z) ? vCityW.z : vCityW.x, vCityW.y);
-  vec2 cell = floor(f / vec2(3.2, 3.5));
-  vec2 q = fract(f / vec2(3.2, 3.5));
-  float win = wall * step(0.18, q.x) * step(q.x, 0.82) * step(0.22, q.y) * step(q.y, 0.78);
+  vec2 g = f / vec2(3.2, 3.5);
+  vec2 cell = floor(g);
+  vec2 q = fract(g);
+  // khử răng cưa: mép ô cửa mềm theo cỡ điểm ảnh; ở xa (ô cửa nhỏ hơn ~2 điểm ảnh) thay lưới bằng màu trung bình
+  // của nó, nếu không các ô cửa nhỏ hơn điểm ảnh sẽ nhấp nháy khi camera di chuyển
+  vec2 fw = fwidth(g);
+  float winNear = 1.0 - smoothstep(0.2, 0.5, max(fw.x, fw.y));
+  vec2 e = fw * 0.75 + 1e-4;
+  vec2 box = smoothstep(vec2(0.18, 0.22) - e, vec2(0.18, 0.22) + e, q) * (1.0 - smoothstep(vec2(0.82, 0.78) - e, vec2(0.82, 0.78) + e, q));
+  float winSharp = wall * box.x * box.y;
+  float win = mix(wall * 0.36, winSharp, winNear);
   float h = cityHash(vec3(cell, floor(vCityW.x * 0.02) + floor(vCityW.z * 0.02) * 7.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.32, 0.38, 0.45), win);
   diffuseColor.rgb *= mix(0.72, 1.0, wall);
-  // đèn trong nhà: ban ngày vài ô, chạng vạng gần nửa; nhà đổ nát (màu gần đen) thì tắt
-  float lit = win * step(h, 0.08 + uNight * 0.42) * step(0.12, vColor.r);
+  // đèn trong nhà: ban ngày vài ô, chạng vạng gần nửa; nhà đổ nát (màu gần đen) thì tắt. Ở xa: độ sáng trung bình.
+  float share = 0.08 + uNight * 0.42;
+  float lit = mix(wall * 0.36 * share, winSharp * step(h, share), winNear) * step(0.12, vColor.r);
   totalEmissiveRadiance += vec3(1.0, 0.78, 0.45) * lit * (0.6 + uNight * 2.2);
   roughnessFactor = mix(roughnessFactor, 0.25, win);`);
   };
