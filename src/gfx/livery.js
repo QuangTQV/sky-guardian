@@ -29,8 +29,9 @@ export const LIVERY = {
   // F-22: hai tông xám mờ kiểu "ghost", sơn có ánh kim nhẹ
   f22: { pattern: 1, c: ['#7d8489', '#686f74'], under: '#7d8489', scale: 3.2, metal: 0.2, rough: 0.48, soft: 1 },
   // F-35: xám sẫm một màu (FS 36170), lớp phủ hấp thụ radar
-  f35: { pattern: 0, c: ['#5f6569'], under: '#64696d', rough: 0.5, ram: 1 },
-  f35b: { pattern: 0, c: ['#5f6569'], under: '#64696d', rough: 0.5, ram: 1 },
+  // lớp phủ có hạt kim loại: rất mờ nhưng hơi ánh kim dưới nắng (không bóng kiểu nhựa); băng che mép tấm răng cưa
+  f35: { pattern: 0, c: ['#5a6064'], under: '#5f6468', rough: 0.6, metal: 0.3, ram: 1, tape: 1 },
+  f35b: { pattern: 0, c: ['#5a6064'], under: '#5f6468', rough: 0.6, metal: 0.3, ram: 1, tape: 1 },
   // Su-57: ngụy trang ô vuông số xanh xám
   su57: { pattern: 3, c: ['#8695a1', '#5d6c78', '#aeb9c2', '#47545f'], under: '#a9b4bd', scale: 3, rough: 0.5 },
   // Gripen C: xám trung bình một màu, sống lưng sẫm hơn
@@ -91,6 +92,7 @@ uniform float uPanelTone;
 uniform float uPanelK;
 uniform float uWeather;
 uniform float uRam;
+uniform float uTape;
 float lvHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float lvNoise(vec2 p) {
   vec2 i = floor(p);
@@ -195,6 +197,33 @@ vec4 lvPanel(vec2 q, vec2 size, float seed) {
   float rivFade = 1.0 - smoothstep(0.02, 0.05, max(fw.x * size.x, fw.y * size.y));
   return vec4(max(max(lRow, lFrame), lHatch * 0.7) * fade, riv * rivFade, lvHash(c * 3.1 + seed * 0.37), f.x);
 }
+// Băng che mép tấm (máy bay tàng hình kiểu F-35): mỗi nắp, cửa được dán / trét vật liệu hấp thụ radar dọc mép, mép
+// ngoài cắt răng cưa để sóng radar không dội về một hướng. Nhìn ngoài đời là các dải sáng hơn, hơi bóng hơn lớp phủ
+// chính, viền zic zắc. Cùng lưới tấm với lvPanel; trả về độ phủ 0..1.
+float lvTape(vec2 q, vec2 size, float seed) {
+  vec2 s = q / size;
+  float row = floor(s.y);
+  s.x += lvHash(vec2(row, seed)) * 0.73;
+  vec2 c = floor(s);
+  vec2 f = fract(s);
+  vec2 dm = min(f, 1.0 - f) * size;                  // khoảng cách (m) tới mép tấm theo hai phương
+  float has = step(0.3, lvHash(c * 2.3 + seed + 1.0)); // phần lớn tấm có băng
+  float keep = step(0.3, lvHash(c + seed));          // đường khung ngang có thật (khớp lvPanel)
+  // răng cưa: bề rộng băng dao động 3-8 cm theo hình tam giác, bước 14 cm
+  float zx = abs(fract(q.x / 0.14) - 0.5) * 2.0;
+  float zy = abs(fract(q.y / 0.14) - 0.5) * 2.0;
+  float bRow = 0.03 + 0.05 * zx;
+  float bCol = 0.03 + 0.05 * zy;
+  float aa = max(fwidth(dm.y), 1e-4) * 1.5;
+  float tRow = 1.0 - smoothstep(bRow, bRow + aa, dm.y);
+  float tCol = keep * (1.0 - smoothstep(bCol, bCol + aa, dm.x));
+  // xa quá (răng cưa nhỏ hơn điểm ảnh) thì mờ dần thành dải mảnh nhạt
+  float fade = 1.0 - smoothstep(0.02, 0.08, max(fwidth(q.x), fwidth(q.y)));
+  return has * max(tRow, tCol) * mix(0.35, 1.0, fade);
+}
+float lvTapes(vec3 p, vec3 w) {
+  return lvTape(p.zy, vec2(2.1, 0.75), 1.0) * w.x + lvTape(p.zx, vec2(1.8, 1.1), 7.0) * w.y + lvTape(p.yx, vec2(0.7, 0.9), 13.0) * w.z;
+}
 vec4 lvPanels(vec3 p, vec3 w) {
   return lvPanel(p.zy, vec2(2.1, 0.75), 1.0) * w.x + lvPanel(p.zx, vec2(1.8, 1.1), 7.0) * w.y + lvPanel(p.yx, vec2(0.7, 0.9), 13.0) * w.z;
 }
@@ -254,7 +283,7 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null, ow
     uSpine: { value: liv.spine ?? 0 }, uRear: { value: rear }, uTipY: { value: liv.accent ? tipY : 0 },
     uPanelTone: { value: liv.panelTone ?? 1 },
     // lớp phủ hấp thụ radar (máy bay tàng hình) che bớt đường ghép tấm
-    uPanelK: { value: liv.coat || liv.ram ? 0.45 : 1 }, uRam: { value: liv.ram ?? 0 }, uTile: { value: 1 / TILE },
+    uPanelK: { value: liv.coat || liv.ram ? 0.45 : 1 }, uRam: { value: liv.ram ?? 0 }, uTape: { value: liv.tape ?? 0 }, uTile: { value: 1 / TILE },
     // mức phong hoá: vỏ kim loại trần và lớp phủ tàng hình được bảo dưỡng kỹ thì nhẹ hơn
     uWeather: { value: liv.weather ?? (liv.metal > 0.5 ? 0.5 : liv.coat ? 0.6 : liv.ram ? 0.8 : 1) },
     uMarks: { value: marks ? 1 : 0 },
@@ -302,15 +331,17 @@ export function liveryMaterial(key, liv, { rear = 99, tipY = 0, marks = null, ow
   vec3 lvDirt = mix(vec3(1.0), vec3(0.8, 0.77, 0.72), clamp(lvStreak * 0.55 + lvGrime * 0.45, 0.0, 1.0) * uWeather);
   diffuseColor.rgb *= liveryColor(vTriPos, triN, triW) * lvGroove * lvTone * lvDirt;
   // lớp phủ hấp thụ radar (F-35): mờ, loang từng mảng đậm nhạt vì mỗi lần sửa dùng mẻ vật liệu khác nhau
-  float lvRam = uRam * (lvFbm(vTriPos.zx * 0.35 + vTriPos.y * 0.2 + 21.0) - 0.5);
+  // hai thang loang: mảng lớn (mẻ sơn khác nhau) và vết dặm nhỏ
+  float lvRam = uRam * (lvFbm(vTriPos.zx * 0.35 + vTriPos.y * 0.2 + 21.0) - 0.5 + (lvFbm(vTriPos.zx * 1.6 + vTriPos.y * 1.1 + 5.0) - 0.5) * 0.4);
   float lvRamP = uRam * (lvPg.z - 0.5);
-  diffuseColor.rgb *= 1.0 + lvRam * 1.6 + lvRamP * 0.22;`)
+  float lvTp = uTape > 0.0 ? lvTapes(vTriPos, triW) * uTape : 0.0;
+  diffuseColor.rgb *= (1.0 + lvRam * 1.45 + lvRamP * 0.3) * (1.0 + lvTp * 0.32);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   // độ nhám loang lổ: vết tay, vết lau, chỗ mòn; bẩn thì nhám hơn, tấm sơn dặm mới thì mịn hơn
   float lvSmudge = lvFbm(vec2(vTriPos.x * 1.7 + vTriPos.y * 2.3, vTriPos.z * 1.9) + 9.0) - 0.5;
   roughnessFactor = clamp(roughnessFactor + (1.0 - lvDet.r) * 0.15 + lvPg.x * 0.25 * uPanelK - lvPg.y * 0.1 * uPanelK + (lvDet.g - 0.5) * 0.1
     + (lvSmudge * 0.28 + lvGrime * 0.1 + lvStreak * 0.06 - lvPatch * 0.1) * uWeather
-    + lvRam * 1.0 - lvRamP * 0.16, 0.05, 1.0);`)
+    + lvRam * 1.0 - lvRamP * 0.16 - lvTp * 0.3, 0.05, 1.0);`)
       .replace('#include <normal_fragment_maps>', `
   {
     vec3 tX = texture2D(normalMap, uvX).xyz * 2.0 - 1.0;
