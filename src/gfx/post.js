@@ -185,24 +185,24 @@ vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
   vec2 p = (uv - A) * asp;
   float along = dot(p, dir);
   float t = clamp(along / L, 0.0, 1.0);
-  float w = uHazeW * (1.3 + t * 5.0);
+  float w = uHazeW * (1.5 + t * 6.0);
   float side = dot(p, vec2(-dir.y, dir.x));
   // lõi nóng hơn mép; đoạn đầu sát miệng phụt mạnh nhất rồi nguội theo hàm mũ
-  float m = exp(-side * side / (w * w)) * exp(-t * 1.5) * smoothstep(-uHazeW, uHazeW * 0.5, along);
+  float m = exp(-side * side / (w * w)) * exp(-t * 1.2) * smoothstep(-uHazeW, uHazeW * 0.5, along);
   if (m < 0.015) return vec2(0.0);
   float s = max(uHazeW, 0.003);
   // toạ độ theo luồng (đơn vị = bề rộng miệng phụt); xoáy càng xa càng to (chia cho độ loe)
   vec2 q = vec2(along, side) / s;
   float grow = 1.0 + t * 2.5;
-  vec2 q1 = vec2(q.x - uTime * 14.0, q.y) * 1.8 / grow;
+  vec2 q1 = vec2(q.x - uTime * 14.0, q.y) * 1.2 / grow;
   vec2 q2 = vec2(q.x - uTime * 22.0, q.y * 1.3) * 4.2 / grow;
   vec2 q3 = vec2(q.x - uTime * 34.0, q.y * 1.6) * 9.5 / grow;
   vec2 n = (vec2(vnoise(q1), vnoise(q1 + 17.3)) - 0.5) * 1.0
          + (vec2(vnoise(q2 + 3.1), vnoise(q2 + 41.7)) - 0.5) * 0.6
          + (vec2(vnoise(q3 + 9.4), vnoise(q3 + 23.9)) - 0.5) * 0.35;
   // xoáy cuộn ngang nhiều hơn dọc (khí phụt đi thẳng, rối chủ yếu theo chiều ngang luồng)
-  vec2 off = (dir * n.x * 0.6 + vec2(-dir.y, dir.x) * n.y) * s * 1.2 * m * uHazeK;
-  shim += (vnoise(q2 * 0.7 + 5.5) - 0.5) * m * uHazeK * 0.16;
+  vec2 off = (dir * n.x * 0.6 + vec2(-dir.y, dir.x) * n.y) * s * 2.2 * m * uHazeK;
+  shim += (vnoise(q2 * 0.7 + 5.5) - 0.5) * m * uHazeK * 0.2;
   return off / asp;
 }
 

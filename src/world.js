@@ -919,7 +919,7 @@ export function createWorld(canvas) {
     overlayOn = false;
     setFlames(flames, p.boosting ? 1 : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
     // bật buồng đốt: luồng nóng hơn hẳn, rung mạnh gần gấp đôi lúc bay thường
-    hazeK = g.over ? 0 : p.boosting ? 1.25 : 0.6;
+    hazeK = g.over ? 0 : p.boosting ? 1.6 : 0.7;
     // Nhoè tốc độ ở mép màn hình khi tăng tốc (tắt trong cảnh dàn dựng).
     const fast = !g.cine && !g.over && p.boosting ? Math.min(1, Math.max(0, (p.speed - g.spec.stats.cruise) / (g.spec.stats.max - g.spec.stats.cruise + 1))) : 0;
     speedBlur += (fast - speedBlur) * Math.min(1, dt * 3);
