@@ -657,6 +657,7 @@ export function createWorld(canvas) {
   let hazeK = 0;
   const hzC = new THREE.Vector3();
   const hzD = new THREE.Vector3();
+  const hzDir = new THREE.Vector3();
   /** Sóng nhiệt: mỗi miệng phụt một luồng (tối đa hai: hai động cơ ngoài cùng), dài hơn khi bật buồng đốt. */
   function hazeFx() {
     const noz = playerModel?.userData.nozzles;
@@ -669,16 +670,20 @@ export function createWorld(canvas) {
     }
     const pair = a === b || Math.abs(a.x - b.x) < 0.3 ? [a] : [a, b];
     playerModel.updateMatrixWorld();
-    const len = hazeK >= 1 ? 60 : 38;
+    // luồng khí nóng thấy rõ chỉ vài chục mét sau miệng phụt; xa hơn đã hoà vào không khí
+    const len = hazeK >= 0.8 ? 24 : 14;
     const out = [];
     let dist = 0;
     let w = 0;
     for (const n of pair) {
-      hzA.set(n.x, n.y, n.z).applyMatrix4(playerModel.matrixWorld);
+      // miệng phụt gắn trên khớp xoay (F-35B) thì lấy theo khớp: luồng nóng đi đúng hướng miệng phụt đang chỉ
+      const ref = n.parent ?? playerModel;
+      hzA.set(n.x, n.y, n.z).applyMatrix4(ref.matrixWorld);
+      hzDir.set(n.x, n.y, n.z + 1).applyMatrix4(ref.matrixWorld).sub(hzA).normalize();
       const dd = hzA.distanceTo(camera.position);
       dist = Math.max(dist, dd);
-      // luồng nóng không vượt quá 3/4 khoảng cách tới camera bám đuôi
-      hzB.set(n.x, n.y, n.z + Math.min(len, dd * 0.75)).applyMatrix4(playerModel.matrixWorld);
+      // luồng chĩa về camera bám đuôi: giới hạn 30% khoảng cách để phối cảnh không phóng to nó ra nửa màn hình
+      hzB.copy(hzA).addScaledVector(hzDir, Math.min(len, dd * 0.3));
       hzC.copy(hzA).project(camera);
       hzD.copy(hzB).project(camera);
       if (hzC.z > 1 || hzD.z > 1 || hzC.z < -1) return post.setHaze(0, 0, 0, 0, 0, 0);
@@ -935,7 +940,7 @@ export function createWorld(canvas) {
     overlayOn = false;
     setFlames(flames, p.boosting ? 1 : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
     // bật buồng đốt: luồng nóng hơn hẳn, rung mạnh gần gấp đôi lúc bay thường
-    hazeK = g.over ? 0 : p.boosting ? 1.6 : 0.7;
+    hazeK = g.over ? 0 : p.boosting ? 1.0 : 0.45;
     // Nhoè tốc độ ở mép màn hình khi tăng tốc (tắt trong cảnh dàn dựng).
     const fast = !g.cine && !g.over && p.boosting ? Math.min(1, Math.max(0, (p.speed - g.spec.stats.cruise) / (g.spec.stats.max - g.spec.stats.cruise + 1))) : 0;
     speedBlur += (fast - speedBlur) * Math.min(1, dt * 3);
