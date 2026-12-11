@@ -34,3 +34,31 @@ test('kéo mép trên màn hình về phía mình (màn hình dựng đứng hơ
   const upright = tiltAngles(0, -75, 90);
   assert.ok(upright.pitch < laidBack.pitch);
 });
+
+test('màn hình xoay sau khi lấy tư thế giữa: lấy lại tư thế giữa, không tự lái lệch', async () => {
+  const handlers = {};
+  const prev = { window: globalThis.window, screen: globalThis.screen };
+  globalThis.window = { addEventListener: (n, f) => (handlers[n] = f) };
+  globalThis.screen = { orientation: { angle: 0 } };
+  try {
+    const { createInput } = await import('../src/input.js?rot');
+    const input = createInput();
+    input.setGyro(true);
+    const feed = (beta, gamma, n = 6) => { for (let i = 0; i < n; i++) handlers.deviceorientation({ beta, gamma }); };
+    // cầm ngang ngửa 45° nhưng trình duyệt còn báo màn hình dọc (đang xoay / đang vào toàn màn hình)
+    input.calibrate();
+    feed(0, -45);
+    // màn hình đã xoay ngang xong, máy vẫn cầm y nguyên: không được lái
+    screen.orientation.angle = 90;
+    feed(0, -45);
+    input.poll(1 / 60);
+    assert.ok(Math.abs(input.state.stickX) < 0.05 && Math.abs(input.state.stickY) < 0.05, JSON.stringify(input.state));
+    // xoay vô lăng sang phải thì rẽ phải
+    feed(20, -45);
+    input.poll(1 / 60);
+    assert.ok(input.state.stickX > 0.3, JSON.stringify(input.state));
+  } finally {
+    globalThis.window = prev.window;
+    globalThis.screen = prev.screen;
+  }
+});

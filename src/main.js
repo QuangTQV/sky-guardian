@@ -840,8 +840,10 @@ addEventListener('pointerdown', () => enterFullscreen(false), { capture: true, p
 
 /** Nút BAY: bật con quay thì xin quyền cảm biến (iPhone cần bấm cho phép), không được thì tắt con quay và bay tiếp. */
 async function play() {
+  // xin quyền cảm biến TRƯỚC khi vào toàn màn hình: cả hai đều cần lượt bấm của người dùng (iPad / iPhone)
+  const perm = hasGyro && input.getGyro() ? requestTiltPermission() : null;
   enterFullscreen();
-  if (hasGyro && input.getGyro() && !(await requestTiltPermission())) {
+  if (perm && !(await perm)) {
     input.setGyro(false);
     syncSettings();
     alert(t('Không đọc được con quay hồi chuyển (chưa cho phép hoặc trang không chạy HTTPS). Đã tắt, bạn lái bằng cần lái ảo.'));

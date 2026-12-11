@@ -43,6 +43,7 @@ export function createInput() {
   let filt = { roll: 0, pitch: 0 };
   let hasData = false;
   const recent = [];
+  let lastAngle = null;
   let maxDeg = SENSITIVITY[localStorage.getItem(SENS_KEY)] ?? SENSITIVITY.mid;
   let invert = localStorage.getItem(INVERT_KEY) === '1';
   let gyro = localStorage.getItem(GYRO_KEY) === '1';
@@ -61,12 +62,26 @@ export function createInput() {
 
   window.addEventListener('deviceorientation', (e) => {
     if (e.beta == null || e.gamma == null) return;
-    const a = tiltAngles(e.beta, e.gamma, screenAngle());
+    const ang = screenAngle();
+    // Màn hình vừa xoay (vào toàn màn hình, khoá ngang, lật 90° ↔ 270°): mẫu cũ tính theo góc khác, bỏ hết và
+    // lấy lại tư thế giữa từ mẫu mới, nếu không tư thế giữa lệch hẳn 45-90° và máy bay lái sai hướng.
+    if (ang !== lastAngle) {
+      lastAngle = ang;
+      recent.length = 0;
+      filt = { roll: 0, pitch: 0 };
+      tilt.x = tilt.y = 0;
+      if (gyro) pendingCal = true;
+    }
+    const a = tiltAngles(e.beta, e.gamma, ang);
     hasData = true;
     recent.push(a);
     if (recent.length > 12) recent.shift();
     if (!gyro) return;
-    if (pendingCal && recent.length >= 4) calibrate();
+    if (pendingCal) {
+      // chưa đủ mẫu để lấy tư thế giữa: tạm không lái bằng nghiêng máy thay vì lái theo tư thế giữa cũ
+      if (recent.length < 4) return;
+      calibrate();
+    }
     filt.roll += (a.roll - base.roll - filt.roll) * 0.5;
     filt.pitch += (a.pitch - base.pitch - filt.pitch) * 0.5;
     tilt.x = shape(filt.roll);
@@ -138,8 +153,9 @@ export function createInput() {
     },
     /** Lấy tư thế hiện tại làm giữa; chưa có số liệu cảm biến thì làm ngay khi có. */
     calibrate() {
-      if (recent.length >= 4) calibrate();
-      else pendingCal = true;
+      // chỉ dùng mẫu đo SAU lúc gọi: mẫu cũ có thể đo lúc màn hình còn đang xoay / đang vào toàn màn hình
+      recent.length = 0;
+      pendingCal = true;
     },
     getGyro: () => gyro,
     setGyro(v) {
