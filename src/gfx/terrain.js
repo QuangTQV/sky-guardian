@@ -171,9 +171,9 @@ export function islandTerrain(seed, R, H, { flat = 0, flatY = 0, seg = 72 } = {}
  * Màu theo đỉnh (thân nâu, tán xanh sáng dần lên ngọn), pháp tuyến tán bẻ ra từ tâm tán cho bóng tròn mềm
  * kiểu tranh vẽ thay vì gờ cạnh. Gốc ở y = 0, cao khoảng 2 đơn vị.
  */
-function broadleafGeo(r) {
+function broadleafGeo(r, lo = false) {
   const parts = [];
-  const trunk = new THREE.CylinderGeometry(0.07, 0.11, 0.9, 6, 1, true).translate(0, 0.45, 0);
+  const trunk = new THREE.CylinderGeometry(0.07, 0.11, 0.9, lo ? 4 : 6, 1, true).translate(0, 0.45, 0);
   parts.push({ g: trunk, color: (y) => [0.33, 0.24, 0.16].map((c) => c * (0.7 + 0.3 * y)), center: null });
   const lumps = [
     [0, 1.25, 0, 0.78],
@@ -183,7 +183,7 @@ function broadleafGeo(r) {
   ];
   const C = new THREE.Vector3(0, 1.25, 0);
   for (const [x, y, z, rad] of lumps) {
-    const g = new THREE.SphereGeometry(rad, 7, 5);
+    const g = lo ? new THREE.IcosahedronGeometry(rad, 0) : new THREE.SphereGeometry(rad, 7, 5);
     const gp = g.attributes.position;
     const v = new THREE.Vector3();
     for (let i = 0; i < gp.count; i++) {
@@ -204,7 +204,7 @@ function broadleafGeo(r) {
 }
 
 /** Cây dừa: thân cong mảnh có đốt, chùm tàu lá rủ xuống. Gốc ở y = 0, cao khoảng 2 đơn vị. */
-function palmGeo(r) {
+function palmGeo(r, lo = false) {
   const parts = [];
   const bend = 0.25 + r() * 0.25;
   const pts = [];
@@ -213,7 +213,7 @@ function palmGeo(r) {
     pts.push(new THREE.Vector3(bend * t * t, t * 1.75, 0));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
-  const trunk = new THREE.TubeGeometry(curve, 8, 0.045, 5, false);
+  const trunk = new THREE.TubeGeometry(curve, lo ? 3 : 8, 0.045, lo ? 3 : 5, false);
   const tp = trunk.attributes.position;
   const tc = [];
   for (let i = 0; i < tp.count; i++) {
@@ -229,7 +229,7 @@ function palmGeo(r) {
     const a = (i / N) * Math.PI * 2 + r() * 0.3;
     const L = 0.8 + r() * 0.25;
     // tàu lá: dải 5 đoạn, rộng ở giữa, cong rủ xuống theo parabol
-    const g = new THREE.PlaneGeometry(1, 1, 5, 1);
+    const g = new THREE.PlaneGeometry(1, 1, lo ? 2 : 5, 1);
     const gp = g.attributes.position;
     for (let k = 0; k < gp.count; k++) {
       const u = gp.getX(k) + 0.5;
@@ -340,6 +340,10 @@ export function forest(isl, { count = 2600, seed = 5 } = {}) {
       placed++;
     }
   }
+  // Chia rừng thành ô CELL m: ô ngoài khung nhìn bị bỏ qua (frustum culling theo ô), ô xa dùng mẫu ít đa giác
+  // và vẽ thưa bớt (ở xa vài điểm ảnh, sương đã nhạt bớt nên mắt không thấy khác).
+  const CELL = 700;
+  const lows = [broadleafGeo(rng(11), true), broadleafGeo(rng(23), true), broadleafGeo(rng(37), true), palmGeo(rng(41), true), palmGeo(rng(53), true)];
   const group = new THREE.Group();
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -348,32 +352,60 @@ export function forest(isl, { count = 2600, seed = 5 } = {}) {
   const col = new THREE.Color();
   const Y = new THREE.Vector3(0, 1, 0);
   kinds.forEach((geo, k) => {
-    const list = items[k];
-    if (!list.length) return;
-    // Xáo thứ tự để giảm mật độ (chỉ vẽ phần đầu danh sách) thì cây thưa đều trên mọi đảo.
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(r() * (i + 1));
-      [list[i], list[j]] = [list[j], list[i]];
+    const cells = new Map();
+    for (const t of items[k]) {
+      const key = `${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(t);
     }
-    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach((t, i) => {
-      p.set(t.x, t.y, t.z);
-      q.setFromAxisAngle(Y, t.rot);
-      sc.set(t.size * t.sq, t.size * (palm(k) ? 1 : 0.9 + t.sq * 0.2), t.size * (2 - t.sq));
-      m.compose(p, q, sc);
-      mesh.setMatrixAt(i, m);
-      // sắc cây chuẩn hoá quanh màu trắng để thân giữ màu nâu
-      col.copy(t.tint).multiplyScalar(1 / 0.36).multiplyScalar(t.light * 0.47);
-      col.r = Math.min(col.r, 1.3);
-      mesh.setColorAt(i, col);
-    });
-    mesh.computeBoundingSphere();
-    mesh.userData.full = list.length;
-    group.add(mesh);
+    for (const list of cells.values()) {
+      // Xáo thứ tự để giảm mật độ (chỉ vẽ phần đầu danh sách) thì cây thưa đều trong ô.
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(r() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      let cx = 0;
+      let cz = 0;
+      list.forEach((t, i) => {
+        p.set(t.x, t.y, t.z);
+        q.setFromAxisAngle(Y, t.rot);
+        sc.set(t.size * t.sq, t.size * (palm(k) ? 1 : 0.9 + t.sq * 0.2), t.size * (2 - t.sq));
+        m.compose(p, q, sc);
+        mesh.setMatrixAt(i, m);
+        // sắc cây chuẩn hoá quanh màu trắng để thân giữ màu nâu
+        col.copy(t.tint).multiplyScalar(1 / 0.36).multiplyScalar(t.light * 0.47);
+        col.r = Math.min(col.r, 1.3);
+        mesh.setColorAt(i, col);
+        cx += t.x / list.length;
+        cz += t.z / list.length;
+      });
+      mesh.computeBoundingSphere();
+      Object.assign(mesh.userData, { full: list.length, hi: geo, lo: lows[k], cx, cz, far: false });
+      group.add(mesh);
+    }
   });
+  let density = 1;
+  const fit = (mesh) => {
+    mesh.count = Math.max(1, Math.round(mesh.userData.full * density * (mesh.userData.far ? 0.6 : 1)));
+  };
   /** Mật độ 0..1 theo mức đồ hoạ (máy yếu vẽ bớt cây). */
   group.userData.setDensity = (k) => {
-    for (const mesh of group.children) mesh.count = Math.max(1, Math.round(mesh.userData.full * k));
+    density = k;
+    for (const mesh of group.children) fit(mesh);
+  };
+  /** Gọi mỗi khung: ô xa hơn LOD m dùng mẫu ít đa giác (có khoảng trễ để khỏi đổi qua lại liên tục). */
+  const LOD = 1100;
+  group.userData.lod = (cam) => {
+    for (const mesh of group.children) {
+      const u = mesh.userData;
+      const d = Math.hypot(cam.x - u.cx, cam.z - u.cz) - mesh.boundingSphere.radius * 0.5;
+      const far = u.far ? d > LOD - 120 : d > LOD + 120;
+      if (far === u.far) continue;
+      u.far = far;
+      mesh.geometry = far ? u.lo : u.hi;
+      fit(mesh);
+    }
   };
   return group;
 }

@@ -377,17 +377,24 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   const ht = g.t - g.playT;
   if (hint && ht < 6) {
     ctx.globalAlpha = Math.min(1, (6 - ht) / 1.5);
+    // Khung rộng theo câu dài nhất (tiếng Anh dài hơn), không quá bề ngang màn hình.
+    const a = t(hint[0]);
+    const b = t(hint[1]);
+    ctx.font = `700 ${14 * k}px ${FONT}`;
+    const wa = ctx.measureText(a).width;
+    ctx.font = `${12 * k}px ${FONT}`;
+    const bw = Math.min(w - 28, Math.max(380 * k, wa + 40 * k, ctx.measureText(b).width + 40 * k));
     ctx.fillStyle = 'rgba(15,23,42,0.8)';
     ctx.beginPath();
-    ctx.roundRect(w / 2 - 190 * k, h * 0.62, 380 * k, 58 * k, 12 * k);
+    ctx.roundRect(w / 2 - bw / 2, h * 0.62, bw, 58 * k, 12 * k);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.font = `700 ${14 * k}px ${FONT}`;
-    ctx.fillText(t(hint[0]), w / 2, h * 0.62 + 20 * k);
+    ctx.fillText(a, w / 2, h * 0.62 + 20 * k, bw - 20 * k);
     ctx.font = `${12 * k}px ${FONT}`;
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(t(hint[1]), w / 2, h * 0.62 + 40 * k);
+    ctx.fillText(b, w / 2, h * 0.62 + 40 * k, bw - 20 * k);
     ctx.globalAlpha = 1;
   }
 }

@@ -1110,6 +1110,7 @@ export function createWorld(canvas) {
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(U.uSunDir.value, 100);
     for (const t of trails) t.update(camera, smoke.uLight.value);
+    trees.userData.lod(camera.position);
     if (post) {
       sunP.copy(camera.position).addScaledVector(U.uSunDir.value, 5000).project(camera);
       const on = sunP.z < 1 ? Math.max(0, 1 - Math.max(Math.abs(sunP.x), Math.abs(sunP.y)) / 1.15) : 0;
