@@ -248,7 +248,8 @@ export function createPost(renderer) {
     new THREE.WebGLRenderTarget(w, h, {
       type, depthBuffer: depth, samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
       // cảnh chính giữ độ sâu thành hoạ tiết: sóng nhiệt chỉ làm méo phần nằm sau luồng khí nóng
-      depthTexture: depth ? new THREE.DepthTexture(w, h) : undefined,
+      // (chỉ thêm khoá khi cần: three báo lỗi nếu truyền depthTexture: undefined)
+      ...(depth ? { depthTexture: new THREE.DepthTexture(w, h) } : {}),
     });
   let samples = 0;
   let sceneRT = rt(4, 4, true);
