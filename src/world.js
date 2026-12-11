@@ -749,7 +749,7 @@ export function createWorld(canvas) {
    * missileCam (bám sau tên lửa tới lúc trúng), merge (nhìn ngang lúc giao đầu).
    */
   let kc = null;
-  const SCENE_MS = { kill: 1500, nearMiss: 1100, missileCam: 2200, merge: 1100, bombCam: 7600, nukeCam: 14000 };
+  const SCENE_MS = { kill: 1500, nearMiss: 1100, missileCam: 2200, merge: 1100, bombCam: 7600, nukeCam: 14000, reveal: 6200 };
 
   // ---------- camera ----------
   const camPos = new THREE.Vector3(0, 900, 640);
@@ -1288,6 +1288,7 @@ export function createWorld(canvas) {
       finishFrame();
       return;
     }
+    if (post && kc?.kind !== 'reveal') post.setDof(0, 100);
     if (kc) {
       // cảnh bom / vụ nổ tính theo thời gian game (khớp với hiệu ứng, đúng cả khi tạm dừng hay máy chậm)
       const k = kc.t0 != null ? ((time - kc.t0) * 1000) / SCENE_MS[kc.kind] : (performance.now() - kc.start) / SCENE_MS[kc.kind];
@@ -1391,6 +1392,7 @@ export function createWorld(canvas) {
       camera.fov = 60;
       return;
     }
+    if (kc.kind === 'reveal') return revealCamera(k);
     if (kc.kind === 'nukeCam') {
       // nhìn từ xa về đám mây hình nấm, lùi và nâng dần; sóng xung kích tới thì máy quay rung
       const c = kc.pos;
@@ -1456,6 +1458,89 @@ export function createWorld(canvas) {
     }
     camPos.copy(camera.position);
     camera.updateProjectionMatrix();
+  }
+
+  /**
+   * Giới thiệu mục tiêu nhiệm vụ (quay chậm, kiểu phim): máy bay thì hai cú máy cắt cứng -
+   * (1) ống tele trước mũi, thấp, chủ thể lừ lừ tiến về ống kính, cả đội hình nén lại trong khung;
+   * (2) máy quay bay song song bên sườn, hơi sau, trượt dần lên ngang mũi. Mục tiêu trên mặt đất / biển:
+   * (1) máy quay thấp sát mặt đất dịch dần vào; (2) cần cẩu nâng cao lượn vòng. Nền nhoè theo ống kính (DoF),
+   * rung tay nhẹ, bóng đổ dời về chủ thể.
+   */
+  function revealCamera(k) {
+    const e = kc.ref;
+    if (!e?.pos) return;
+    const S = kc.size;
+    const P = tmp3.set(e.pos.x, e.pos.y, e.pos.z);
+    const air = !e.ground && !e.ship;
+    const jitter = (a) => Math.sin(time * 1.7 + a) * 0.6 + Math.sin(time * 3.1 + a * 2) * 0.4;
+    const hand = S * 0.012;
+    let fov;
+    if (air) {
+      const v = fwdOf(e);
+      const f = tmp2.set(v.x, v.y, v.z);
+      side.copy(f).cross(Y).normalize();
+      if (k < 0.46) {
+        const u = k / 0.46;
+        camera.position.copy(P).addScaledVector(f, S * (6.5 - u * 1.6)).addScaledVector(side, S * 1.3 * kc.side).add(tmp.set(0, S * (-0.45 + u * 0.3), 0));
+        lookPt.copy(P).addScaledVector(f, S * 0.25);
+        fov = 22 + u * 3;
+      } else {
+        const u = (k - 0.46) / 0.54;
+        const e2 = u * u * (3 - 2 * u);
+        camera.position.copy(P).addScaledVector(side, S * 2.1 * kc.side).addScaledVector(f, S * (-0.9 + e2 * 1.5)).add(tmp.set(0, S * 0.32, 0));
+        lookPt.copy(P).addScaledVector(f, S * (0.2 + e2 * 0.5));
+        fov = 34;
+      }
+    } else {
+      const lowD = (u) => (e.ship ? S * (3.4 - u * 1.2) : Math.max(S * 2.4, 75) * (1 - u * 0.3)), highD = e.ship ? S * 2.2 : Math.max(S * 1.5, 48), lowH = e.ship ? Math.max(8, S * 0.18) : Math.max(30, S * 0.4);
+      const highY = (u) => P.y + (e.ship ? S * (0.55 + u * 0.45) : Math.max(S * 2, 65) * (1 + u * 0.3));
+      if (kc.a0 == null) {
+        // Chọn hướng quay để đồi núi không che mục tiêu ở cả hai cú máy.
+        const a0 = Math.atan2(camera.position.x - P.x, camera.position.z - P.z);
+        const clear = (a, D, y) => {
+          const cx = P.x + Math.sin(a) * D, cz = P.z + Math.cos(a) * D;
+          const cy = Math.max(y, Math.max(groundHeight(cx, cz), 0) + lowH);
+          for (let i = 0; i < 24; i++) {
+            const t = i / 24, gy = groundHeight(cx + (P.x - cx) * t, cz + (P.z - cz) * t);
+            if (gy > cy + (P.y + S * 0.1 - cy) * t - 4) return false;
+          }
+          return true;
+        };
+        kc.a0 = a0;
+        for (let i = 0; i < 24; i++) {
+          const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 12);
+          if (clear(a, lowD(0), e.ship ? 0 : P.y + Math.max(S * 1.6, 52)) && clear(a + 0.15, lowD(1), e.ship ? 0 : P.y + Math.max(S * 1.6, 52) * 0.7) && clear(a + 1.4, highD, highY(0)) && clear(a + 1.8, highD, highY(1))) { kc.a0 = a; break; }
+        }
+      }
+      if (k < 0.5) {
+        const u = k / 0.5;
+        const a = kc.a0 + u * 0.15;
+        const D = lowD(u);
+        camera.position.set(P.x + Math.sin(a) * D, 0, P.z + Math.cos(a) * D);
+        const gy = Math.max(groundHeight(camera.position.x, camera.position.z), 0);
+        // Tàu: máy quay sát mặt sóng. Mục tiêu trên bộ: drone hạ dần, cao hơn ngọn cây.
+        camera.position.y = e.ship ? gy + lowH : Math.max(P.y + Math.max(S * 1.6, 52) * (1 - u * 0.3), gy + lowH);
+        lookPt.copy(P).add(tmp.set(0, S * 0.12, 0));
+        fov = 30;
+      } else {
+        const u = (k - 0.5) / 0.5;
+        const a = kc.a0 + 1.4 + u * 0.4;
+        camera.position.set(P.x + Math.sin(a) * highD, highY(u), P.z + Math.cos(a) * highD);
+        camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + lowH);
+        lookPt.copy(P);
+        fov = 40;
+      }
+    }
+    camera.position.x += jitter(0) * hand;
+    camera.position.y += jitter(2) * hand;
+    camera.position.z += jitter(4) * hand;
+    camera.up.set(0, 1, 0);
+    camera.lookAt(lookPt);
+    camera.fov = fov;
+    camPos.copy(camera.position);
+    camera.updateProjectionMatrix();
+    post?.setDof(air ? 0.9 : 0.55, camera.position.distanceTo(P));
   }
 
   /** Quay chậm quanh điểm nổ của mục tiêu lớn (trùm, tàu), rồi trả về góc nhìn cũ. */
@@ -1589,6 +1674,7 @@ export function createWorld(canvas) {
   }
   const target = () => (tier >= 1 && post ? post.sceneTarget : null);
 
+  const shFocus = new THREE.Vector3();
   function finishFrame() {
     renderer.info.reset();
     sky.mesh.position.copy(camera.position);
@@ -1598,7 +1684,14 @@ export function createWorld(canvas) {
     rain.update(camera.position, frameDt, wx?.rain ?? 0, wx ? { x: Math.cos(wx.windDir) * wx.wind, z: Math.sin(wx.windDir) * wx.wind } : { x: 0, z: 0 });
     navLights((wx?.dim ?? 0) > 0.5);
     // bóng đổ chỉ cần quanh máy bay người chơi
-    const focus = playerModel ? playerModel.position : camera.position;
+    const rv = kc?.kind === 'reveal' && kc.ref?.pos;
+    const focus = rv ? shFocus.set(rv.x, rv.y, rv.z) : playerModel ? playerModel.position : camera.position;
+    // phân cảnh giới thiệu mục tiêu: ô bóng nới theo cỡ chủ thể (oanh tạc cơ, tàu sân bay) rồi trả lại
+    const half = rv ? Math.max(16, kc.size * 0.75) : 16;
+    if (sun.shadow.camera.right !== half) {
+      Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: Math.max(200, half * 4) });
+      sun.shadow.camera.updateProjectionMatrix();
+    }
     sun.target.position.copy(focus);
     shadowReceivers(focus);
     sun.position.copy(focus).addScaledVector(U.uSunDir.value, 100);
@@ -1761,13 +1854,18 @@ export function createWorld(canvas) {
   }
   /** Bắt đầu phân cảnh: kind 'nearMiss' | 'missileCam' | 'merge', ref là tên lửa hoặc máy bay địch. */
   function startScene(kind, ref, target) {
-    if (kc && (kc.kind === 'kill' || kc.kind === 'bombCam' || kc.kind === 'nukeCam')) return false;
+    if (kc && (kc.kind === 'kill' || kc.kind === 'bombCam' || kc.kind === 'nukeCam' || kc.kind === 'reveal')) return false;
     kc = { kind, ref, target, start: performance.now(), side: Math.random() < 0.5 ? -1 : 1 };
+    if (kind === 'reveal') kc.size = target;
     return true;
+  }
+  /** Bỏ qua phân cảnh đang chạy (người chơi chạm màn hình). */
+  function endScene() {
+    if (kc?.kind === 'reveal') kc = null;
   }
 
   return {
-    render, renderHangar, hangarView, fx, project, resize, setQuality, setScale, stats, setPreset, killCam, scene: startScene,
+    render, renderHangar, hangarView, fx, project, resize, setQuality, setScale, stats, setPreset, killCam, scene: startScene, endScene,
     get tier() { return tier; },
     get playerModel() { return playerModel; },
     get view() { return view; },

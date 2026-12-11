@@ -1,6 +1,6 @@
 // Ghép logic, hiển thị, điều khiển, âm thanh và các màn hình.
 
-import { MISSIONS, STORY_KEY, nextMission, saveStars, starText, starsFor, totalStars } from './campaign.js';
+import { INTRO_S, MISSIONS, STORY_KEY, nextMission, saveStars, starText, starsFor, totalStars } from './campaign.js';
 import { createPacer } from './pacing.js';
 import { TUTORIAL_KEY, createTutorial, tutorialHint, updateTutorial } from './tutorial.js';
 import { MODS, PERKS, choosePerk, continueRun, createGame, step } from './game.js';
@@ -369,6 +369,7 @@ $('nextPlane').addEventListener('click', () => {
 
 // ---------- ván chơi ----------
 function start(selected = 'touch') {
+  pendingReveal = null;
   mode = selected;
   input.setMode(mode);
   input.reset();
@@ -603,6 +604,11 @@ addEventListener('keydown', (e) => {
 // Chạm hoặc bấm phím bất kỳ để bỏ qua cảnh cất/hạ cánh (trừ khi bấm vào nút như tạm dừng).
 const skipCine = (e) => {
   if (running && !paused && !perkShown && game?.cine && !e.target?.closest?.('button')) game.cine.skip = true;
+  // chạm (không phải vào nút) để bỏ qua phân cảnh giới thiệu mục tiêu
+  if (running && !paused && world.sceneKind === 'reveal' && !e.target?.closest?.('button')) {
+    world.endScene();
+    slowUntil = 0;
+  }
 };
 addEventListener('pointerdown', skipCine);
 addEventListener('keydown', skipCine);
@@ -721,7 +727,19 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
+let pendingReveal = null;
+/** Phân cảnh giới thiệu mục tiêu: quay chậm (thời gian game còn ~1/3) suốt 6,2 giây. */
+function tryReveal() {
+  if (!pendingReveal || !game || game.over) return (pendingReveal = null);
+  if (game.cine || (game.story && game.t - game.playT < INTRO_S) || world.killCamOn) return;
+  const e = pendingReveal;
+  pendingReveal = null;
+  if (e.target.hp <= 0 || !world.scene('reveal', e.target, e.size)) return;
+  game.reveal.start = performance.now();
+  slowUntil = performance.now() + 6200;
+}
 function handleEvents() {
+  tryReveal();
   for (const e of game.events) {
     world.fx(e);
     audio.fx(e);
@@ -735,6 +753,8 @@ function handleEvents() {
     if (e.type === 'nearMiss' && world.scene('nearMiss', e.missile)) slowUntil = performance.now() + 1000;
     if (e.type === 'merge' && world.scene('merge', e.enemy)) slowUntil = performance.now() + 900;
     if (e.type === 'missileCam' && world.scene('missileCam', e.missile, e.target)) slowUntil = performance.now() + 900;
+    // giới thiệu mục tiêu nhiệm vụ: đợi cảnh mở màn chiến dịch / cất cánh xong mới chiếu
+    if (e.type === 'reveal') pendingReveal = e;
     if (e.type === 'lockWarn') navigator.vibrate?.(25);
     if (e.type === 'nearMiss') navigator.vibrate?.([30, 30, 30]);
     if (e.type === 'hit') navigator.vibrate?.(60);

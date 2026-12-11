@@ -51,6 +51,7 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   if (g.landing) return drawLanding(ctx, g, w, h, k, project, keys, mode, stick);
   // Mở màn nhiệm vụ chiến dịch: ẩn HUD, chỉ có viền đen điện ảnh và thẻ tên nhiệm vụ.
   if (g.story && !g.over && g.t - g.playT < INTRO_S) return drawIntro(ctx, g, w, h, k);
+  if (scene === 'reveal' && g.reveal?.start) return drawReveal(ctx, g, w, h, k, project);
   if (scene) return drawScene(ctx, g, w, h, k, scene);
   const HS = hudStyle(g.spec.id);
   if (view === 'cockpit') {
@@ -1037,6 +1038,78 @@ function drawLadder(ctx, g, w, h, k, project, HS) {
 }
 
 const SCENE_LABEL = { nearMiss: 'NÉ SÁT NÚT!', missileCam: 'TÊN LỬA ĐANG LAO TỚI MỤC TIÊU', merge: 'GIAO ĐẦU!', kill: 'MỤC TIÊU BỊ HẠ', bombCam: 'BOM ĐANG RƠI', nukeCam: '' };
+
+/**
+ * Giới thiệu mục tiêu nhiệm vụ kiểu phim: viền đen trượt vào, khung ngắm góc bám chủ thể, khối tên ở góc trái dưới
+ * (dòng nhỏ "MỤC TIÊU NHIỆM VỤ", tên lớn gõ dần từng chữ, gạch vàng mọc dài, dòng phụ mờ dần hiện), gợi ý bỏ qua.
+ */
+function drawReveal(ctx, g, w, h, k, project) {
+  const R = g.reveal;
+  const T = (performance.now() - R.start) / 1000;
+  const D = 6.2;
+  const ease = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
+  const inOut = Math.min(ease(T / 0.5), ease((D - T) / 0.45));
+  const bar = h * 0.115 * inOut;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, bar);
+  ctx.fillRect(0, h - bar, w, bar);
+  // khung ngắm bốn góc quanh chủ thể, thu dần vào rồi đứng yên, chớp nhẹ
+  const P = R.target?.pos && project(R.target.pos);
+  if (P && !P.behind && T > 0.35) {
+    const a = ease((T - 0.35) / 0.6);
+    const s = (70 - 28 * a) * k;
+    const L = 12 * k;
+    ctx.globalAlpha = inOut * (0.75 + 0.25 * Math.sin(T * 9));
+    ctx.strokeStyle = R.enemy ? '#ff6b5a' : '#7dffb4';
+    ctx.lineWidth = 1.6 * k;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ctx.beginPath();
+      ctx.moveTo(P.x + sx * s, P.y + sy * (s - L));
+      ctx.lineTo(P.x + sx * s, P.y + sy * s);
+      ctx.lineTo(P.x + sx * (s - L), P.y + sy * s);
+      ctx.stroke();
+    }
+    ctx.font = `700 ${9 * k}px ${FONT}`;
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.textAlign = 'left';
+    ctx.fillText(t(R.enemy ? 'MỤC TIÊU' : 'PHE TA'), P.x + s + 6 * k, P.y - s + 5 * k);
+    ctx.globalAlpha = 1;
+  }
+  // khối tên góc trái dưới
+  const x0 = w * 0.06;
+  const yBase = h - bar - 18 * k;
+  const a1 = ease((T - 0.6) / 0.5) * inOut;
+  ctx.textAlign = 'left';
+  ctx.globalAlpha = a1;
+  ctx.fillStyle = GOLD;
+  ctx.font = `800 ${9.5 * k}px ${FONT}`;
+  ctx.fillText(t(R.enemy ? 'MỤC TIÊU NHIỆM VỤ' : 'NHIỆM VỤ'), x0 + (1 - a1) * -20 * k, yBase - 52 * k);
+  const title = t(R.title[0], { ...R.title[1], c: t(R.title[1].c ?? '') });
+  const n = Math.floor(Math.max(0, T - 0.8) * 26);
+  ctx.globalAlpha = inOut;
+  ctx.fillStyle = '#fff';
+  ctx.font = `900 ${22 * k}px ${FONT}`;
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 8 * k;
+  ctx.fillText(title.slice(0, n), x0, yBase - 30 * k);
+  ctx.shadowBlur = 0;
+  const lw = Math.min(1, ease((T - 1.1) / 0.8)) * Math.min(w * 0.42, ctx.measureText(title).width + 30 * k);
+  ctx.fillStyle = GOLD;
+  ctx.fillRect(x0, yBase - 15 * k, lw, 2 * k);
+  ctx.globalAlpha = ease((T - 1.7) / 0.6) * inOut;
+  ctx.fillStyle = 'rgba(230,236,245,0.92)';
+  ctx.font = `600 ${11 * k}px ${FONT}`;
+  ctx.fillText(t(R.sub[0], R.sub[1]), x0, yBase - 2 * k);
+  // gợi ý bỏ qua
+  ctx.globalAlpha = 0.55 * inOut;
+  ctx.textAlign = 'right';
+  ctx.font = `600 ${9 * k}px ${FONT}`;
+  ctx.fillText(t('Chạm để bỏ qua'), w - w * 0.04, h - bar / 2);
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
 
 /** Phân cảnh không chiến: viền đen điện ảnh, tên phân cảnh, thông báo và bộ đàm. */
 function drawScene(ctx, g, w, h, k, scene) {

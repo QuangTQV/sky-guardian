@@ -178,6 +178,7 @@ Clearing a wave gives bonus points, restores 30% health and reloads your missile
   - a near-miss: a side camera watches the missile streak past;
   - your missile about to hit a fighter: the camera rides behind the missile;
   - a close head-on pass: a side view as the two aircraft flash past each other.
+- **Mission target reveal:** when a wave starts, a 6-second slow-motion shot introduces its objective, AAA-style: a telephoto head-on view of the bomber formation, early-warning aircraft or ace, then a tracking shot alongside; ships get a sea-skimming dolly, and ground targets a descending drone shot then a crane orbit (the camera picks an angle that hills don't block). Depth of field blurs the background, red brackets mark an enemy target (green for an ally you escort, like the B-2 Spirit), and the title types itself in. Tap to skip.
 - **Kill cams:** downing an ace, an early-warning aircraft or a ship gets a slow orbit around the explosion. It is skipped if a missile is tracking you.
 - **Keyboard help on desktop:** shown at the bottom right while flying (press H to show or hide it) and on the pause screen.
 

@@ -102,6 +102,10 @@ uniform sampler2D tDepth;
 uniform float uHazeD;
 // xung áp suất lúc bật đốt sau: tâm (màn hình 0..1), bán kính và bề dày (theo chiều cao màn hình), độ mạnh, cự ly tâm
 uniform vec4 uRing;
+// Độ sâu trường ảnh cho phân cảnh điện ảnh: độ mạnh 0..1, khoảng lấy nét (m). Chỉ làm nhoè phần XA hơn chủ thể
+// (nền biển, đảo, mây), như ống tele khẩu lớn; chủ thể và vật gần giữ nét.
+uniform float uDof;
+uniform float uFocus;
 uniform float uRingW;
 uniform float uRingD;
 uniform float uNear;
@@ -275,6 +279,24 @@ void main() {
   // Không làm nét vùng khí nóng: bộ làm nét so điểm ảnh đã bị khúc xạ với các điểm quanh nó CHƯA khúc xạ, chênh lệch
   // bị khuếch đại thành đốm nhiễu tím / xanh lốm đốm sau ống phụt.
   if (uSharp > 0.001 && !hazed) c = sharpen(c, vUv);
+  if (uDof > 0.001) {
+    float coc = smoothstep(uFocus * 1.25, uFocus * 3.5, sceneDist(vUv)) * uDof;
+    if (coc > 0.02) {
+      // đĩa 16 mẫu xoắn ốc góc vàng; mẫu rơi vào chủ thể (gần hơn) không được kéo vào nền -> viền chủ thể sạch
+      vec3 acc = c;
+      float wsum = 1.0;
+      float R = coc * 0.011;
+      for (int i = 0; i < 16; i++) {
+        float fi = float(i) + 0.5;
+        float a = fi * 2.39996;
+        vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / 16.0) * R * vec2(1.0 / uAspect, 1.0);
+        float w = step(uFocus * 1.15, sceneDist(vUv + o));
+        acc += texture2D(tScene, vUv + o).rgb * w;
+        wsum += w;
+      }
+      c = acc / wsum;
+    }
+  }
   // Tăng tốc: nhoè hướng tâm ở mép màn hình, lệch màu nhẹ (cảm giác tốc độ).
   if (uSpeed > 0.01) {
     vec2 dir = (vUv - 0.5);
@@ -386,6 +408,8 @@ export function createPost(renderer) {
     tDepth: { value: null },
     uHazeD: { value: 0 },
     uRing: { value: new THREE.Vector4() },
+    uDof: { value: 0 },
+    uFocus: { value: 100 },
     uRingW: { value: 0.01 },
     uRingD: { value: 0 },
     uNear: { value: 0.5 },
@@ -487,6 +511,11 @@ export function createPost(renderer) {
     set sharp(v) { comp.uniforms.uSharp.value = v; },
     /** Nhoè tốc độ 0..1 (khi tăng tốc). */
     set speed(v) { comp.uniforms.uSpeed.value = v; },
+    /** Độ sâu trường ảnh (phân cảnh điện ảnh): độ mạnh 0..1 và khoảng lấy nét (m). */
+    setDof(k, focus) {
+      comp.uniforms.uDof.value = k;
+      comp.uniforms.uFocus.value = focus;
+    },
     /** Chỉnh màu: lift (màu vùng tối), gain (nhân vùng sáng). */
     setGrade(lift, gain) {
       comp.uniforms.uLift.value.set(...lift);

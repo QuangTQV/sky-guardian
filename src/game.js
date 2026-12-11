@@ -278,6 +278,7 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
   g.weather = createWeather(makeRng((seed * 7 + 13) >>> 0), g.story?.m ?? null, mapOf(MAP).weather);
   /** Câu bộ đàm hẹn giờ: [{ at, who, text }] */
   g.radioQ = [];
+  g.revealOn = cine;
   if (spec.stovl && cine) startCine(g, 'takeoff');
   if (spec.noGun) toast(g, 'Không có pháo: chỉ dùng tên lửa', 'info');
   return g;
@@ -1456,6 +1457,31 @@ function storyWave(g, n) {
   return { ...base, ...g.story.m.waves[n - 1] };
 }
 
+/**
+ * Phân cảnh giới thiệu mục tiêu nhiệm vụ (quay chậm, world.js dựng camera, hud.js chữ): chọn chủ thể theo loại
+ * nhiệm vụ - oanh tạc cơ dẫn đầu, máy bay cảnh báo sớm, tàu sân bay, át chủ bài, trạm radar, sở chỉ huy, xe tăng
+ * dẫn đầu, oanh tạc cơ phe ta cần hộ tống. Không chiến thường thì không có.
+ */
+function revealTarget(g, w, ace) {
+  if (!g.revealOn) return;
+  const find = (k) => g.enemies.find((e) => e.kind === k);
+  const R = {
+    intercept: () => [find('bomber'), 34, 'TỔ BAY OANH TẠC CƠ ĐỊCH', ['{b} oanh tạc cơ · {e} tiêm kích hộ tống', { b: w.bombers, e: w.escorts }]],
+    awacs: () => [find('awacs'), 44, 'MÁY BAY CẢNH BÁO SỚM', ['Hạ nó trước khi nó tháo chạy', {}]],
+    carrier: () => [find('carrier'), 260, 'CỤM TÀU SÂN BAY', ['1 tàu sân bay · {d} khu trục hạm', { d: w.destroyers }]],
+    ace: () => [ace, 20, 'ÁT CHỦ BÀI "{c}"', ['{plane} · phi công giỏi nhất của địch', { plane: AIRCRAFT[ace?.type]?.name ?? '' }]],
+    sead: () => [find('radar'), 30, 'TRẠM RADAR PHÒNG KHÔNG', ['Radar dẫn đường cho {n} bệ tên lửa', { n: w.sams }]],
+    strike: () => [find('command'), 50, 'SỞ CHỈ HUY ĐỊCH', ['Cùng kho nhiên liệu và nhà chứa máy bay', {}]],
+    cas: () => [find('tank'), 16, 'ĐOÀN THIẾT GIÁP ĐỊCH', ['{t} xe tăng · {a} pháo tự hành', { t: w.tanks, a: w.arty }]],
+    escort: () => [g.allies.find((a) => a.kind === 'escortee'), 40, 'HỘ TỐNG {name}', ['Đưa cả hai chiếc tới mục tiêu và về nhà', {}]],
+  }[w.type]?.();
+  if (!R?.[0]) return;
+  const [target, size, title, sub] = R;
+  const tp = { c: ace?.callsign ?? '', name: ESCORTEES[w.escort]?.name ?? '' };
+  g.reveal = { target, size, title: [title, tp], sub, enemy: !target.ally };
+  g.events.push({ type: 'reveal', target, size });
+}
+
 function updateWaves(g) {
   if (g.over) return;
   while (g.radioQ.length && g.t >= g.radioQ[0].at) {
@@ -1539,6 +1565,7 @@ function updateWaves(g) {
     if (ace && !w.radio) g.aceTauntAt = g.t + 4.5;
     else if (w.type === 'dogfight' || w.type === 'intercept' || w.type === 'awacs' || w.type === 'carrier') toast(g, w.fighters ? 'Đợt {wave}: {fighters} tiêm kích, {drones} UAV' : 'Đợt {wave}: {drones} UAV', 'warn', { wave: g.wave, fighters: w.fighters, drones: w.drones });
     g.events.push({ type: 'wave', wave: g.wave, mission: w.type });
+    revealTarget(g, w, ace);
     ensureAllies(g);
     bonusStart(g);
   }
