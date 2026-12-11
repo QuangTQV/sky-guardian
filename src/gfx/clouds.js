@@ -47,7 +47,8 @@ function shadowTexture(items, span) {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, N, N);
-  ctx.filter = 'blur(2px)';
+  // Không đặt bộ lọc làm mờ khi vẽ từng đốm: trình duyệt sẽ làm mờ riêng từng lần vẽ (mây dày ~2300 đốm là ~2300
+  // lượt làm mờ trên GPU, đứng hình gần một giây lúc vào trận). Vẽ hết rồi làm mờ cả tấm một lần ở cuối.
   const k = N / span;
   for (const it of items) {
     const x = (it.x / span + 0.5) * N;
@@ -60,7 +61,12 @@ function shadowTexture(items, span) {
     ctx.fillStyle = gr;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  const t = new THREE.CanvasTexture(c);
+  const out = document.createElement('canvas');
+  out.width = out.height = N;
+  const o = out.getContext('2d');
+  o.filter = 'blur(2px)';
+  o.drawImage(c, 0, 0);
+  const t = new THREE.CanvasTexture(out);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
 }
@@ -265,6 +271,10 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+// Hoạ tiết bông mây và nhiễu không phụ thuộc thời tiết: sinh một lần, dùng chung cho mọi lần dựng lại lớp mây
+// (trước đây sinh lại mỗi lần đổi thời tiết, tốn ~30 ms và bỏ lại hoạ tiết cũ trên GPU).
+const texCache = {};
+
 export function createClouds(U, { count = 38, puffs = 20, radius = 7500, seed = 7 } = {}) {
   const r = rng(seed);
   const items = [];
@@ -309,7 +319,7 @@ export function createClouds(U, { count = 38, puffs = 20, radius = 7500, seed = 
   for (const [k, v] of Object.entries({ aPos, aN, aSize, aRot, aCloud })) geo.setAttribute(k, v);
   geo.instanceCount = items.length;
   const uni = {
-    uMap: { value: puffMap(5) },
+    uMap: { value: (texCache.puff ??= puffMap(5)) },
     uFogColor: U.uFogColor,
     uFogDensity: U.uFogDensity,
     uSunDir: U.uSunDir,
@@ -317,7 +327,7 @@ export function createClouds(U, { count = 38, puffs = 20, radius = 7500, seed = 
     uSkyAmb: { value: new THREE.Color() },
     uSeaAmb: { value: new THREE.Color() },
     uOpacity: { value: 0.92 },
-    uNoise: { value: noiseMap(11) },
+    uNoise: { value: (texCache.noise ??= noiseMap(11)) },
   };
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: uni, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, fog: false,

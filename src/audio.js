@@ -30,6 +30,7 @@ export function createAudio() {
   let music = null;
   let liveBefore = 0;
   let running = false;
+  let spoke = false;
   let beepT = 0;
   let breathT = 1;
   let breathIn = true;
@@ -46,8 +47,7 @@ export function createAudio() {
 
   // ---------- bộ đệm ----------
 
-  function buffers() {
-    const sr = ctx.sampleRate;
+  function buffers(sr) {
     const make = (sec, ch = 1) => ctx.createBuffer(ch, Math.floor(sr * sec), sr);
     const white = make(2);
     const pink = make(2);
@@ -106,7 +106,7 @@ export function createAudio() {
         d[i] += (Math.random() < 0.5 ? -1 : 1) * (0.5 - r * 0.05);
       }
     }
-    return { white, pink, brown, crack, gun, ir };
+    return { sr, white, pink, brown, crack, gun, ir };
   }
 
   // ---------- nút tiện dụng ----------
@@ -138,7 +138,7 @@ export function createAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
-    B = buffers();
+    B = buffers(ctx.sampleRate);
     master = gainN(muted ? 0 : LEVEL);
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
@@ -569,9 +569,21 @@ export function createAudio() {
       localStorage.setItem(MUSIC_KEY, v ? '1' : '0');
       music?.setOn(v);
     },
+    /** Gọi lúc máy rảnh ở màn chọn máy bay: sinh sẵn tiếng nhiễu / tiếng pháo / bộ vang, để lần bấm đầu không bị khựng. */
+    prepare() {
+      // Dựng sẵn cả bộ âm thanh (mở thiết bị âm thanh tốn ~100 ms): trình duyệt giữ nó ở trạng thái tạm dừng,
+      // lần chạm đầu tiên chỉ cần bật lên, không còn khựng ngay lúc bấm BAY.
+      if (ctx) return;
+      try {
+        init();
+      } catch {
+        ctx = null;
+      }
+    },
     unlock() {
       // iOS chỉ cho đọc giọng nói sau một lần gọi trong sự kiện bấm của người dùng
-      if (!ctx && typeof speechSynthesis !== 'undefined') speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+      if (!spoke && typeof speechSynthesis !== 'undefined') speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+      spoke = true;
       if (!ctx && !init()) return;
       if (ctx.state === 'suspended') ctx.resume();
       running = true;

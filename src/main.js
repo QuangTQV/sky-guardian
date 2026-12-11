@@ -132,6 +132,8 @@ $('viewBtn').addEventListener('click', (e) => {
 });
 const audio = createAudio();
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+// sinh sẵn âm thanh khi trình duyệt rảnh (sau khi màn chọn máy bay đã hiện)
+(window.requestIdleCallback ?? ((f) => setTimeout(f, 1500)))(() => audio.prepare(), { timeout: 3000 });
 window.addEventListener('keydown', () => audio.unlock(), { capture: true });
 
 let game = null;
@@ -577,6 +579,8 @@ installBtn.addEventListener('click', async () => {
   }
 });
 
+let settleUntil = 0;
+const warmMsg = $('warmMsg');
 function loop(now) {
   // Giới hạn FPS khi mức chọn thấp hơn tần số quét: bỏ qua khung này, đợi lượt sau.
   if (!pacer.tick(now, !document.hidden)) {
@@ -586,10 +590,15 @@ function loop(now) {
   const raw = (now - last) / 1000;
   const dtReal = Math.min(raw, 0.05);
   last = now;
-  tuneQuality(raw);
+  // vài khung đầu trận (biên dịch shader, nạp hình lên GPU) chậm bất thường: không tính vào bộ tự chỉnh đồ hoạ,
+  // kẻo vừa vào trận đã bị hạ độ phân giải
+  if (world.warming) settleUntil = now + 1500;
+  warmMsg.classList.toggle('hidden', !(game && world.warming));
+  if (now >= settleUntil) tuneQuality(raw);
   // Chậm thời gian một chút sau cú hạ đẹp (tên lửa, át chủ bài, chiếc cuối đợt).
   const dt = now < slowUntil ? dtReal * 0.35 : dtReal;
-  if (running && !paused) {
+  // trận vừa tạo, shader còn đang biên dịch: chưa chạy đồng hồ trận
+  if (running && !paused && !world.warming) {
     input.poll(dtReal);
     step(game, input.state, dt);
     if (!tutorial.finished || tutorial.flare === 'show') {
@@ -609,7 +618,7 @@ function loop(now) {
   if (world.lost) {
     // chờ GPU được trả, không vẽ
   } else if (game) {
-    world.render(game, running && !paused ? dt : game.over ? dt : 0);
+    world.render(game, world.warming ? 0 : running && !paused ? dt : game.over ? dt : 0);
   } else {
     hangarT += dtReal;
     world.renderHangar(planeId(), hangarT);

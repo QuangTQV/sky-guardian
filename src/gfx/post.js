@@ -445,6 +445,8 @@ export function createPost(renderer) {
 
   return {
     render,
+    /** khung đệm vẽ cảnh (HDR): biên dịch sẵn shader phải nhắm đúng đích này, vì đích khác cho biến thể shader khác */
+    get sceneTarget() { return sceneRT; },
     setSize,
     setMSAA,
     hdr,

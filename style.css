@@ -464,6 +464,11 @@ body:not(.touch) .touch-only, body:not(.gyro) .gyro-only { display: none !import
   background: rgba(11, 30, 51, 0.94); color: #e8f1ff; font-size: 15px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
 .gl-lost p { margin: 0 0 12px; }
+/* vào trận: GPU đang dựng shader cho máy bay địch, mây, thời tiết (thường dưới một giây) */
+.warm-msg {
+  position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 55; pointer-events: none;
+  padding: 8px 16px; border-radius: 999px; background: rgba(11, 30, 51, 0.8); color: #e8f1ff; font-size: 14px; letter-spacing: 0.02em;
+}
 
 /* Mục Đồ hoạ trong Cài đặt: chọn trực tiếp mức, độ phân giải, FPS */
 .gfx-box { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; }

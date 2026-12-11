@@ -138,6 +138,9 @@ void main() {
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Kiểm tra lỗi shader bắt trình duyệt chờ biên dịch xong từng shader một (đứng hình lúc vào trận, nhất là
+  // trên điện thoại). Chỉ bật khi gỡ lỗi (?debug).
+  renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('debug');
   // GPU bị thu hồi / trả lại: Three.js tự chặn mặc định và dựng lại tài nguyên; ở đây chỉ báo cho main.js
   let lost = false;
   const api = { onContextLost: null, onContextRestored: null };
@@ -301,12 +304,16 @@ export function createWorld(canvas) {
   function setClouds(dense) {
     if (dense === cloudsDense) return;
     cloudsDense = dense;
-    scene.remove(clouds.mesh);
-    clouds.mesh.geometry.dispose();
-    clouds.mesh.material.dispose();
+    const old = clouds.mesh;
+    scene.remove(old);
+    old.geometry.dispose();
     CLOUD_SHADOW.uCloudTex.value?.dispose();
     clouds = createClouds(U, { ...cloudOpts(dense), seed: dense ? 19 : 7 });
     scene.add(clouds.mesh);
+    // Giữ vật liệu cũ thêm vài giây: shader được Three.js đếm số vật liệu đang dùng, huỷ ngay thì shader mây bị xoá
+    // rồi phải biên dịch lại cho lớp mây mới (đứng hình lúc vào trận trời nhiều mây). Vật liệu mới nhận lại shader
+    // cũ ở lần biên dịch / vẽ đầu tiên, sau đó mới huỷ vật liệu cũ.
+    setTimeout(() => old.material.dispose(), 5000);
   }
   scene.add(clouds.mesh);
   // mưa quanh camera, tia sét (đường gấp khúc từ chân mây xuống biển, loé trong tích tắc)
@@ -1397,6 +1404,46 @@ export function createWorld(canvas) {
   }
 
   const sunP = new THREE.Vector3();
+  // Trận mới: máy bay địch, tên lửa, thời tiết... cần shader chưa có ở màn chọn máy bay. Biên dịch song song
+  // (KHR_parallel_shader_compile) trong lúc vẫn giữ khung hình cũ trên màn hình, thay vì biên dịch đồng bộ ngay
+  // trong khung hình đầu và đứng hình 0,2-1 giây. main.js dừng đồng hồ trận trong lúc này.
+  let warmedFor = null;
+  let warming = false;
+  let warmStage = 0; // 1: đang biên dịch song song, 2: biên dịch xong, chờ vẽ ngầm một khung
+  function warmUp() {
+    if (warmedFor !== current) {
+      warmedFor = current;
+      warming = true;
+      warmStage = 1;
+      const g = current;
+      const next = () => {
+        if (warmedFor === g) warmStage = 2;
+      };
+      // biên dịch cho đúng đích sẽ vẽ: vẽ vào khung đệm HDR thì không ánh xạ tông màu ở shader vật liệu,
+      // vẽ thẳng ra màn hình thì có; hai đích là hai biến thể shader khác nhau
+      const prevRT = renderer.getRenderTarget();
+      renderer.setRenderTarget(target());
+      const job = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(prevRT);
+      // không bao giờ chờ quá 4 giây (trình duyệt không có biên dịch song song vẫn xong ngay trong lệnh gọi)
+      Promise.race([job, new Promise((r) => setTimeout(r, 4000))]).then(next, next);
+      return true;
+    }
+    if (warmStage === 2) {
+      // Nhiều driver (Metal qua ANGLE, một số GPU điện thoại) chỉ dựng xong đường ống vẽ ở lần vẽ thật đầu tiên:
+      // vẽ ngầm một khung vào khung đệm (không hiện ra) trong lúc màn hình còn báo "chuẩn bị cất cánh".
+      const prevRT = renderer.getRenderTarget();
+      renderer.setRenderTarget(target());
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(prevRT);
+      warmStage = 0;
+      warming = false;
+      return true;
+    }
+    return warming;
+  }
+  const target = () => (tier >= 1 && post ? post.sceneTarget : null);
+
   function finishFrame() {
     renderer.info.reset();
     sky.mesh.position.copy(camera.position);
@@ -1418,6 +1465,8 @@ export function createWorld(canvas) {
       post.setSun((sunP.x + 1) / 2, (sunP.y + 1) / 2, Math.min(1, on * 2), U.uSunColor.value);
       hazeFx();
     }
+    // sau mọi thay đổi trong khung (đèn hàng hải bật khi trời xấu đổi số đèn, tức là đổi cả shader)
+    if (warmUp()) return;
     const overlay = overlayOn ? cockpitOverlay : null;
     if (tier >= 1 && post) post.render(scene, camera, time, overlay);
     else {
@@ -1579,6 +1628,8 @@ export function createWorld(canvas) {
     setView(v) { view = v === 'cockpit' ? 'cockpit' : 'chase'; },
     get killCamOn() { return !!kc; },
     get lost() { return lost; },
+    /** đang biên dịch shader cho trận mới: chưa vẽ, main.js chưa chạy đồng hồ trận */
+    get warming() { return warming; },
     set onContextLost(f) { api.onContextLost = f; },
     set onContextRestored(f) { api.onContextRestored = f; },
     /** Camera ở phía nào của máy bay người chơi: 1 = ngay trước mũi, -1 = ngay sau đuôi (cho âm thanh động cơ). */

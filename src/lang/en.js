@@ -20,6 +20,7 @@ export const EN = {
   'Tự động': 'Auto',
   'Trình duyệt đã tạm thu hồi đồ hoạ và chưa trả lại.': 'The browser has taken the graphics away and has not given them back yet.',
   'Tải lại trang': 'Reload page',
+  'Chuẩn bị cất cánh…': 'Preparing for takeoff…',
   'Quần đảo Lam Hải': 'Lam Hai Archipelago',
   'Đảo đồi nhiệt đới, rừng dừa ven bờ, nước biển xanh ngọc.': 'Tropical hill islands, coconut palms along the shore, turquoise sea.',
   'Vịnh Xích Sa': 'Red Sands Gulf',
