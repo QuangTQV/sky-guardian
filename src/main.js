@@ -3,7 +3,7 @@
 import { createPacer } from './pacing.js';
 import { TUTORIAL_KEY, createTutorial, tutorialHint, updateTutorial } from './tutorial.js';
 import { MODS, PERKS, choosePerk, createGame, step } from './game.js';
-import { EMPTY_CAREER, addRun, rankOf } from './career.js';
+import { EMPTY_CAREER, addRun, rankOf, gradeOf, GRADES } from './career.js';
 import { REWARD, applyRun, contractsFor, freshState } from './contracts.js';
 import { createWorld } from './world.js';
 import { drawHud } from './hud.js';
@@ -19,6 +19,7 @@ const CAREER_KEY = 'sky-guardian:career';
 const CONTRACTS_KEY = 'sky-guardian:contracts';
 const VIEW_KEY = 'sky-guardian:view';
 const KEYS_KEY = 'sky-guardian:keys';
+const GRADE_KEY = 'sky-guardian:bestGrade';
 const DAILY_KEY = 'sky-guardian:daily';
 const LANG_KEY = 'sky-guardian:lang';
 const LAND_BEST_KEY = 'sky-guardian:landBest';
@@ -540,6 +541,18 @@ function gameOver() {
   $('overTitle').textContent = t(isBest ? 'Kỷ lục mới!' : OVER_TITLE[game.overReason] ?? 'Hết nhiệm vụ');
   const acc = game.shots ? Math.round((game.hits / game.shots) * 100) : 0;
   $('overExtra').textContent = t('Liên hoàn tốt nhất x{streak} · Bắn trúng {acc}% · Né {dodges} tên lửa · Thử thách phụ {bonus}', { streak: game.bestStreak, acc, dodges: game.dodges, bonus: game.bonusDone }) + (game.landings ? t(' · Hạ cánh {n} lần', { n: game.landings }) : '') + (game.lastLanding?.crashed ? ` · ${t(game.lastLanding.why)}` : '');
+  // Xếp hạng S–D, nhớ hạng tốt nhất; chưa S thì nói còn thiếu bao nhiêu để có lý do bay lại.
+  const gr = gradeOf({ wave: game.wave, acc, dodges: game.dodges, streak: game.bestStreak, bonus: game.bonusDone });
+  const ORDER = GRADES.map(([n]) => n);
+  const prevG = localStorage.getItem(GRADE_KEY);
+  const newBestG = !prevG || ORDER.indexOf(gr.grade) < ORDER.indexOf(prevG);
+  if (newBestG) localStorage.setItem(GRADE_KEY, gr.grade);
+  const ge = $('overGrade');
+  ge.textContent = gr.grade;
+  ge.className = `grade g-${gr.grade}`;
+  void ge.offsetWidth; // chạy lại hiệu ứng bật ra
+  ge.classList.add('pop');
+  $('overGradeInfo').textContent = (newBestG && prevG ? t('Hạng tốt nhất mới!') + ' · ' : '') + (gr.next ? t('Còn {n} điểm hạng nữa lên {g}', { n: gr.next, g: ORDER[ORDER.indexOf(gr.grade) - 1] }) : t('Hạng cao nhất!'));
   $('overScore').textContent = score;
   $('overWave').textContent = game.wave;
   $('overKills').textContent = game.kills;
@@ -650,6 +663,10 @@ function syncSettings() {
     b.textContent = t('🎯 Con quay hồi chuyển: {v}', { v: input.getGyro() ? 'Bật' : 'Tắt' });
   }
   document.body.classList.toggle('gyro', hasGyro && input.getGyro());
+  for (const b of document.querySelectorAll('[data-music]')) {
+    b.setAttribute('aria-pressed', String(audio.musicOn));
+    b.textContent = t('🎵 Nhạc: {v}', { v: audio.musicOn ? 'Bật' : 'Tắt' });
+  }
   for (const b of document.querySelectorAll('[data-sound]')) {
     b.setAttribute('aria-pressed', String(!audio.muted));
     b.textContent = t('Âm thanh: {v}', { v: audio.muted ? 'Tắt' : 'Bật' });
@@ -657,6 +674,7 @@ function syncSettings() {
 }
 for (const b of document.querySelectorAll('[data-sens]')) b.addEventListener('click', () => (input.setSensitivity(b.dataset.sens), syncSettings()));
 for (const b of document.querySelectorAll('[data-invert]')) b.addEventListener('click', () => (input.setInvert(!input.getInvert()), syncSettings()));
+for (const b of document.querySelectorAll('[data-music]')) b.addEventListener('click', () => (audio.setMusic(!audio.musicOn), syncSettings()));
 for (const b of document.querySelectorAll('[data-sound]')) b.addEventListener('click', () => (audio.setMuted(!audio.muted), syncSettings()));
 for (const b of document.querySelectorAll('[data-gfx]')) {
   b.addEventListener('click', () => {

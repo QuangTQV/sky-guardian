@@ -93,6 +93,7 @@
         <div class="set-row">
           <button class="toggle" data-invert data-dyn aria-pressed="false"></button>
           <button class="toggle" data-sound data-dyn aria-pressed="true"></button>
+          <button class="toggle" data-music data-dyn aria-pressed="true"></button>
           <button class="toggle" data-gfx data-dyn></button>
           <button class="toggle" data-fps data-dyn></button>
           <button class="toggle" data-lang data-dyn aria-label="Ngôn ngữ / Language"></button>
@@ -115,6 +116,7 @@
         <button id="recenterBtn" data-dyn class="btn gyro-only"></button>
         <button class="btn" data-invert data-dyn aria-pressed="false"></button>
         <button class="btn" data-sound data-dyn aria-pressed="true"></button>
+        <button class="btn" data-music data-dyn aria-pressed="true"></button>
         <button class="btn" data-gfx data-dyn></button>
         <button class="btn" data-fps data-dyn></button>
         <button class="btn" data-lang data-dyn aria-label="Ngôn ngữ / Language"></button>
@@ -157,6 +159,10 @@
     </section>
 
     <section id="over" class="screen hidden">
+      <div id="overGradeWrap" class="grade-wrap" data-camp>
+        <div id="overGrade" data-dyn class="grade">C</div>
+        <small id="overGradeInfo" data-dyn></small>
+      </div>
       <h2 id="overTitle" data-dyn>Hết nhiệm vụ</h2>
       <div class="stats">
         <div><span id="overScore">0</span><small>điểm</small></div>

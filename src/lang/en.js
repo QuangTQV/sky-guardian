@@ -734,4 +734,8 @@ export const EN = {
   'Hướng dẫn {i}/{n}': 'Tutorial {i}/{n}',
   'Đợt mới sắp tới · bay thử cho quen tay': 'Next wave incoming · fly around to get a feel',
   'Xong': 'Done',
+  '🎵 Nhạc: {v}': '🎵 Music: {v}',
+  'Hạng tốt nhất mới!': 'New best grade!',
+  'Còn {n} điểm hạng nữa lên {g}': '{n} more grade points for {g}',
+  'Hạng cao nhất!': 'Top grade!',
 };

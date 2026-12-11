@@ -102,7 +102,17 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   const pulse = 0.5 + 0.5 * Math.sin(g.t * 6);
   // Đánh dấu địch.
   const v = fwdOf(p);
-  for (const e of g.enemies) {
+  // Nhãn chồng nhau (cụm mục tiêu mặt đất) thì chỉ giữ nhãn quan trọng nhất: mục tiêu chính, đang khoá, rồi gần trước.
+  const dist2 = (e) => (e.pos.x - p.pos.x) ** 2 + (e.pos.z - p.pos.z) ** 2;
+  const rank = (e) => (e === obj.primary ? 0 : e === p.lock.target ? 1 : 2);
+  const order = [...g.enemies].sort((a, b) => rank(a) - rank(b) || dist2(a) - dist2(b));
+  const taken = [];
+  const free = (x, y, wd, ht) => {
+    if (taken.some((r) => x < r[0] + r[2] && x + wd > r[0] && y < r[1] + r[3] && y + ht > r[1])) return false;
+    taken.push([x, y, wd, ht]);
+    return true;
+  };
+  for (const e of order) {
     const s = project(e.pos, w, h);
     const d = Math.hypot(e.pos.x - p.pos.x, e.pos.y - p.pos.y, e.pos.z - p.pos.z);
     const on = !s.behind && s.x > 0 && s.x < w && s.y > 0 && s.y < h;
@@ -137,7 +147,9 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
     ctx.fillStyle = col;
     ctx.textAlign = 'center';
     if (e.ace) ctx.font = `800 ${11.5 * k}px ${FONT}`;
-    ctx.fillText(`${enemyLabel(e)} ${(d / 1000).toFixed(1)} km`, s.x, s.y + r + 10 * k);
+    const label = `${enemyLabel(e)} ${(d / 1000).toFixed(1)} km`;
+    const lw = ctx.measureText(label).width;
+    if (free(s.x - lw / 2, s.y + r + 1 * k, lw, 12 * k)) ctx.fillText(label, s.x, s.y + r + 10 * k);
     // Đang thao diễn: tên thao diễn phía trên khung.
     if (e.man) {
       ctx.font = `800 ${11 * k}px ${FONT}`;

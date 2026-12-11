@@ -28,3 +28,15 @@ test('nhiệm vụ ngày: cộng dồn qua các ván, chỉ thưởng một lầ
   const next = applyRun(r.state, '2026-12-11', {});
   assert.deepEqual(next.state.done, []);
 });
+
+import { gradeOf } from '../src/career.js';
+test('xếp hạng sau trận: chơi tốt hơn thì hạng cao hơn', () => {
+  assert.equal(gradeOf({ wave: 1, acc: 10 }).grade, 'D');
+  assert.equal(gradeOf({ wave: 3, acc: 30 }).grade, 'C');
+  assert.equal(gradeOf({ wave: 5, acc: 50, dodges: 3, streak: 4 }).grade, 'B');
+  assert.equal(gradeOf({ wave: 7, acc: 60, dodges: 4, streak: 5 }).grade, 'A');
+  const s = gradeOf({ wave: 10, acc: 70, dodges: 6, streak: 8, bonus: 2 });
+  assert.equal(s.grade, 'S');
+  assert.equal(s.next, 0);
+  assert.equal(gradeOf({ wave: 5, acc: 50 }).next, 80 - 65);
+});

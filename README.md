@@ -60,6 +60,8 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 - **Vật phẩm:** địch bị hạ có thể rơi quả cầu sáng: xanh lá sửa chữa, vàng +2 tên lửa, xanh dương pháo quá tải 10 giây (bắn nhanh, sát thương gấp đôi). Bay qua để nhặt, vật phẩm tự hút về khi tới gần.
 - **Bộ đàm:** chỉ huy giao nhiệm vụ, khen liên hoàn, cảnh báo khi hư hại; đồng đội và át chủ bài cũng lên tiếng (phụ đề góc dưới bên trái).
 - **Âm thanh:** tổng hợp hoàn toàn bằng code. Động cơ nhiều lớp (gầm, hú tua-bin, buồng đốt tăng lực lách tách), vòng tua có quán tính; gió và rung khung theo tốc độ, lực G; trong buồng lái tiếng ngoài nghẹt lại, nghe tiếng thở qua mặt nạ. Tiếng nổ to nhỏ, trái phải theo vị trí và tới trễ theo tốc độ âm thanh, có tiếng vang ngoài trời; máy bay vụt qua và tên lửa lao tới có hiệu ứng Doppler.
+- **Nhạc nền thích ứng:** bản nhạc gốc cung Rê thứ, 132 nhịp/phút, tạo hoàn toàn bằng code. Có bốn lớp nhạc tự bật tắt theo độ căng của trận: nền (pad) luôn có, thêm bass khi có địch trên trời, thêm trống (kèm trống taiko đầu vòng) khi giao chiến, thêm arpeggio có tiếng vọng lúc gay cấn nhất (tên lửa bám, át chủ bài). Có câu nhạc kèn đồng khi bắt đầu đợt, dọn sạch đợt (chuyển từ thứ sang trưởng), hạ át chủ bài và kết thúc ván. Ở nhà chứa máy bay nhạc êm và chậm một nửa. Bật tắt nhạc riêng trong ⚙.
+- **Xếp hạng sau trận S / A / B / C / D** từ số đợt, độ chính xác, số tên lửa né được, liên hoàn và thử thách phụ. Game nhớ hạng tốt nhất và cho biết còn thiếu bao nhiêu điểm để lên hạng trên.
 - **Quân hàm:** điểm mọi ván cộng dồn thành kinh nghiệm, thăng từ Học viên tới Đại tá, hiện ở nhà chứa máy bay và màn kết thúc (kèm thanh tiến độ tới quân hàm kế tiếp). Cả 26 máy bay đều chọn được ngay từ đầu.
 - **Nhiệm vụ hôm nay:** mỗi ngày 3 nhiệm vụ (dễ, vừa, khó) giống nhau cho mọi người, ví dụ hạ 12 mục tiêu, né 6 tên lửa, hạ một át chủ bài, đạt liên hoàn x5. Tiến độ cộng dồn qua các ván trong ngày; xong được thưởng 1.000 / 2.000 / 3.500 điểm kinh nghiệm.
 - **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.
@@ -178,6 +180,7 @@ src/input.js            Cần lái ảo, bàn phím, con quay hồi chuyển c�
 src/tutorial.js         Hướng dẫn từng bước lần chơi đầu
 src/pacing.js           Đo tần số quét, giới hạn FPS
 src/audio.js            Âm thanh tổng hợp bằng WebAudio
+src/music.js            Nhạc nền thích ứng theo độ căng của trận
 src/main.js             Vòng lặp, màn hình, lưu điểm cao
 src/i18n.js             Hàm t() dịch chữ hiển thị; bản tiếng Anh ở src/lang/en.js
 test/                   Test logic và phép tính nghiêng máy

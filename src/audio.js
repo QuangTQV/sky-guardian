@@ -11,8 +11,10 @@
 // thanh, có tiếng vang ngoài trời (phản xạ mặt biển, núi) tạo bằng đáp ứng xung sinh sẵn.
 
 import { forwardOf } from './math.js';
+import { createMusic, intensityOf } from './music.js';
 
 const MUTE_KEY = 'sky-guardian:muted';
+const MUSIC_KEY = 'sky-guardian:music';
 const SOUND = 343; // m/s
 const LEVEL = 0.85;
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -23,6 +25,9 @@ export function createAudio() {
   let B = null; // bộ đệm sinh sẵn
   let V = null; // các lớp liên tục
   let muted = localStorage.getItem(MUTE_KEY) === '1';
+  let musicOn = localStorage.getItem(MUSIC_KEY) !== '0';
+  let music = null;
+  let liveBefore = 0;
   let running = false;
   let beepT = 0;
   let breathT = 1;
@@ -141,6 +146,8 @@ export function createAudio() {
     verb = ctx.createConvolver();
     verb.buffer = B.ir;
     verb.connect(gainN(0.55)).connect(master);
+    music = createMusic(ctx, master, verb);
+    music.setOn(musicOn);
 
     // động cơ: mọi lớp đi qua bộ lọc "kính buồng lái"
     const cabin = filt('lowpass', 16000, 0.5);
@@ -493,6 +500,14 @@ export function createAudio() {
     get muted() {
       return muted;
     },
+    get musicOn() {
+      return musicOn;
+    },
+    setMusic(v) {
+      musicOn = v;
+      localStorage.setItem(MUSIC_KEY, v ? '1' : '0');
+      music?.setOn(v);
+    },
     unlock() {
       if (!ctx && !init()) return;
       if (ctx.state === 'suspended') ctx.resume();
@@ -515,6 +530,14 @@ export function createAudio() {
     /** Mỗi khung hình. opts.view: 'cockpit' | 'chase'. */
     update(g, dt, opts = {}) {
       if (!ctx || !running) return;
+      // nhạc: nhà chứa và luyện hạ cánh êm, đang đánh thì theo độ căng; dọn sạch đợt thì có câu nhạc chiến thắng
+      music.update(!g || g.landing || g.mode === 'landing' ? 'menu' : g.over ? 'over' : 'play', intensityOf(g), dt);
+      if (g && !g.over && !g.landing) {
+        let live = 0;
+        for (const e of g.enemies) if (e.hp > 0 && !e.gone) live++;
+        if (liveBefore > 0 && live === 0) music.sting('clear');
+        liveBefore = live;
+      } else liveBefore = 0;
       const playing = g && !g.over;
       if (!playing) return silence();
       const p = g.player;
@@ -599,7 +622,11 @@ export function createAudio() {
       }
     },
     fx(e) {
-      if (ctx && running) SFX[e.type]?.(e);
+      if (!ctx || !running) return;
+      if (e.type === 'wave') music.sting('wave');
+      else if (e.type === 'kill' && e.ace) music.sting('ace');
+      else if (e.type === 'over') music.sting('over');
+      SFX[e.type]?.(e);
     },
   };
 }

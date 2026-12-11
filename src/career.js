@@ -36,3 +36,14 @@ export function addRun(career, { score, kills, wave }) {
 
 export const EMPTY_CAREER = { xp: 0, kills: 0, games: 0, bestWave: 0 };
 
+
+/**
+ * Xếp hạng sau trận (kiểu game hành động): S / A / B / C / D từ số đợt, độ chính xác, số tên lửa né được,
+ * liên hoàn tốt nhất và thử thách phụ. Trả { grade, pts, next: điểm còn thiếu để lên hạng trên (0 nếu đã S) }.
+ */
+export const GRADES = [['S', 110], ['A', 80], ['B', 55], ['C', 30], ['D', 0]];
+export function gradeOf({ wave = 0, acc = 0, dodges = 0, streak = 0, bonus = 0 }) {
+  const pts = Math.round(wave * 10 + acc * 0.3 + Math.min(dodges, 10) * 2 + Math.min(streak, 10) * 2 + bonus * 5);
+  const i = GRADES.findIndex(([, min]) => pts >= min);
+  return { grade: GRADES[i][0], pts, next: i > 0 ? GRADES[i - 1][1] - pts : 0 };
+}
