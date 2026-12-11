@@ -1,6 +1,8 @@
 // Bố cục các đảo và hàm độ cao địa hình, thuần tính toán (không Three.js) để logic game dùng cho
 // va chạm và đồ hoạ dùng để dựng hình: hai bên luôn khớp nhau.
 
+import { MAPS, mapOf } from './maps.js';
+
 function rng(seed) {
   let s = (seed * 16807) % 2147483647 || 1;
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -40,8 +42,10 @@ function makeNoise(seed) {
 /**
  * Hàm độ cao cục bộ của một đảo (toạ độ tính từ tâm đảo). flat: bán kính vùng san phẳng ở cao độ flatY.
  * Mép đảo chìm xuống dưới mặt biển (âm) để bờ cát gặp nước tự nhiên.
+ * style: 'hills' đồi tròn; 'mesa' cao nguyên đá xếp tầng, đỉnh bằng, vách dựng (sa mạc);
+ * 'peaks' đồng bằng ven biển thấp ôm lấy khối núi sống dao nhọn (xứ lạnh).
  */
-export function makeIslandHeight(seed, R, H, { flat = 0, flatY = 0 } = {}) {
+export function makeIslandHeight(seed, R, H, { flat = 0, flatY = 0, style = 'hills' } = {}) {
   const r = rng(seed * 7919 + 13);
   const noise = makeNoise(seed + 3);
   const bumps = Array.from({ length: 5 }, () => ({ a: r() * Math.PI * 2, f: 1 + Math.floor(r() * 4), k: 0.06 + r() * 0.12 }));
@@ -58,7 +62,29 @@ export function makeIslandHeight(seed, R, H, { flat = 0, flatY = 0 } = {}) {
       peak += Math.exp(-q * q) * p.k;
     }
     const n = noise((x / R) * 2.2 + 10, (z / R) * 2.2 + 10);
-    let h = H * Math.pow(base, 1.1) * (0.35 + 0.45 * peak + 0.55 * n) - 6 - Math.max(0, d - 1) * 60;
+    let h;
+    if (style === 'mesa') {
+      // khối cao nguyên: nền thấp ven bờ rồi các bậc đá đỉnh bằng, mặt bậc phẳng, vách gần như thẳng đứng
+      const raw = H * Math.pow(base, 0.8) * (0.3 + 0.5 * peak + 0.6 * n);
+      const step = H * 0.22;
+      const tr = raw / step;
+      const fl = Math.floor(tr);
+      const f = tr - fl;
+      // mép bậc hơi lượn (không thành bậc cầu thang hoàn hảo), vách dốc 75–85°
+      const rise = Math.min(1, Math.max(0, (f - 0.8) / 0.2));
+      h = (fl + rise * rise * (3 - 2 * rise)) * step;
+      // dưới bậc đầu tiên là bãi cát thoai thoải ra biển
+      if (raw < step) h = raw * 0.45;
+      h += -6 - Math.max(0, d - 1) * 60;
+    } else if (style === 'peaks') {
+      // đồng bằng ven biển thấp (để cây, công trình), giữa đảo là núi sống dao: nhiễu gợn (ridged) nhọn ở đỉnh
+      const ridge = 1 - Math.abs(noise((x / R) * 3.1 + 40, (z / R) * 3.1 + 40, 4) * 2 - 1);
+      const core = Math.max(0, base - 0.32) / 0.68;
+      const shelf = 26 * Math.min(1, base * 3.5) * (0.6 + 0.6 * n);
+      h = shelf + H * Math.pow(core, 1.3) * (0.25 + 0.55 * peak + 0.75 * ridge * ridge) - 6 - Math.max(0, d - 1) * 60;
+    } else {
+      h = H * Math.pow(base, 1.1) * (0.35 + 0.45 * peak + 0.55 * n) - 6 - Math.max(0, d - 1) * 60;
+    }
     if (flat) {
       const f = Math.hypot(x, z) / flat;
       const k = f < 1 ? 1 : Math.max(0, 1 - (f - 1) * 2.5);
@@ -68,19 +94,42 @@ export function makeIslandHeight(seed, R, H, { flat = 0, flatY = 0 } = {}) {
   };
 }
 
-/** Đảo căn cứ ở gốc toạ độ và 10 đảo cố định (cùng vị trí mọi ván). */
-export const ISLANDS = [
-  { seed: 3, x: 0, z: 0, R: 1000, H: 160, flat: 760, flatY: 18, base: true },
-  ...Array.from({ length: 10 }, (_, i) => {
-    const a = i * 2.39996 + 0.7;
-    const r = 1500 + ((i * 977) % 3200);
-    return { seed: i + 10, x: Math.sin(a) * r, z: -Math.cos(a) * r, R: 260 + ((i * 131) % 460), H: 110 + ((i * 53) % 260) };
-  }),
-];
-for (const isl of ISLANDS) isl.height = makeIslandHeight(isl.seed, isl.R, isl.H, isl);
+/** Đảo căn cứ ở gốc toạ độ và 10 đảo cố định của bản đồ đang chọn (cùng vị trí mọi ván). */
+export const ISLANDS = [];
 /** Đảo có thành phố cảng của Liên minh Thép (hư cấu): thấp, khá bằng, đủ rộng cho nhà cao tầng. */
-export const CITY = ISLANDS[6];
-CITY.city = true;
+export let CITY = null;
+/** Bản đồ đang dùng (khoá trong MAPS). */
+export let MAP = null;
+
+/**
+ * Chọn bản đồ: dựng lại danh sách đảo tại chỗ (mọi module đang giữ ISLANDS, CITY thấy ngay).
+ * Khoảng cách và cỡ đảo giống nhau ở mọi bản đồ (nhiệm vụ, đường bay luôn hợp lệ); bản đồ đổi góc xoay
+ * bố cục, hạt giống và dáng đảo. Đảo thành phố luôn là đồi thấp.
+ */
+export function setMap(id) {
+  const M = mapOf(id);
+  const key = MAPS[id] ? id : 'lamhai';
+  if (MAP === key) return;
+  MAP = key;
+  const tall = M.style === 'peaks' ? 1.9 : M.style === 'mesa' ? 1.15 : 1;
+  ISLANDS.length = 0;
+  ISLANDS.push(
+    { seed: 3, x: 0, z: 0, R: 1000, H: 160, flat: 760, flatY: 18, base: true, style: 'hills' },
+    ...Array.from({ length: 10 }, (_, i) => {
+      const a = i * 2.39996 + 0.7 + M.phase;
+      const r = 1500 + ((i * 977) % 3200);
+      const city = i === 5;
+      return {
+        seed: i + 10 + M.seed, x: Math.sin(a) * r, z: -Math.cos(a) * r, R: 260 + ((i * 131) % 460),
+        H: (110 + ((i * 53) % 260)) * (city ? 1 : tall), style: city ? 'hills' : M.style,
+      };
+    }),
+  );
+  for (const isl of ISLANDS) isl.height = makeIslandHeight(isl.seed, isl.R, isl.H, isl);
+  CITY = ISLANDS[6];
+  CITY.city = true;
+}
+setMap('lamhai');
 
 /** Độ cao mặt đất tại (x, z) trong thế giới; ngoài đảo trả 0 (mặt biển). */
 export function groundHeight(x, z) {

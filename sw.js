@@ -42,6 +42,7 @@ const FILES = [
   "src/landing.js",
   "src/lang/en.js",
   "src/main.js",
+  "src/maps.js",
   "src/maneuvers.js",
   "src/math.js",
   "src/models.js",

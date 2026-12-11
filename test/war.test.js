@@ -103,15 +103,20 @@ test('pháo phòng không bắn chặn khi máy bay ở gần', () => {
   g.enemies = [a];
   const p = g.player;
   p.hp = 1e9;
+  // hướng tới gần không bị núi che (bản đồ núi cao có thể chắn hướng mặc định)
+  const dirs = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [Math.sin((k * Math.PI) / 4), Math.cos((k * Math.PI) / 4)]);
+  const clear = (h, r) => dirs.find(([sx, cz]) => lineOfSight(a.pos, add(a.pos, v3(sx * r, h, cz * r)))) ?? dirs[0];
+  const [ax, az] = clear(600, AAA.range * 0.5);
   for (let i = 0; i < 60 * 3; i++) {
-    p.pos = add(a.pos, v3(0, 600, AAA.range * 0.5));
+    p.pos = add(a.pos, v3(ax * AAA.range * 0.5, 600, az * AAA.range * 0.5));
     step(g, idle, 1 / 60);
   }
   const bursts = g.events.filter((e) => e.type === 'flak').length;
   assert.ok(bursts >= 5, `pháo bắn ${bursts} loạt trong 3 giây`);
   // bay thấp (dưới AAA.lowAgl) thì pháo bắn chính xác hơn
+  const [lx, lz] = clear(200, 500);
   for (let i = 0; i < 60 * 8; i++) {
-    p.pos = add(a.pos, v3(0, 200, 500));
+    p.pos = add(a.pos, v3(lx * 500, 200, lz * 500));
     step(g, idle, 1 / 60);
   }
   assert.ok(p.hp < 1e9, 'bay thấp gần pháo thì trúng mảnh');
