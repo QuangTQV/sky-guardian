@@ -332,7 +332,12 @@ function start(selected = 'touch') {
 // Giữ khung hình mượt: đo mỗi giây; chậm thì giảm độ phân giải trước, hết mức mới tắt bớt hiệu ứng.
 // Không bao giờ tăng lại đúng mức vừa phải bỏ, để khỏi dao động lên xuống.
 const quality = { scale: 1, cap: 1, frames: 0, time: 0, good: 0 };
-const fpsBox = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fps' })) : null;
+// Ô FPS: ?fps hiện bản chi tiết cho người làm game; người chơi bật "Hiện FPS" trong Cài đặt thì hiện bản gọn.
+const fpsDev = new URLSearchParams(location.search).has('fps');
+const SHOWFPS_KEY = 'sky-guardian:showfps';
+let showFps = fpsDev || localStorage.getItem(SHOWFPS_KEY) === '1';
+const fpsBox = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fps' }));
+fpsBox.classList.toggle('hidden', !showFps);
 
 // ?quality=0|1|2|3 khoá mức chất lượng (tắt tự điều chỉnh).
 const fixedTier = new URLSearchParams(location.search).get('quality');
@@ -344,6 +349,18 @@ const GFX_KEY = 'sky-guardian:gfx';
 const GFX = { auto: 'Tự động', ultra: 'Siêu nét', high: 'Cao', low: 'Tiết kiệm' };
 const coarse = matchMedia('(pointer: coarse)').matches;
 let gfx = GFX[localStorage.getItem(GFX_KEY)] ? localStorage.getItem(GFX_KEY) : 'auto';
+/** Mức đang chạy thật (Tự động có thể tự hạ): tên hiển thị theo tier. */
+const TIER_NAME = ['Rất nhẹ', 'Tiết kiệm', 'Cao', 'Siêu nét'];
+const GFX_NOTE = {
+  auto: 'Máy tính bắt đầu ở Siêu nét, điện thoại ở Tiết kiệm; game tự hạ khi chậm và tự nâng lại khi dư sức, để luôn mượt.',
+  low: 'Nhẹ nhất: bóng đổ và ánh loá cơ bản, không khử răng cưa nhiều mẫu, không tia nắng, vẽ ở 80% độ phân giải. Hợp máy yếu, đỡ nóng và hao pin.',
+  high: 'Khử răng cưa, bóng đổ nét, tia nắng xuyên mây, vẽ đúng độ phân giải màn hình.',
+  ultra: 'Như Cao, thêm bóng đổ rất nét, làm nét ảnh mạnh hơn và vẽ ở 150% độ phân giải rồi thu nhỏ cho mép thật mịn. Cần máy mạnh.',
+};
+// Độ phân giải vẽ cảnh so với màn hình. Tự động: bộ chỉnh tự tăng giảm. Chọn tay thì giữ cố định (chỉ mức đồ hoạ còn tự hạ).
+const RES_KEY = 'sky-guardian:res';
+const RES_OPTS = ['auto', '0.6', '0.75', '1', '1.25', '1.5'];
+let res = RES_OPTS.includes(localStorage.getItem(RES_KEY)) ? localStorage.getItem(RES_KEY) : 'auto';
 function applyGfx() {
   if (fixedTier !== null) return;
   const set = (tier, scale, cap) => {
@@ -358,6 +375,7 @@ function applyGfx() {
   else if (gfx === 'low') set(1, 0.8, 0.8);
   else if (coarse) set(1, 1, 1);
   else set(3, 1.25, 1.5);
+  if (res !== 'auto') set(world.tier, Number(res), Number(res));
 }
 applyGfx();
 
@@ -379,13 +397,20 @@ function tuneQuality(raw) {
   quality.time += raw;
   if (quality.time < 1) return;
   const ms = (quality.time / quality.frames) * 1000;
-  if (fpsBox) {
+  if (showFps) {
     const s = world.stats();
-    fpsBox.textContent = `${Math.round(1000 / ms)} FPS (mục tiêu ${Math.round(pacer.target())}, màn hình ${pacer.hz} Hz) · tier ${s.tier} · ${Math.round(s.scale * 100)}% · ${s.calls} draw calls · ${Math.round(s.triangles / 1000)}k tris`;
+    fpsBox.textContent = fpsDev
+      ? `${Math.round(1000 / ms)} FPS (mục tiêu ${Math.round(pacer.target())}, màn hình ${pacer.hz} Hz) · tier ${s.tier} · ${Math.round(s.scale * 100)}% · ${s.calls} draw calls · ${Math.round(s.triangles / 1000)}k tris`
+      : `${Math.round(1000 / ms)} FPS · ${t(TIER_NAME[s.tier])} · ${Math.round(s.scale * 100)}%`;
   }
   quality.frames = 0;
   quality.time = 0;
   if (fixedTier !== null || gfx !== 'auto') return;
+  if (res !== 'auto') {
+    // độ phân giải người chơi chọn: giữ nguyên, chỉ hạ mức hiệu ứng khi quá chậm
+    if (ms > (1000 / pacer.target()) * 1.14 && world.tier > 0) world.setQuality(world.tier - 1);
+    return;
+  }
   // Ngân sách mỗi khung theo FPS mục tiêu (60 → 16,7 ms; 120 → 8,3 ms): chậm hơn 14% thì hạ, nhanh dư thì nâng lại.
   const budget = 1000 / pacer.target();
   if (ms > budget * 1.14) {
@@ -851,7 +876,15 @@ function syncSettings() {
     b.setAttribute('aria-pressed', String(input.getInvert()));
     b.textContent = t('Đảo lên/xuống: {v}', { v: input.getInvert() ? 'Bật' : 'Tắt' });
   }
-  for (const b of document.querySelectorAll('[data-gfx]')) b.textContent = t('Đồ hoạ: {v}', { v: GFX[gfx] });
+  for (const b of document.querySelectorAll('[data-gfx]')) b.textContent = t('Đồ hoạ: {v}', { v: t(GFX[gfx]) });
+  for (const b of document.querySelectorAll('[data-gfxv]')) b.setAttribute('aria-pressed', String(b.dataset.gfxv === gfx));
+  for (const b of document.querySelectorAll('[data-res]')) b.setAttribute('aria-pressed', String(b.dataset.res === res));
+  for (const b of document.querySelectorAll('[data-fpsv]')) b.setAttribute('aria-pressed', String(b.dataset.fpsv === fpsPick));
+  $('gfxNote').textContent = t(GFX_NOTE[gfx]);
+  for (const b of document.querySelectorAll('[data-showfps]')) {
+    b.setAttribute('aria-pressed', String(showFps));
+    b.textContent = t('Hiện FPS: {v}', { v: t(showFps ? 'Bật' : 'Tắt') });
+  }
   for (const b of document.querySelectorAll('[data-fps]')) b.textContent = t('FPS: {v}', { v: fpsPick === 'auto' ? t('Tự động') : fpsPick });
   for (const b of document.querySelectorAll('[data-lang]')) b.textContent = `🌐 ${LANGS[getLang()]}`;
   $('recenterBtn').textContent = t('Đặt lại tư thế giữa');
@@ -873,6 +906,39 @@ for (const b of document.querySelectorAll('[data-sens]')) b.addEventListener('cl
 for (const b of document.querySelectorAll('[data-invert]')) b.addEventListener('click', () => (input.setInvert(!input.getInvert()), syncSettings()));
 for (const b of document.querySelectorAll('[data-music]')) b.addEventListener('click', () => (audio.setMusic(!audio.musicOn), syncSettings()));
 for (const b of document.querySelectorAll('[data-sound]')) b.addEventListener('click', () => (audio.setMuted(!audio.muted), syncSettings()));
+for (const b of document.querySelectorAll('[data-gfxv]')) {
+  b.addEventListener('click', () => {
+    gfx = b.dataset.gfxv;
+    localStorage.setItem(GFX_KEY, gfx);
+    applyGfx();
+    syncSettings();
+  });
+}
+for (const b of document.querySelectorAll('[data-res]')) {
+  b.addEventListener('click', () => {
+    res = b.dataset.res;
+    localStorage.setItem(RES_KEY, res);
+    applyGfx();
+    syncSettings();
+  });
+}
+for (const b of document.querySelectorAll('[data-fpsv]')) {
+  b.addEventListener('click', () => {
+    fpsPick = b.dataset.fpsv;
+    localStorage.setItem(FPS_KEY, fpsPick);
+    pacer.cap = fpsCap();
+    quality.good = 0;
+    syncSettings();
+  });
+}
+for (const b of document.querySelectorAll('[data-showfps]')) {
+  b.addEventListener('click', () => {
+    showFps = !showFps;
+    localStorage.setItem(SHOWFPS_KEY, showFps ? '1' : '0');
+    fpsBox.classList.toggle('hidden', !showFps);
+    syncSettings();
+  });
+}
 for (const b of document.querySelectorAll('[data-gfx]')) {
   b.addEventListener('click', () => {
     const ids = Object.keys(GFX);

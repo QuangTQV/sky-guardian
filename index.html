@@ -135,9 +135,24 @@
           <button class="toggle" data-invert data-dyn aria-pressed="false"></button>
           <button class="toggle" data-sound data-dyn aria-pressed="true"></button>
           <button class="toggle" data-music data-dyn aria-pressed="true"></button>
-          <button class="toggle" data-gfx data-dyn></button>
-          <button class="toggle" data-fps data-dyn></button>
           <button class="toggle" data-lang data-dyn aria-label="Ngôn ngữ / Language"></button>
+        </div>
+        <div class="gfx-box">
+          <h3>🖥️ Đồ hoạ</h3>
+          <div class="sens seg" role="group" aria-label="Mức đồ hoạ">
+            <span>Mức</span>
+            <button data-gfxv="auto">Tự động</button><button data-gfxv="low">Tiết kiệm</button><button data-gfxv="high">Cao</button><button data-gfxv="ultra">Siêu nét</button>
+          </div>
+          <small id="gfxNote" data-dyn></small>
+          <div class="sens seg" role="group" aria-label="Độ phân giải">
+            <span>Độ phân giải</span>
+            <button data-res="auto">Tự động</button><button data-res="0.6">60%</button><button data-res="0.75">75%</button><button data-res="1">100%</button><button data-res="1.25">125%</button><button data-res="1.5">150%</button>
+          </div>
+          <div class="sens seg" role="group" aria-label="Khung hình mỗi giây">
+            <span>FPS</span>
+            <button data-fpsv="auto">Tự động</button><button data-fpsv="60">60</button><button data-fpsv="90">90</button><button data-fpsv="120">120</button><button data-fpsv="144">144</button><button data-fpsv="165">165</button><button data-fpsv="185">185</button>
+          </div>
+          <button class="toggle" data-showfps data-dyn aria-pressed="false"></button>
         </div>
         <button id="tutorialBtn" class="toggle">🎓 Xem lại hướng dẫn ở ván sau</button>
       </div>
