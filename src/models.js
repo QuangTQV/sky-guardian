@@ -803,9 +803,9 @@ const f22 = () => jet({
 
 /** F-35A (dài 15,7 m, sải 10,7 m): thân bầu, một động cơ, cửa hút gió hai bên có gờ DSI, hai đuôi chếch. */
 const F35 = {
-  // thân liền khối rộng và dày (nhiều thể tích trong cho khoang vũ khí, nhiên liệu): sau cửa hút gió thân phình ra
+  // thân liền khối rộng và rất dày (~2 m từ bụng lên lưng: khoang vũ khí dưới bụng, quạt nâng / nhiên liệu trên lưng; nhiều thể tích trong cho khoang vũ khí, nhiên liệu): sau cửa hút gió thân phình ra
   // ôm trọn hai ống hút gió thành "vai" rộng, lưng phẳng
-  body: chined([[-7.8, 0.02, 0.02, 0.02, 0, 1.8], [-7, 0.3, 0.25, 0.2, 0, 1.7], [-5.5, 0.72, 0.52, 0.4, 0, 1.8], [-4, 0.98, 0.62, 0.48, 0, 2.1], [-2.3, 1.5, 0.8, 0.6, 0, 2.5], [0, 1.72, 0.86, 0.62, 0, 2.7], [3.5, 1.62, 0.84, 0.6, 0, 2.7], [6, 1.15, 0.7, 0.58, 0, 2.3], [7.3, 0.68, 0.6, 0.6], [7.6, 0.62, 0.6, 0.6]], -4, 3),
+  body: chined([[-7.8, 0.02, 0.02, 0.02, 0, 1.8], [-7, 0.3, 0.25, 0.2, 0, 1.7], [-5.5, 0.74, 0.56, 0.46, 0, 1.8], [-4, 1.02, 0.74, 0.62, 0, 2.1], [-2.3, 1.52, 0.96, 0.8, 0, 2.5], [0, 1.76, 1.06, 0.88, 0, 2.7], [3.5, 1.68, 1.02, 0.84, 0, 2.7], [6, 1.2, 0.8, 0.7, 0, 2.3], [7.3, 0.7, 0.62, 0.62], [7.6, 0.64, 0.6, 0.6]], -4, 3),
   // cửa hút gió không vách ngăn (DSI): thành trong phẳng ôm u lồi trên thân, mép ngoài nghiêng, miệng vát xiên
   pods: [{ st: [[-3.9, 0.42, 0.45, 0.45, 0, 3, 0, 5, -0.3, -0.42], [-1.5, 0.5, 0.52, 0.52, 0, 2.2, 0, 3, -0.12], [1.5, 0.42, 0.45, 0.45, 0, 2], [3.5, 0.15, 0.2, 0.2, 0.05]], mirror: true, open: true, x: 1.2 }],
   canopy: [[-6.0, 0.02, 0.02, 0.02, 0.5], [-5.3, 0.42, 0.46, 0.05, 0.5], [-4.3, 0.48, 0.6, 0.05, 0.5], [-3.1, 0.42, 0.52, 0.05, 0.5], [-2.2, 0.25, 0.26, 0.05, 0.52], [-1.0, 0.1, 0.1, 0.05, 0.56]],
@@ -1789,12 +1789,12 @@ function stovlRig(g, paint) {
   // Cửa quạt nâng: tấm cong dài 2,6 m, bản lề ở mép sau (z = 1,6).
   const doorGeo = loft([[0, 0.05, 0.012, 0.012, 0, 2], [0.18, 0.46, 0.035, 0.02, 0, 4], [2.4, 0.5, 0.035, 0.02, 0, 4], [2.6, 0.42, 0.02, 0.02, 0, 4]], { seg: 24, sub: 2 });
   doorGeo.translate(0, 0, -2.6);
-  const door = pivot(0, 0.89, 1.6);
+  const door = pivot(0, 1.08, 1.6);
   add(new THREE.Mesh(doorGeo, paint), door);
   // Hốc quạt và cánh quạt (chỉ hiện khi cửa mở).
   const well = add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.02, 28).scale(1, 1, 2.3), dark));
-  well.position.set(0, 0.862, 0.3);
-  const fan = pivot(0, 0.872, 0.3);
+  well.position.set(0, 1.052, 0.3);
+  const fan = pivot(0, 1.062, 0.3);
   const blade = new THREE.BoxGeometry(0.06, 0.012, 0.44).translate(0, 0, 0.27);
   const blades = [];
   for (let i = 0; i < 18; i++) blades.push(blade.clone().rotateY((i / 18) * Math.PI * 2));
@@ -1803,15 +1803,15 @@ function stovlRig(g, paint) {
 
   // Hai cửa hút gió phụ sau cửa lớn.
   const aux = [-1, 1].map((sx) => {
-    const p = pivot(sx * 0.27, 0.88, 2.75);
+    const p = pivot(sx * 0.27, 1.04, 2.75);
     add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.025, 0.8).translate(0, 0, -0.4), paint), p);
     return p;
   });
   // Cửa bụng của luồng quạt: bản lề ở mép ngoài, mở xuống hai bên.
   const bellyWell = add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 1.9), dark));
-  bellyWell.position.set(0, -0.635, 0.35);
+  bellyWell.position.set(0, -0.865, 0.35);
   const belly = [-1, 1].map((sx) => {
-    const p = pivot(sx * 0.6, -0.65, 0.35);
+    const p = pivot(sx * 0.6, -0.88, 0.35);
     add(new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.03, 2.0).translate(-sx * 0.29, 0, 0), paint), p);
     return p;
   });
