@@ -54,7 +54,10 @@ export function loft(stations, { seg: seg0 = 32, sub: sub0 = 4, capStart = true,
   const seg = Math.round(seg0 * DETAIL);
   const sub = Math.max(1, Math.round(sub0 * (sub0 > 1 ? DETAIL : 1)));
   // ch (0..1): gờ sắc hai bên (chine) như mũi máy bay tàng hình: mép ngang thành cạnh, mặt trên / dưới vẫn cong
-  const S = stations.map(([z, w, ht = w, hb = ht, y = 0, n = 2, ch = 0]) => [z, w, ht, hb, y, n, ch]);
+  // Mặt cắt không đối xứng (cửa hút gió): nIn độ vuông riêng của nửa x âm (phía sát thân khi pod đặt ở x dương),
+  // sk nghiêng chéo (x lệch theo độ cao: miệng hình bình hành / hình thang kiểu caret), rk vát xiên miệng khi nhìn
+  // ngang (z lệch theo độ cao, âm = mép trên chìa ra trước).
+  const S = stations.map(([z, w, ht = w, hb = ht, y = 0, n = 2, ch = 0, nIn = n, sk = 0, rk = 0]) => [z, w, ht, hb, y, n, ch, nIn, sk, rk]);
   const rings = [];
   for (let i = 0; i < S.length - 1; i++) {
     const p0 = S[Math.max(0, i - 1)];
@@ -69,18 +72,18 @@ export function loft(stations, { seg: seg0 = 32, sub: sub0 = 4, capStart = true,
   rings.push(S[S.length - 1]);
   const pos = [];
   const idx = [];
-  for (const [z, w, ht, hb, y, n, ch] of rings) {
-    const e = 2 / Math.max(0.5, n);
-    // y = sin² ở mép ngang: độ lõm theo x tỉ lệ bậc nhất với y -> cạnh sắc; gần đỉnh vẫn tròn
-    const ey = e + (2 - e) * ch;
+  for (const [z, w, ht, hb, y, n, ch, nIn, sk, rk] of rings) {
     for (let j = 0; j < seg; j++) {
       const th = (j / seg) * Math.PI * 2;
       const c = Math.cos(th);
       const s = Math.sin(th);
       const k = petals ? 1 + petalAmp * (0.5 - 0.5 * Math.cos(th * petals)) : 1;
+      const e = 2 / Math.max(0.5, c < 0 ? nIn : n);
+      // y = sin² ở mép ngang: độ lõm theo x tỉ lệ bậc nhất với y -> cạnh sắc; gần đỉnh vẫn tròn
+      const ey = e + (2 - e) * ch;
       const px = Math.sign(c) * Math.pow(Math.abs(c), e) * Math.max(w, 0.004) * k;
       const py = Math.sign(s) * Math.pow(Math.abs(s), ey) * Math.max(s >= 0 ? ht : hb, 0.004) * k;
-      pos.push(px, y + py, z);
+      pos.push(px + sk * py, y + py, z + rk * py);
     }
   }
   const R = rings.length;
