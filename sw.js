@@ -11,6 +11,7 @@ const FILES = [
   "icon-180.png",
   "icon-192.png",
   "icon-512.png",
+  "icon-maskable-512.png",
   "vendor/three/three.module.js",
   "vendor/three/three.core.js",
   "src/aircraft.js",
