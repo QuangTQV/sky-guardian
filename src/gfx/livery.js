@@ -208,7 +208,7 @@ float lvTape(vec2 q, vec2 size, float seed) {
   vec2 c = floor(s);
   vec2 f = fract(s);
   vec2 dm = min(f, 1.0 - f) * size;                  // khoảng cách (m) tới mép tấm theo hai phương
-  float has = step(0.3, lvHash(c * 2.3 + seed + 1.0)); // phần lớn tấm có băng
+  float has = step(0.62, lvHash(c * 2.3 + seed + 1.0)); // chỉ các nắp, cửa (khoảng 1/3 số tấm) có băng
   float keep = step(0.3, lvHash(c + seed));          // đường khung ngang có thật (khớp lvPanel)
   // răng cưa: bề rộng băng dao động 3-8 cm theo hình tam giác, bước 14 cm
   float zx = abs(fract(q.x / 0.14) - 0.5) * 2.0;
