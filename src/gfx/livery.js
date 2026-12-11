@@ -208,9 +208,11 @@ vec3 liveryColor(vec3 p, vec3 n, vec3 w) {
     col = mix(uC0, uC1, smoothstep(0.47 - e, 0.47 + e, lvTri(q, w, 0.0)));
     col = mix(col, uC2, smoothstep(0.56 - e, 0.56 + e, lvTri(q, w, 9.0)));
   } else if (uPattern > 2.5) {
-    vec3 c = (floor(q * 7.0) + 0.5) / 7.0;
-    float a = lvTri(c, w, 0.0);
-    float b = lvTri(c, w, 4.0);
+    // ô số ~uScale/12 (25 cm): mảng loang lớn lượng tử hoá thành ô, mép mảng răng cưa lởm chởm như mẫu sơn số thật
+    vec3 c = (floor(q * 12.0) + 0.5) / 12.0;
+    float jit = (lvHash(c.xy * 37.0 + c.z * 11.0) - 0.5) * 0.09;
+    float a = lvTri(c, w, 0.0) + jit;
+    float b = lvTri(c, w, 4.0) + jit * 0.8;
     col = a < 0.43 ? uC1 : (a > 0.6 ? uC2 : uC0);
     if (b > 0.62) col = uC3;
   }
