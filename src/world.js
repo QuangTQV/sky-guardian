@@ -591,10 +591,7 @@ export function createWorld(canvas) {
   const eyeW = new THREE.Vector3();
   const head = new THREE.Quaternion();
   const headE = new THREE.Euler(0, 0, 0, 'YXZ');
-  let lookYaw = 0;
   let lookPitch = 0;
-  let headRoll = 0;
-  let lastBank = null;
   /**
    * Rung khung máy bay: kéo G lớn (luồng khí xoáy trên cánh, từ ~5 G) và gió giật. Rung tần số cao, biên độ nhỏ,
    * xoay camera quanh chính nó nên không làm lệch tâm ngắm quá vài pixel. k: hệ số theo góc nhìn.
@@ -1276,29 +1273,20 @@ export function createWorld(canvas) {
     const p = g.player;
     playerModel.updateMatrixWorld();
     const eye = playerModel.userData.eye;
-    const gl = p.gl ?? 1;
     eyeW.copy(eye).applyMatrix4(playerModel.matrixWorld);
     cock.group.position.copy(eyeW);
     cock.group.quaternion.copy(playerModel.quaternion);
     const k = Math.min(1, dt * 3);
-    // kéo G lớn: phi công ngoảnh hẳn vào trong vòng lượn và ngước lên theo hướng nâng (giữ mắt trên mục tiêu)
-    const pull = Math.max(0, Math.min(1, (gl - 4) / 4));
-    lookYaw += (-p.bank * (0.2 + pull * 0.3) - lookYaw) * k;
-    // đầu trễ theo cú lăn cánh: lăn phải thì đầu bị hất sang trái một chút rồi mới theo kịp
-    const rollRate = dt > 0 ? (p.bank - (lastBank ?? p.bank)) / dt : 0;
-    lastBank = p.bank;
-    headRoll += (Math.max(-0.12, Math.min(0.12, rollRate * 0.045)) - headRoll) * Math.min(1, dt * 6);
     // Hạ cánh: cúi nhìn qua mũi máy bay xuống đường băng / boong tàu (đích nằm ngay dưới mũi).
     const down = g.landing && g.landing.phase !== 'done' ? -0.13 : 0;
-    lookPitch += (Math.min(0.08, (gl - 1) * 0.012) + pull * 0.1 + down - lookPitch) * k;
-    headE.set(lookPitch, lookYaw, headRoll);
+    lookPitch += (down - lookPitch) * k;
+    headE.set(lookPitch, 0, 0);
     head.setFromEuler(headE);
     camera.quaternion.copy(playerModel.quaternion).multiply(head);
-    // đầu bị ép xuống theo G, rung khi bắn pháo
-    const sink = Math.min(0.07, (gl - 1) * 0.009);
+    // rung khi bắn pháo
     const buzz = p.firing ? 0.004 : 0;
     const t = g.t * 37;
-    camera.position.copy(eye).add(tmp.set(Math.sin(t * 2.3) * buzz, -sink + Math.sin(t * 1.9) * buzz, 0)).applyMatrix4(playerModel.matrixWorld);
+    camera.position.copy(eye).add(tmp.set(Math.sin(t * 2.3) * buzz, Math.sin(t * 1.9) * buzz, 0)).applyMatrix4(playerModel.matrixWorld);
     if (shake > 0.01) {
       shake *= Math.exp(-dt * 5);
       camera.rotateX(Math.sin(t * 1.7) * shake * 0.012);

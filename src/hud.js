@@ -52,7 +52,6 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   // Mở màn nhiệm vụ chiến dịch: ẩn HUD, chỉ có viền đen điện ảnh và thẻ tên nhiệm vụ.
   if (g.story && !g.over && g.t - g.playT < INTRO_S) return drawIntro(ctx, g, w, h, k);
   if (scene) return drawScene(ctx, g, w, h, k, scene);
-  drawGForce(ctx, p.gl ?? 1, w, h);
   const HS = hudStyle(g.spec.id);
   if (view === 'cockpit') {
     drawCanopyRain(ctx, g, w, h, k);
@@ -891,20 +890,6 @@ function edgeArrow(ctx, s, w, h, col, k, big = false) {
   return { x, y, a };
 }
 
-
-/** Kéo G lớn: mép màn hình tối dần (thiếu máu lên não), bắt đầu từ khoảng 5 G. */
-function drawGForce(ctx, gl, w, h) {
-  const a = Math.min(0.8, (gl - 5) / 4.5);
-  if (a <= 0) return;
-  const v = ctx.createRadialGradient(w / 2, h / 2, h * (0.55 - a * 0.25), w / 2, h / 2, Math.hypot(w, h) * 0.55);
-  v.addColorStop(0, 'rgba(0,0,0,0)');
-  v.addColorStop(1, `rgba(0,0,0,${a})`);
-  ctx.save();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = v;
-  ctx.fillRect(0, 0, w, h);
-  ctx.restore();
-}
 
 /** Tốc độ (trái) và độ cao (phải) cạnh tâm ngắm; kiểu 'box' đóng khung như HUD phương Tây, kèm số Mach. */
 function drawReadouts(ctx, p, aim, k, HS) {

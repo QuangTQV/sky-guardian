@@ -36,7 +36,6 @@ export function createAudio() {
   let thr = 0.5;
   let ab = 0;
   let inside = false;
-  let gruntT = 0;
   let warbleHi = false;
   const painters = new Set();
   const callouts = createCallouts();
@@ -187,8 +186,6 @@ export function createAudio() {
     loop(B.white).connect(wind.f).connect(wind.g).connect(bus);
     const buffet = { g: gainN(0) };
     loop(B.brown, 0.5).connect(filt('lowpass', 70)).connect(buffet.g).connect(bus);
-    const suit = { g: gainN(0) };
-    loop(B.white).connect(filt('highpass', 3500)).connect(suit.g).connect(bus);
     // pháo
     const gun = { f: filt('lowpass', 7000, 0.4), g: gainN(0) };
     loop(B.gun).connect(gun.f).connect(gun.g).connect(bus);
@@ -205,7 +202,7 @@ export function createAudio() {
     loop(B.pink, 1.3).connect(filt('highpass', 900)).connect(filt('lowpass', 6500)).connect(rain.g).connect(bus);
     const patter = { g: gainN(0) };
     loop(B.crack, 2.2).connect(filt('bandpass', 2600, 0.7)).connect(patter.g).connect(bus);
-    V = { cabin, rumble, roar, burnCrack, burnLow, whineG, whineF, wind, buffet, suit, gun, fly, inbound, rain, patter };
+    V = { cabin, rumble, roar, burnCrack, burnLow, whineG, whineF, wind, buffet, gun, fly, inbound, rain, patter };
     return true;
   }
 
@@ -511,32 +508,6 @@ export function createAudio() {
     },
   };
 
-  /**
-   * Phi công gồng chống G (kiểu thở "hick" thật): rặn tiếng trầm qua cổ họng khép lại, rồi thở ra hắt mạnh và hít
-   * vào nhanh. Giọng tổng hợp: sóng răng cưa ~110 Hz qua hai bộ lọc formant của nguyên âm "ư", cộng hơi thở nhiễu.
-   */
-  function grunt(vol) {
-    const t = ctx.currentTime;
-    const f0 = 100 + Math.random() * 25;
-    const o = ctx.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.linearRampToValueAtTime(f0 * 1.12, t + 0.3);
-    const g = gainN(0);
-    env(g, t, vol, 0.04, 0.42);
-    for (const [f, q, k] of [[560, 5, 1], [1150, 7, 0.6], [2400, 8, 0.25]]) {
-      const bp = filt('bandpass', f, q);
-      const kg = gainN(k);
-      o.connect(bp).connect(kg).connect(g);
-    }
-    g.connect(bus);
-    o.start(t);
-    o.stop(t + 0.5);
-    // "hắt" hơi ra rồi hít vào
-    noise({ dur: 0.14, vol: vol * 0.9, freq: 1100, Q: 1.1, type: 'bandpass', at: 0.42, attack: 0.01 });
-    noise({ dur: 0.32, vol: vol * 0.6, freq: 1700, Q: 0.9, type: 'bandpass', at: 0.6, attack: 0.12 });
-  }
-
   /** Giọng cảnh báo: đọc tiếng Anh bằng giọng tổng hợp của trình duyệt, ưu tiên giọng nữ (như trên tiêm kích). */
   function speak(key) {
     const S = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
@@ -581,7 +552,7 @@ export function createAudio() {
   }
 
   function silence() {
-    for (const k of ['rumble', 'roar', 'burnCrack', 'burnLow', 'wind', 'buffet', 'suit', 'inbound', 'rain', 'patter']) set(V[k].g.gain, 0, 0.2);
+    for (const k of ['rumble', 'roar', 'burnCrack', 'burnLow', 'wind', 'buffet', 'inbound', 'rain', 'patter']) set(V[k].g.gain, 0, 0.2);
     set(V.whineG.gain, 0, 0.2);
     for (const f of V.fly) set(f.g.gain, 0, 0.2);
   }
@@ -662,25 +633,16 @@ export function createAudio() {
       const wet = g.weather?.rain ?? 0;
       set(V.rain.g.gain, wet * (inside ? 0.05 : 0.14), 0.4);
       set(V.patter.g.gain, inside ? wet * (0.25 + spd * 0.35) : 0, 0.4);
-      set(V.suit.g.gain, inside ? clamp01((gl - 3.5) / 4) * 0.035 : 0, 0.3);
       if (!gunHot) set(V.gun.f.frequency, inside ? 1800 : 7000, 0.05);
 
-      // thở qua mặt nạ (chỉ trong buồng lái): nhịp nhanh dần theo G
+      // thở qua mặt nạ (chỉ trong buồng lái), nhịp đều
       breathT -= dt;
       if (inside && breathT <= 0) {
-        const period = Math.max(1.1, 3.6 - (gl - 1) * 0.4);
+        const period = 3.6;
         const dur = period * (breathIn ? 0.38 : 0.45);
         noise({ dur, vol: breathIn ? 0.03 : 0.025, freq: breathIn ? 1400 : 800, Q: 0.9, type: 'bandpass', attack: dur * 0.4 });
         breathT = breathIn ? period * 0.42 : period * 0.58;
         breathIn = !breathIn;
-      }
-
-      // gồng chống G: từ ~6 G, mỗi 2,5–3,3 giây một lần (bên ngoài nghe nhỏ, như qua bộ đàm)
-      gruntT -= dt;
-      if (gl > 6 && gruntT <= 0) {
-        grunt(inside ? 0.22 : 0.07);
-        gruntT = 2.5 + Math.random() * 0.8;
-        breathT = Math.max(breathT, 1.1);
       }
 
       // giọng cảnh báo
