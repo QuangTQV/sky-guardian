@@ -36,6 +36,8 @@ export function createAudio() {
   let breathIn = true;
   let thr = 0.5;
   let ab = 0;
+  let burnOn = false;
+  let burnOff = 9;
   let inside = false;
   let warbleHi = false;
   const painters = new Set();
@@ -627,6 +629,16 @@ export function createAudio() {
       const want = p.boosting ? 1 : Math.max(0.42 + spd * 0.45, (p.fan ?? 0) * 0.95);
       thr += (want - thr) * Math.min(1, dt * (want > thr ? 1.1 : 1.6));
       ab += ((p.boosting ? 1 : 0) - ab) * Math.min(1, dt * (p.boosting ? 3 : 5));
+      // buồng đốt tăng lực bén lửa (sau khi đã tắt ~1 giây): một tiếng "bụp" trầm dội vào thân, rồi tiếng gầm mới lên
+      if (p.boosting && !burnOn && burnOff > 1) {
+        const k = inside ? 0.8 : 1;
+        tone(48, { dur: 0.45, vol: 0.55 * k, type: 'sine', slide: -14, attack: 0.012 });
+        noise({ buf: 'brown', dur: 0.55, vol: 0.9 * k, freq: 520, sweep: -380, attack: 0.01 });
+        noise({ buf: 'pink', dur: 0.18, vol: 0.25 * k, freq: 1800, type: 'bandpass', Q: 0.8, attack: 0.004 });
+      }
+      if (p.boosting) burnOff = 0;
+      else burnOff += dt;
+      burnOn = p.boosting;
       const gl = p.gl ?? 1;
       const pull = clamp01((gl - 4.5) / 4);
 

@@ -100,6 +100,10 @@ uniform float uHazeW;
 uniform float uHazeK;
 uniform sampler2D tDepth;
 uniform float uHazeD;
+// xung áp suất lúc bật đốt sau: tâm (màn hình 0..1), bán kính và bề dày (theo chiều cao màn hình), độ mạnh, cự ly tâm
+uniform vec4 uRing;
+uniform float uRingW;
+uniform float uRingD;
 uniform float uNear;
 uniform float uFar;
 varying vec2 vUv;
@@ -239,6 +243,19 @@ void main() {
     hz = plume(vUv, uHazeA, uHazeB, shim);
     if (uHazeN > 1.5) hz += plume(vUv, uHazeA2, uHazeB2, shim);
   }
+  if (uRing.w > 0.00005) {
+    vec2 dr = (vUv - uRing.xy) * vec2(uAspect, 1.0);
+    float r = length(dr);
+    float x = (r - uRing.z) / uRingW;
+    if (abs(x) < 3.0 && r > 1e-4) {
+      // mặt trước bị nén (chiết suất cao hơn) đẩy ảnh ra ngoài, vùng loãng phía sau kéo vào: đạo hàm của hình chuông
+      float prof = -x * exp(-x * x) * 1.6;
+      // chỉ cảnh ở xa hơn máy bay bị méo (giống luồng khí nóng): thân, cánh của chính máy bay giữ nguyên
+      float m = smoothstep(uRingD + 22.0, uRingD + 40.0, sceneDist(vUv));
+      hz += (dr / r) * prof * uRing.w * m / vec2(uAspect, 1.0);
+      shim += prof * uRing.w * m * 6.0;
+    }
+  }
   vec3 c;
   if (dot(hz, hz) > 1e-12) {
     float hm = hazeMask(vUv);
@@ -359,6 +376,9 @@ export function createPost(renderer) {
     uHazeK: { value: 0 },
     tDepth: { value: null },
     uHazeD: { value: 0 },
+    uRing: { value: new THREE.Vector4() },
+    uRingW: { value: 0.01 },
+    uRingD: { value: 0 },
     uNear: { value: 0.5 },
     uFar: { value: 20000 },
   });
@@ -480,6 +500,12 @@ export function createPost(renderer) {
       u.uHazeB.value.set(bx, by);
       u.uHazeW.value = w;
       u.uHazeK.value = k;
+    },
+    /** Xung áp suất lúc bật đốt sau: tâm (0..1), bán kính, bề dày (theo chiều cao màn hình), độ mạnh, cự ly tâm (m). */
+    setRing(x, y, r, w, k, d = 0) {
+      comp.uniforms.uRing.value.set(x, y, r, k);
+      comp.uniforms.uRingW.value = w;
+      comp.uniforms.uRingD.value = d;
     },
     /** Vị trí mặt trời trên màn hình (0..1), độ hiện (0 = ngoài màn hình) và màu nắng. */
     setSun(x, y, on, color) {

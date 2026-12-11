@@ -117,6 +117,8 @@ void main() {
 const flameFrag = /* glsl */ `
 uniform float uTime;
 uniform float uPower;
+uniform float uLen;
+uniform float uSpace;
 varying float vAlong;
 varying vec3 vN;
 varying vec3 vV;
@@ -128,11 +130,53 @@ void main() {
   vec3 mid = vec3(3.2, 1.3, 0.35);
   vec3 dry = vec3(0.9, 0.55, 0.35);
   vec3 col = mix(hot, mid, smoothstep(0.0, 0.55, a));
-  col = mix(dry, col, uPower);
-  float diamonds = 1.0 + 0.55 * uPower * smoothstep(0.75, 1.0, sin(a * 28.0 - uTime * 30.0) * 0.5 + 0.5);
+  col = mix(dry, col, min(uPower, 1.0));
+  // Kim cương Mach: dòng phụt quá giãn nở dội sóng nén qua lại thành các đĩa sáng ĐỨNG YÊN so với miệng phụt,
+  // cách nhau ~1,3 lần đường kính miệng phụt, sáng nhất ở lõi và yếu dần về sau. Chỉ rõ khi bật đốt sau.
+  float x = a * uLen / uSpace;
+  float node = fract(x + 0.35) - 0.5;
+  node = exp(-node * node * 60.0) * exp(-x * 0.42) * pow(facing, 2.5);
+  float burner = smoothstep(0.75, 1.0, uPower);
+  float diamonds = 1.0 + 1.6 * burner * node * (0.88 + 0.12 * sin(uTime * 41.0));
   float flick = 0.88 + 0.12 * sin(uTime * 67.0 + a * 9.0);
   float alpha = core * (1.0 - a) * (1.0 - a) * diamonds * flick * (0.35 + 0.65 * uPower);
   gl_FragColor = vec4(col * alpha, alpha);
+}`;
+
+// Nón hơi nước (hiệu ứng Prandtl-Glauert): bay sát vận tốc âm trong không khí ẩm, áp suất tụt sau sóng xung kích trên
+// thân và cánh làm hơi nước ngưng tụ thành chiếc "chuông" trắng mỏng quanh giữa thân, mép trước sắc, loang về sau,
+// chập chờn hiện tắt. Vẽ rất mỏng để vẫn thấy rõ máy bay bên trong.
+const coneVert = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vV;
+void main() {
+  vUv = uv;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vN = normalize(normalMatrix * normal);
+  vV = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+const coneFrag = /* glsl */ `
+uniform float uK;
+uniform float uT;
+uniform vec3 uLight;
+varying vec2 vUv;
+varying vec3 vN;
+varying vec3 vV;
+void main() {
+  float a = vUv.y; // 0 = mép trước, 1 = mép sau
+  float body = smoothstep(0.0, 0.06, a) * (1.0 - smoothstep(0.12, 1.0, a));
+  // vệt sọc chạy dọc chuông (tuần hoàn quanh vòng để không có đường nối), đổi liên tục như hơi nước sôi
+  float u = vUv.x * 6.2831853;
+  float streak = 0.7 + 0.3 * sin(u * 11.0 + 2.2 * sin(u * 3.0 + uT * 2.3) + a * 4.0 - uT * 6.0);
+  streak *= 0.75 + 0.25 * sin(u * 4.0 - uT * 3.1 + a * 7.0);
+  // mặt chuông nhìn nghiêng (mép viền) dày hơn mặt nhìn thẳng
+  float rim = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+  float alpha = uK * body * streak * (0.2 + 0.8 * rim * rim) * 0.5;
+  gl_FragColor = vec4(uLight * 1.05, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 
 export function createWorld(canvas) {
@@ -353,7 +397,7 @@ export function createWorld(canvas) {
   // ---------- máy bay, tên lửa ----------
   const makeFlameMat = () =>
     new THREE.ShaderMaterial({
-      uniforms: { uTime: U.uTime, uPower: { value: 0.3 } },
+      uniforms: { uTime: U.uTime, uPower: { value: 0.3 }, uLen: { value: 8 }, uSpace: { value: 1.3 } },
       vertexShader: flameVert,
       fragmentShader: flameFrag,
       transparent: true,
@@ -403,12 +447,40 @@ export function createWorld(canvas) {
   let playerModel = null;
   let playerType = null;
   let flames = [];
+  const coneMat = new THREE.ShaderMaterial({
+    uniforms: { uK: { value: 0 }, uT: { value: 0 }, uLight: smoke.uLight },
+    vertexShader: coneVert,
+    fragmentShader: coneFrag,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+  /** Chuông hơi nước theo kích thước từng máy bay: quanh đoạn thân ngang cánh, loe dần về sau. */
+  function vaporCone(model) {
+    const tip = model.userData.tips?.[0];
+    if (!tip) return null;
+    const half = Math.abs(tip.x);
+    const zf = tip.z - half * 0.55;
+    const zb = tip.z + half * 0.75;
+    const geo = new THREE.CylinderGeometry(half * 1.05, half * 0.32, zb - zf, 48, 6, true);
+    geo.rotateX(Math.PI / 2); // trục y → z: đáy (bán kính nhỏ) ra trước, uv.y = 0 ở mép trước
+    geo.translate(0, tip.y * 0.5, (zf + zb) / 2);
+    const m = new THREE.Mesh(geo, coneMat);
+    m.visible = false;
+    m.renderOrder = 5;
+    model.add(m);
+    return m;
+  }
+  let coneK = 0;
+
   function setPlayer(type) {
     if (playerType === type) return;
     if (playerModel) scene.remove(playerModel);
     playerType = type;
     playerModel = Mo.aircraftModel(type, AIRCRAFT[type].color);
     flames = addFlames(playerModel, playerFlame);
+    playerModel.userData.cone = vaporCone(playerModel);
     sharpenTextures(playerModel);
     scene.add(playerModel);
   }
@@ -722,6 +794,31 @@ export function createWorld(canvas) {
   const hzD = new THREE.Vector3();
   const hzDir = new THREE.Vector3();
   /** Sóng nhiệt: mỗi miệng phụt một luồng (tối đa hai: hai động cơ ngoài cùng), dài hơn khi bật buồng đốt. */
+  let burnWas = false;
+  let burnOffT = 9;
+  let lightT = 9;
+  const RING_S = 0.5;
+  const ringC = new THREE.Vector3();
+  const ringP = new THREE.Vector3();
+  /**
+   * Xung áp suất lúc bật đốt sau: một vỏ cầu không khí bị nén lan ra từ miệng phụt, chỉ thấy được qua độ méo của
+   * cảnh phía sau (như ảnh chụp schlieren), không có màu nên không che máy bay. Mờ dần trong nửa giây.
+   */
+  function ringFx() {
+    const noz = playerModel?.userData.nozzles;
+    if (lightT >= RING_S || !noz?.length || !playerModel.visible || view === 'cockpit') return post.setRing(0, 0, 0, 0, 0);
+    ringC.set(0, 0, 0);
+    for (const n of noz) ringC.add(ringP.set(n.x, n.y, n.z + 0.5).applyMatrix4((n.parent ?? playerModel).matrixWorld));
+    ringC.divideScalar(noz.length);
+    const d = ringC.distanceTo(camera.position);
+    ringP.copy(ringC).project(camera);
+    if (ringP.z > 1 || ringP.z < -1) return post.setRing(0, 0, 0, 0, 0);
+    const k = lightT / RING_S;
+    const R = 1.5 + 70 * lightT; // m (hiển thị chậm hơn vận tốc âm để mắt kịp thấy)
+    const toScreen = 1 / (d * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    post.setRing((ringP.x + 1) / 2, (ringP.y + 1) / 2, R * toScreen, Math.max(0.006, R * 0.28 * toScreen), 0.014 * (1 - k) * (1 - k), d);
+  }
+
   function hazeFx() {
     const noz = playerModel?.userData.nozzles;
     if (!noz?.length || !playerModel.visible || view === 'cockpit') return post.setHaze(0, 0, 0, 0, 0, 0);
@@ -899,10 +996,14 @@ export function createWorld(canvas) {
 
   function setFlames(list, power, mat) {
     mat.uniforms.uPower.value = power;
+    let len = 0;
     for (const { f, glow, r } of list) {
       f.scale.y = (1.6 + power * 6) * (0.94 + rnd() * 0.12);
       glow.scale.setScalar(r * (1.4 + power * 2.2));
+      len = f.scale.y;
+      mat.uniforms.uSpace.value = r * 2 * 1.3;
     }
+    mat.uniforms.uLen.value = len;
   }
 
   // ---------- màn hạ cánh: tàu sân bay phe ta và đèn PAPI cạnh đường băng ----------
@@ -1003,7 +1104,22 @@ export function createWorld(canvas) {
     placePlane(playerModel, p, g.t);
     playerModel.visible = !g.over;
     overlayOn = false;
-    setFlames(flames, p.boosting ? 1 : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
+    // Bật đốt sau (sau khi đã tắt ít nhất ~1 giây): nhiên liệu phun vào luồng khí nóng bén lửa cùng lúc, ngọn lửa
+    // loé dài ra một nhịp rồi ổn định, và một xung áp suất toả ra từ miệng phụt (vòng không khí méo, xem ringFx).
+    if (p.boosting && !g.over) {
+      if (!burnWas && burnOffT > 1) {
+        lightT = 0;
+        shake = Math.max(shake, 0.5);
+      }
+      burnWas = true;
+    } else {
+      if (burnWas) burnOffT = 0;
+      burnWas = false;
+      burnOffT += dt;
+    }
+    lightT += dt;
+    const puff = p.boosting ? 0.45 * Math.exp(-lightT * 8) : 0;
+    setFlames(flames, p.boosting ? 1 + puff : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
     // bật buồng đốt: khí phụt nóng hơn hẳn (~1700°C so với ~600°C) nên rung mạnh gấp ba và luồng dài hơn;
     // nóng lên / nguội đi trong khoảng nửa giây chứ không bật tắt đột ngột
     const hzT = g.over ? 0 : p.boosting ? 1.15 : 0.35;
@@ -1110,6 +1226,19 @@ export function createWorld(canvas) {
       vm.material.uniforms.uK.value = k * k * (3 - 2 * k);
       vm.material.uniforms.uT.value = g.t;
     }
+    // nón hơi nước: chỉ khi tăng lực sát tốc độ tối đa (gần vận tốc âm) trong không khí ẩm, bay thấp
+    const cone = playerModel.userData.cone;
+    if (cone) {
+      const top = g.spec.stats.max;
+      const fast = Math.max(0, Math.min(1, (p.speed - top * 0.93) / (top * 0.06)));
+      const want = g.over || g.cine ? 0 : fast * Math.max(0, Math.min(1, (hum - 0.5) * 2.2));
+      // chập chờn: áp suất dao động quanh ngưỡng ngưng tụ nên chuông loé lên tắt xuống liên tục
+      const flutter = 0.7 + 0.3 * Math.sin(g.t * 23) * Math.sin(g.t * 7.3);
+      coneK += (want * flutter - coneK) * Math.min(1, dt * 10);
+      cone.visible = coneK > 0.02 && view !== 'cockpit';
+      coneMat.uniforms.uK.value = coneK;
+      coneMat.uniforms.uT.value = g.t;
+    }
     if (dt > 0) {
       playerModel.updateMatrixWorld();
       playerModel.userData.tips.forEach((t, i) => trails[i].push(tipW.copy(t).applyMatrix4(playerModel.matrixWorld), vapor));
@@ -1200,7 +1329,8 @@ export function createWorld(canvas) {
     camera.up.copy(up);
     camera.lookAt(p.pos.x + v.x * 60, p.pos.y + v.y * 60 + 3, p.pos.z + v.z * 60);
     buffet(g, 0.7);
-    camera.fov = 62 + (p.speed - g.spec.stats.cruise) * 0.08;
+    // bật đốt sau: lực đẩy tăng vọt, góc nhìn nở ra một nhịp như bị đạp vào lưng ghế
+    camera.fov = 62 + (p.speed - g.spec.stats.cruise) * 0.08 + 2.5 * Math.exp(-lightT * 5);
     camera.updateProjectionMatrix();
 
     finishFrame();
@@ -1370,7 +1500,7 @@ export function createWorld(canvas) {
     }
     buffet(g, 1);
     camPos.copy(camera.position);
-    camera.fov = 70 + (p.speed - g.spec.stats.cruise) * 0.05;
+    camera.fov = 70 + (p.speed - g.spec.stats.cruise) * 0.05 + 1.5 * Math.exp(-lightT * 5);
     camera.updateProjectionMatrix();
     cockCam.position.copy(camera.position);
     cockCam.quaternion.copy(camera.quaternion);
@@ -1476,6 +1606,7 @@ export function createWorld(canvas) {
       const on = sunP.z < 1 ? Math.max(0, 1 - Math.max(Math.abs(sunP.x), Math.abs(sunP.y)) / 1.15) : 0;
       post.setSun((sunP.x + 1) / 2, (sunP.y + 1) / 2, Math.min(1, on * 2), U.uSunColor.value);
       hazeFx();
+      ringFx();
     }
     // sau mọi thay đổi trong khung (đèn hàng hải bật khi trời xấu đổi số đèn, tức là đổi cả shader)
     if (warmUp()) return;
