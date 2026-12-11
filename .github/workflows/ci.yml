@@ -34,7 +34,7 @@ jobs:
       - name: Gom file tĩnh
         run: |
           mkdir _site
-          cp -r index.html style.css icon.svg manifest.webmanifest src vendor _site/
+          cp -r index.html style.css icon.svg icon-*.png manifest.webmanifest sw.js src vendor _site/
           # Gắn mã phiên bản vào mọi đường dẫn module và CSS, để trình duyệt tải bản mới
           # thay vì dùng file cũ trong bộ nhớ đệm (GitHub Pages cho phép giữ 10 phút).
           V=${GITHUB_SHA::8}
