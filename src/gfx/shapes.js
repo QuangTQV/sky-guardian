@@ -53,7 +53,8 @@ export function setDetail(k) { DETAIL = k; }
 export function loft(stations, { seg: seg0 = 32, sub: sub0 = 4, capStart = true, capEnd = true, petals = 0, petalAmp = 0.04 } = {}) {
   const seg = Math.round(seg0 * DETAIL);
   const sub = Math.max(1, Math.round(sub0 * (sub0 > 1 ? DETAIL : 1)));
-  const S = stations.map(([z, w, ht = w, hb = ht, y = 0, n = 2]) => [z, w, ht, hb, y, n]);
+  // ch (0..1): gờ sắc hai bên (chine) như mũi máy bay tàng hình: mép ngang thành cạnh, mặt trên / dưới vẫn cong
+  const S = stations.map(([z, w, ht = w, hb = ht, y = 0, n = 2, ch = 0]) => [z, w, ht, hb, y, n, ch]);
   const rings = [];
   for (let i = 0; i < S.length - 1; i++) {
     const p0 = S[Math.max(0, i - 1)];
@@ -62,21 +63,23 @@ export function loft(stations, { seg: seg0 = 32, sub: sub0 = 4, capStart = true,
     const p3 = S[Math.min(S.length - 1, i + 2)];
     for (let k = 0; k < sub; k++) {
       const t = k / sub;
-      rings.push(p1.map((_, j) => (j === 5 ? p1[5] + (p2[5] - p1[5]) * t : cr(p0[j], p1[j], p2[j], p3[j], t))));
+      rings.push(p1.map((_, j) => (j >= 5 ? p1[j] + (p2[j] - p1[j]) * t : cr(p0[j], p1[j], p2[j], p3[j], t))));
     }
   }
   rings.push(S[S.length - 1]);
   const pos = [];
   const idx = [];
-  for (const [z, w, ht, hb, y, n] of rings) {
+  for (const [z, w, ht, hb, y, n, ch] of rings) {
     const e = 2 / Math.max(0.5, n);
+    // y = sin² ở mép ngang: độ lõm theo x tỉ lệ bậc nhất với y -> cạnh sắc; gần đỉnh vẫn tròn
+    const ey = e + (2 - e) * ch;
     for (let j = 0; j < seg; j++) {
       const th = (j / seg) * Math.PI * 2;
       const c = Math.cos(th);
       const s = Math.sin(th);
       const k = petals ? 1 + petalAmp * (0.5 - 0.5 * Math.cos(th * petals)) : 1;
       const px = Math.sign(c) * Math.pow(Math.abs(c), e) * Math.max(w, 0.004) * k;
-      const py = Math.sign(s) * Math.pow(Math.abs(s), e) * Math.max(s >= 0 ? ht : hb, 0.004) * k;
+      const py = Math.sign(s) * Math.pow(Math.abs(s), ey) * Math.max(s >= 0 ? ht : hb, 0.004) * k;
       pos.push(px, y + py, z);
     }
   }
