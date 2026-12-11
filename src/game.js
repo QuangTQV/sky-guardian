@@ -97,6 +97,8 @@ export const PICKUPS = {
   overdrive: { name: 'Pháo quá tải 10 giây', weight: 20 },
 };
 const PICKUP = { life: 30, r: 45, pull: 170 };
+/** Tiếp tế tên lửa: còn ≤ low quả thì sau delay giây thả một kiện +n quả ngay phía trước; hai lần thả cách nhau ≥ gap giây. */
+export const RESUPPLY = { low: 1, delay: 6, gap: 20, n: 4, ahead: 550, life: 45 };
 const DROP = { drone: 0.15, fighter: 0.3, bomber: 0.6, awacs: 1, carrier: 1, destroyer: 1, cruise: 0.1 };
 const ALLY_NAMES = ['Đại Bàng 2', 'Chim Ưng 3'];
 /** Câu bộ đàm (phụ đề). Tên đài và biệt danh đều hư cấu. */
@@ -390,6 +392,7 @@ export function step(g, input, dtRaw) {
   for (const a of g.allies) updateAlly(g, a, dt);
   g.allies = g.allies.filter((a) => a.hp > 0 && !a.gone);
   updatePickups(g, dt);
+  updateResupply(g);
   updatePerkEffects(g, dt);
   updateWaves(g);
   return g;
@@ -1719,15 +1722,37 @@ function updatePickups(g, dt) {
     const d = len(to);
     if (d < PICKUP.pull * k) it.pos = add(it.pos, scale(norm(to), Math.min(d, (140 + p.speed) * dt)));
     if (d < PICKUP.r * k) {
-      it.t = PICKUP.life;
+      it.t = Infinity;
       if (it.kind === 'repair') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
-      else if (it.kind === 'missile') p.missiles = Math.min(p.maxMissiles, p.missiles + 2);
+      else if (it.kind === 'missile') p.missiles = Math.min(p.maxMissiles, p.missiles + (it.supply ? RESUPPLY.n : 2));
       else p.overUntil = g.t + 10;
-      toast(g, 'Nhặt: {name}', 'good', { name: PICKUPS[it.kind].name });
+      toast(g, 'Nhặt: {name}', 'good', { name: it.supply ? 'Tiếp tế +4 tên lửa' : PICKUPS[it.kind].name });
       g.events.push({ type: 'pickup', kind: it.kind });
     }
   }
-  g.pickups = g.pickups.filter((it) => it.t < PICKUP.life);
+  g.pickups = g.pickups.filter((it) => it.t < (it.life ?? PICKUP.life));
+}
+
+/**
+ * Tiếp tế tên lửa: sắp hết tên lửa thì chỉ huy gọi tiếp tế, kiện hàng thả ngay trên đường bay phía trước (vật phẩm
+ * vàng, hút về khi tới gần). Không phải ngồi chờ hết đợt hay chỉ trông vào pháo.
+ */
+function updateResupply(g) {
+  const p = g.player;
+  if (g.over || !p.maxMissiles || p.missiles > RESUPPLY.low || g.pickups.some((it) => it.supply)) {
+    g.supplyAt = null;
+    return;
+  }
+  if (g.supplyAt == null) g.supplyAt = Math.max(g.t + RESUPPLY.delay, (g.supplyLast ?? -1e9) + RESUPPLY.gap);
+  if (g.t < g.supplyAt) return;
+  const f = fwdOf(p);
+  const h = Math.hypot(f.x, f.z) || 1;
+  const pos = { x: p.pos.x + (f.x / h) * RESUPPLY.ahead, y: 0, z: p.pos.z + (f.z / h) * RESUPPLY.ahead };
+  pos.y = Math.max(p.pos.y, groundHeight(pos.x, pos.z) + 120);
+  g.pickups.push({ id: g.nextId++, kind: 'missile', supply: true, life: RESUPPLY.life, pos, t: 0 });
+  g.supplyLast = g.t;
+  g.supplyAt = null;
+  radio(g, CMD, 'Tiếp tế tên lửa đã thả ngay phía trước, bay qua để nhặt.', 1);
 }
 
 // ---------- bộ đàm ----------

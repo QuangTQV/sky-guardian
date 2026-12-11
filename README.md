@@ -105,6 +105,7 @@ There are 11 story missions set in the fictional Lam Hai Archipelago, fighting t
 - **Friendly assets** you must protect (the base, escorted aircraft, AWACS, the beachhead) show a green diamond with a health bar.
 - **The gun fires on its own** when an enemy aircraft enters the reticle. On a phone you don't have enough fingers to steer and hold a trigger at the same time.
 - **Missiles** only guide once you have a **LOCK**: keep the enemy in your forward view for about 1 second. A missile fired without a lock flies straight.
+- **Missile resupply:** when you're down to 1 missile or none, command drops a supply crate dead ahead on your flight path about 6 s later. Fly through it for +4 missiles. Drops repeat whenever you run low, at most one every 20 s.
 - **Flares** are unlimited, with 0.8 s between drops. They decoy enemy missiles that are tracking you: a rapid warning tone sounds and "MISSILE TRACKING" appears on screen. Hard turns help you evade too.
 - Let go of the stick and the nose returns to level on its own. Fly out of the combat zone and the aircraft turns back automatically.
 - **Flight model with inertia and energy:** roll and pitch build up gradually, as if the aircraft had real mass. You turn tightest around corner speed (about 1.1× cruise speed): slower and the wing lacks lift, faster and the turn widens because of the G limit. Holding a hard turn bleeds speed (about 15%), so use boost to keep your energy. Climbing trades speed for altitude, and diving gets it back.

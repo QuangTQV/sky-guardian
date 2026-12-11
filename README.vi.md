@@ -80,6 +80,7 @@ Có 11 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chốn
 - **Mục tiêu chính** có vòng vàng nhấp nháy và chữ "▼ MỤC TIÊU". Khi nó ra ngoài màn hình thì có mũi tên vàng lớn ở mép kèm khoảng cách, còn trên radar thì là chấm vàng nhấp nháy. Thứ cần bảo vệ (căn cứ, máy bay hộ tống, AWACS, bãi đổ bộ) có hình thoi xanh kèm thanh máu.
 - **Pháo tự bắn** khi máy bay địch lọt vào vòng ngắm, vì trên điện thoại không đủ tay để vừa lái vừa giữ cò.
 - **Tên lửa** chỉ dẫn đường khi đã **KHOÁ**: giữ địch trong tầm nhìn phía trước khoảng 1 giây. Phóng khi chưa khoá thì tên lửa bay thẳng.
+- **Tiếp tế tên lửa:** còn 1 quả hoặc hết, khoảng 6 giây sau chỉ huy thả một kiện tiếp tế ngay trên đường bay phía trước. Bay xuyên qua để nhận +4 tên lửa. Cứ sắp hết là được thả tiếp, tối đa 20 giây một lần.
 - **Mồi nhiệt** không giới hạn số lượng (nghỉ 0,8 giây giữa hai lần thả), đánh lừa tên lửa địch đang bám (còi báo kêu dồn dập, màn hình hiện "TÊN LỬA ĐANG BÁM"). Rẽ gắt cũng giúp né.
 - Thả cần thì mũi máy bay tự về ngang. Bay ra ngoài vùng tác chiến thì máy bay tự vòng về.
 - **Mô hình bay có quán tính và năng lượng:** máy bay lăn và ngóc tăng tốc dần như có khối lượng thật. Rẽ gắt nhất ở quanh tốc độ góc (khoảng 1,1 lần tốc độ hành trình): chậm hơn thì cánh thiếu lực nâng, nhanh hơn thì vòng rẽ rộng ra vì giới hạn G. Giữ vòng rẽ gắt thì tốc độ tụt dần (khoảng 15%), bật tăng tốc để giữ năng lượng; leo lên đổi tốc độ lấy độ cao, chúi xuống thì lấy lại tốc độ.

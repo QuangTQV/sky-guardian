@@ -349,6 +349,8 @@ export const EN = {
   'Nhặt vật phẩm từ xa gấp 3, địch rơi đồ nhiều hơn': 'Collect items from 3x farther, enemies drop more',
   'Sửa chữa': 'Repair',
   '+2 tên lửa': '+2 missiles',
+  'Tiếp tế +4 tên lửa': 'Resupply +4 missiles',
+  'Tiếp tế tên lửa đã thả ngay phía trước, bay qua để nhặt.': 'Missile resupply dropped dead ahead, fly through it to pick it up.',
   'Pháo quá tải 10 giây': '10 s gun overdrive',
   'Hạ {n} địch bằng pháo': 'Down {n} enemies with the gun',
   'Đạt liên hoàn x{n}': 'Reach a x{n} streak',

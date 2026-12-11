@@ -806,3 +806,30 @@ test('J-20 không có pháo: không bắn pháo, không có nâng cấp hay th�
   assert.equal(h.tracers.filter((t) => t.enemy).length, 0);
   assert.equal(p.hp, hp);
 });
+
+test('sắp hết tên lửa thì chỉ huy thả tiếp tế phía trước, bay qua nhặt được +4; lặp lại khi lại thiếu', () => {
+  const g = quietGame();
+  const p = g.player;
+  p.missiles = 0;
+  run(g, 3);
+  assert.ok(!g.pickups.some((it) => it.supply), 'chưa thả ngay');
+  run(g, 4);
+  const box = g.pickups.find((it) => it.supply);
+  assert.ok(box, 'đã thả tiếp tế');
+  assert.ok(g.radio?.text.includes('Tiếp tế'));
+  // nằm phía trước, trên đường bay
+  const f = { x: box.pos.x - p.pos.x, z: box.pos.z - p.pos.z };
+  assert.ok(Math.hypot(f.x, f.z) < 700);
+  p.missiles = 0;
+  p.pos = { ...box.pos };
+  run(g, 0.1);
+  assert.equal(p.missiles, Math.min(p.maxMissiles, 4));
+  assert.ok(!g.pickups.some((it) => it.supply));
+  // bắn hết lại: lần thả kế tiếp cách lần trước ít nhất 20 giây
+  p.missiles = 0;
+  run(g, 8);
+  assert.ok(!g.pickups.some((it) => it.supply), 'chưa đủ 20 giây');
+  run(g, 14);
+  // kiện mới nằm ngay đường bay nên có thể đã bay xuyên qua và nhặt luôn
+  assert.ok(g.pickups.some((it) => it.supply) || p.missiles === Math.min(p.maxMissiles, 4));
+});
