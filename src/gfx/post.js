@@ -95,6 +95,10 @@ uniform vec2 uHazeA;
 uniform vec2 uHazeB;
 uniform float uHazeW;
 uniform float uHazeK;
+uniform sampler2D tDepth;
+uniform float uHazeD;
+uniform float uNear;
+uniform float uFar;
 varying vec2 vUv;
 
 float lumT(vec3 c) { c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -158,6 +162,17 @@ float vnoise(vec2 p) {
 }
 // Không khí nóng sau miệng phụt khúc xạ ánh sáng: cảnh phía sau rung rinh. Vùng ảnh hưởng loe dần và yếu dần dọc luồng,
 // nhiễu trôi theo hướng luồng khí.
+// Khoảng cách tới camera của điểm ảnh (từ bộ đệm độ sâu phối cảnh).
+float sceneDist(vec2 uv) {
+  float z = texture2D(tDepth, uv).x * 2.0 - 1.0;
+  return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
+}
+// Chỉ thứ nằm sau luồng khí nóng mới bị khúc xạ: điểm ảnh gần hơn miệng phụt (thân, cánh đuôi của chính máy bay)
+// giữ nguyên, kể cả khi điểm lấy mẫu lệch rơi vào máy bay (tránh kéo màu thân ra nền).
+float hazeMask(vec2 uv) {
+  // cả chiếc máy bay (cánh, đuôi nằm trước miệng phụt tới ~20 m, tức xa camera hơn) đều được loại ra
+  return smoothstep(uHazeD + 22.0, uHazeD + 40.0, sceneDist(uv));
+}
 vec2 hazeOff(vec2 uv) {
   vec2 asp = vec2(uAspect, 1.0);
   vec2 d = (uHazeB - uHazeA) * asp;
@@ -177,6 +192,7 @@ vec2 hazeOff(vec2 uv) {
 
 void main() {
   vec2 hz = uHazeK > 0.001 ? hazeOff(vUv) : vec2(0.0);
+  if (dot(hz, hz) > 1e-12) hz *= hazeMask(vUv) * hazeMask(vUv + hz);
   vec3 c = dot(hz, hz) > 1e-12 ? texture2D(tScene, vUv + hz).rgb : uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
   if (uSharp > 0.001) c = sharpen(c, vUv);
   // Tăng tốc: nhoè hướng tâm ở mép màn hình, lệch màu nhẹ (cảm giác tốc độ).
@@ -229,7 +245,11 @@ export function createPost(renderer) {
   const maxSamples = gl.getParameter(gl.MAX_SAMPLES) || 0;
 
   const rt = (w, h, depth = false, samples = 0) =>
-    new THREE.WebGLRenderTarget(w, h, { type, depthBuffer: depth, samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    new THREE.WebGLRenderTarget(w, h, {
+      type, depthBuffer: depth, samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+      // cảnh chính giữ độ sâu thành hoạ tiết: sóng nhiệt chỉ làm méo phần nằm sau luồng khí nóng
+      depthTexture: depth ? new THREE.DepthTexture(w, h) : undefined,
+    });
   let samples = 0;
   let sceneRT = rt(4, 4, true);
   const levels = [0, 1, 2].map(() => ({ a: rt(4, 4), b: rt(4, 4) }));
@@ -273,6 +293,10 @@ export function createPost(renderer) {
     uHazeB: { value: new THREE.Vector2() },
     uHazeW: { value: 0.01 },
     uHazeK: { value: 0 },
+    tDepth: { value: null },
+    uHazeD: { value: 0 },
+    uNear: { value: 0.5 },
+    uFar: { value: 20000 },
   });
   let raysOn = false;
 
@@ -304,6 +328,7 @@ export function createPost(renderer) {
     if (want === samples) return;
     samples = want;
     comp.uniforms.uFxaa.value = want ? 0 : 1;
+    sceneRT.depthTexture?.dispose();
     sceneRT.dispose();
     sceneRT = rt(W, H, true, samples);
   }
@@ -347,6 +372,9 @@ export function createPost(renderer) {
       comp.uniforms.uRays.value = 0.45 * sunOn;
     } else comp.uniforms.uRays.value = 0;
     comp.uniforms.tScene.value = sceneRT.texture;
+    comp.uniforms.tDepth.value = sceneRT.depthTexture;
+    comp.uniforms.uNear.value = cam.near;
+    comp.uniforms.uFar.value = cam.far;
     comp.uniforms.uTime.value = time;
     pass(comp, null);
   }
@@ -369,8 +397,12 @@ export function createPost(renderer) {
       comp.uniforms.uLift.value.set(...lift);
       comp.uniforms.uGain.value.set(...gain);
     },
-    /** Sóng nhiệt: miệng phụt (ax, ay) và cuối luồng (bx, by) trên màn hình (0..1), bề rộng ở miệng (theo chiều cao màn hình), độ mạnh. */
-    setHaze(ax, ay, bx, by, w, k) {
+    /**
+     * Sóng nhiệt: miệng phụt (ax, ay) và cuối luồng (bx, by) trên màn hình (0..1), bề rộng ở miệng (theo chiều cao
+     * màn hình), độ mạnh, khoảng cách từ camera tới miệng phụt (m; gần hơn thế thì không méo).
+     */
+    setHaze(ax, ay, bx, by, w, k, d = 0) {
+      comp.uniforms.uHazeD.value = d;
       const u = comp.uniforms;
       u.uHazeA.value.set(ax, ay);
       u.uHazeB.value.set(bx, by);

@@ -663,7 +663,7 @@ export function createWorld(canvas) {
     if (hzA.z > 1 || hzB.z > 1 || hzA.z < -1) return post.setHaze(0, 0, 0, 0, 0, 0);
     // bề rộng luồng ở miệng phụt tính theo chiều cao màn hình
     const w = ((r + spread) * 1.4) / (dist * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-    post.setHaze((hzA.x + 1) / 2, (hzA.y + 1) / 2, (hzB.x + 1) / 2, (hzB.y + 1) / 2, w, hazeK * 2);
+    post.setHaze((hzA.x + 1) / 2, (hzA.y + 1) / 2, (hzB.x + 1) / 2, (hzB.y + 1) / 2, w, hazeK * 2, dist);
   }
 
   function placePlane(o, a, t) {
