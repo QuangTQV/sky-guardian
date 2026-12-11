@@ -227,8 +227,8 @@ vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
     R = R * ROT;
     f *= 2.05;
   }
-  vec2 off = (dir * g.x + vec2(-dir.y, dir.x) * g.y) * s * 0.5 * m * uHazeK;
-  shim -= T * m * uHazeK * 0.07;
+  vec2 off = (dir * g.x + vec2(-dir.y, dir.x) * g.y) * s * 0.28 * m * uHazeK;
+  shim -= T * m * uHazeK * 0.04;
   return off / asp;
 }
 
@@ -245,7 +245,7 @@ void main() {
     hz *= hm * hazeMask(vUv + hz);
     // không khí gần như không tán sắc nên không tách màu; hai mẫu lệch khác nhau trộn lại làm nền hơi mờ, run run
     // như mắt thấy qua khí nóng (gợn đổi nhanh hơn một khung hình)
-    c = texture2D(tScene, vUv + hz).rgb * 0.6 + texture2D(tScene, vUv + hz * 1.45).rgb * 0.4;
+    c = texture2D(tScene, vUv + hz).rgb * 0.75 + texture2D(tScene, vUv + hz * 1.3).rgb * 0.25;
     c *= 1.0 + shim * hm;
   } else c = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
   if (uSharp > 0.001) c = sharpen(c, vUv);
