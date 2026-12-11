@@ -1030,7 +1030,11 @@ export function createWorld(canvas) {
     }
     // vệt hơi đầu cánh khi lượn gắt (nghiêng cánh lớn hoặc kéo cần mạnh)
     const pull = Math.max((Math.abs(p.bank) - 0.75) / 0.5, (Math.abs(p.pitch) - 0.5) / 0.4);
-    vapor += ((g.over ? 0 : Math.max(0, Math.min(1, pull))) - vapor) * Math.min(1, dt * 6);
+    // hơi nước chỉ ngưng tụ khi không khí đủ ẩm: trời mưa, mây dày, bình minh và bay thấp trên biển thì vệt dày và
+    // xuất hiện sớm; trời quang khô, bay cao thì mỏng, phải lượn gắt hơn mới thấy
+    const W = g.weather;
+    const hum = Math.min(1.1, (W ? 0.45 + W.cover * 0.25 + W.rain * 0.35 + (W.sky === 'dawn' ? 0.1 : 0) : 0.6) * Math.max(0.45, Math.min(1.15, 1.15 - p.pos.y / 4500)));
+    vapor += ((g.over ? 0 : Math.max(0, Math.min(1, pull * (0.45 + hum * 0.75)))) - vapor) * Math.min(1, dt * 6);
     // mây hơi nước phủ lưng cánh: chỉ khi kéo thật gắt (vệt đầu cánh xuất hiện sớm hơn)
     const vm = playerModel.userData.vapor;
     if (vm) {
