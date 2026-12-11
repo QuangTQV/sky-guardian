@@ -155,7 +155,18 @@ function resize() {
   hudCanvas.height = Math.round(H * dpr);
   hud.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-window.addEventListener('resize', resize);
+// Xoay máy: Android / iPhone báo kích thước cũ trong lúc xoay, nên đo lại thêm vài lần sau khi xoay xong.
+let resizeTimers = [];
+function resizeSoon() {
+  resize();
+  for (const t of resizeTimers) clearTimeout(t);
+  resizeTimers = [120, 350, 800].map((ms) => setTimeout(resize, ms));
+}
+window.addEventListener('resize', resizeSoon);
+window.addEventListener('orientationchange', resizeSoon);
+screen.orientation?.addEventListener?.('change', resizeSoon);
+window.visualViewport?.addEventListener('resize', resizeSoon);
+document.addEventListener('fullscreenchange', resizeSoon);
 resize();
 
 function show(id) {
@@ -766,9 +777,11 @@ const LAND_TIPS = [
  * Điện thoại Android, iPad: bấm BAY thì vào toàn màn hình (ẩn thanh địa chỉ, thanh điều hướng) và khoá xoay ngang.
  * Phải gọi ngay trong sự kiện bấm. iPhone không cho trang web toàn màn hình (trừ khi cài lên màn hình chính).
  */
-function enterFullscreen() {
+function enterFullscreen(force = true) {
   if (!touchDevice || document.fullscreenElement || document.webkitFullscreenElement) return;
-  if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return;
+  // đã mở dạng ứng dụng cài trên máy thì chỉ xin lại khi cửa sổ bị hụt so với màn hình
+  if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches && !windowShort()) return;
+  if (!force && !windowShort()) return;
   const el = document.documentElement;
   const req = el.requestFullscreen ? (o) => el.requestFullscreen(o) : el.webkitRequestFullscreen ? () => el.webkitRequestFullscreen() : null;
   if (!req) return;
@@ -780,6 +793,16 @@ function enterFullscreen() {
     // trình duyệt từ chối: chơi tiếp trong cửa sổ thường
   }
 }
+/**
+ * Cửa sổ thấp hơn màn hình (Android sau khi xoay máy có lúc hiện lại thanh trạng thái rồi giữ luôn chỗ của nó,
+ * thành dải đen phía trên). So cạnh ngắn của cửa sổ với cạnh ngắn của màn hình (đơn vị px CSS).
+ */
+function windowShort() {
+  const short = Math.min(screen.width, screen.height);
+  return short - Math.min(innerWidth, innerHeight) > 8;
+}
+// lần chạm kế tiếp sau khi cửa sổ bị hụt: xin lại toàn màn hình (chỉ được xin trong lúc người dùng chạm)
+addEventListener('pointerdown', () => enterFullscreen(false), { capture: true, passive: true });
 
 /** Nút BAY: bật con quay thì xin quyền cảm biến (iPhone cần bấm cho phép), không được thì tắt con quay và bay tiếp. */
 async function play() {
