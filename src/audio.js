@@ -12,6 +12,7 @@
 
 import { forwardOf } from './math.js';
 import { createMusic, intensityOf } from './music.js';
+import { CALLOUTS, createCallouts } from './callouts.js';
 
 const MUTE_KEY = 'sky-guardian:muted';
 const MUSIC_KEY = 'sky-guardian:music';
@@ -35,6 +36,12 @@ export function createAudio() {
   let thr = 0.5;
   let ab = 0;
   let inside = false;
+  let gruntT = 0;
+  let warbleHi = false;
+  const painters = new Set();
+  const callouts = createCallouts();
+  let calloutG = null;
+  let speechVoice = null;
   // người nghe (máy bay người chơi), cập nhật mỗi khung hình
   const L = { x: 0, y: 0, z: 0, rx: 1, rz: 0, vx: 0, vy: 0, vz: 0 };
 
@@ -193,7 +200,12 @@ export function createAudio() {
     };
     const fly = [voice(B.pink, 'bandpass', 600, 0.9), voice(B.pink, 'bandpass', 600, 0.9)];
     const inbound = voice(B.white, 'bandpass', 1600, 3);
-    V = { cabin, rumble, roar, burnCrack, burnLow, whineG, whineF, wind, buffet, suit, gun, fly, inbound };
+    // mưa: tiếng rào rào ngoài trời; trong buồng lái là tiếng hạt nước lộp độp gõ lên kính
+    const rain = { g: gainN(0) };
+    loop(B.pink, 1.3).connect(filt('highpass', 900)).connect(filt('lowpass', 6500)).connect(rain.g).connect(bus);
+    const patter = { g: gainN(0) };
+    loop(B.crack, 2.2).connect(filt('bandpass', 2600, 0.7)).connect(patter.g).connect(bus);
+    V = { cabin, rumble, roar, burnCrack, burnLow, whineG, whineF, wind, buffet, suit, gun, fly, inbound, rain, patter };
     return true;
   }
 
@@ -485,7 +497,69 @@ export function createAudio() {
     over() {
       [392, 330, 262].forEach((f, i) => tone(f, { dur: 0.4, vol: 0.15, type: 'triangle', at: 0.6 + i * 0.25 }));
     },
+    lightning(e) {
+      // sấm: tới trễ theo khoảng cách (tối đa 8 s), gần thì có tiếng xé trời đanh, xa chỉ còn tiếng rền
+      const s = spot(e.pos);
+      s.at = Math.min(e.d / SOUND, 8);
+      s.vol = 1.6 / (1 + e.d / 1500);
+      s.lp = Math.max(500, 9000 * Math.exp(-e.d / 2500));
+      const to = out(s);
+      if (e.d < 3500) noise({ dur: 0.35, vol: 1.2, freq: 1800, type: 'highpass', at: s.at, to });
+      noise({ buf: 'brown', dur: 5.5, vol: 1.8, freq: 380, sweep: -250, at: s.at + 0.05, attack: 0.25, to });
+      noise({ buf: 'brown', dur: 3.5, vol: 1.0, freq: 160, at: s.at + 0.9, attack: 0.6, to });
+      tone(38, { dur: 2.5, vol: 0.6, type: 'sine', slide: -10, at: s.at + 0.1, attack: 0.2, to });
+    },
+    nvg(e) {
+      // bật kính nhìn đêm: tiếng tách công tắc rồi tiếng rít cao của ống tăng sáng
+      tone(1800, { dur: 0.02, vol: 0.08, type: 'square' });
+      if (e.on) tone(9000, { dur: 0.9, vol: 0.012, type: 'sine', slide: 3500, at: 0.03, attack: 0.3 });
+    },
   };
+
+  /**
+   * Phi công gồng chống G (kiểu thở "hick" thật): rặn tiếng trầm qua cổ họng khép lại, rồi thở ra hắt mạnh và hít
+   * vào nhanh. Giọng tổng hợp: sóng răng cưa ~110 Hz qua hai bộ lọc formant của nguyên âm "ư", cộng hơi thở nhiễu.
+   */
+  function grunt(vol) {
+    const t = ctx.currentTime;
+    const f0 = 100 + Math.random() * 25;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.linearRampToValueAtTime(f0 * 1.12, t + 0.3);
+    const g = gainN(0);
+    env(g, t, vol, 0.04, 0.42);
+    for (const [f, q, k] of [[560, 5, 1], [1150, 7, 0.6], [2400, 8, 0.25]]) {
+      const bp = filt('bandpass', f, q);
+      const kg = gainN(k);
+      o.connect(bp).connect(kg).connect(g);
+    }
+    g.connect(bus);
+    o.start(t);
+    o.stop(t + 0.5);
+    // "hắt" hơi ra rồi hít vào
+    noise({ dur: 0.14, vol: vol * 0.9, freq: 1100, Q: 1.1, type: 'bandpass', at: 0.42, attack: 0.01 });
+    noise({ dur: 0.32, vol: vol * 0.6, freq: 1700, Q: 0.9, type: 'bandpass', at: 0.6, attack: 0.12 });
+  }
+
+  /** Giọng cảnh báo: đọc tiếng Anh bằng giọng tổng hợp của trình duyệt, ưu tiên giọng nữ (như trên tiêm kích). */
+  function speak(key) {
+    const S = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
+    if (!S || muted) return;
+    if (!speechVoice) {
+      const vs = S.getVoices().filter((v) => /^en/i.test(v.lang));
+      speechVoice = vs.find((v) => /samantha|zira|karen|female|google us english|aria|jenny/i.test(v.name)) ?? vs[0] ?? null;
+    }
+    const u = new SpeechSynthesisUtterance(CALLOUTS[key].text);
+    if (speechVoice) u.voice = speechVoice;
+    u.lang = speechVoice?.lang ?? 'en-US';
+    u.rate = 1.15;
+    u.pitch = 1.05;
+    u.volume = 0.95;
+    // câu khẩn cấp hơn cắt ngang câu đang đọc
+    S.cancel();
+    S.speak(u);
+  }
 
   // ---------- mỗi khung hình ----------
 
@@ -512,7 +586,7 @@ export function createAudio() {
   }
 
   function silence() {
-    for (const k of ['rumble', 'roar', 'burnCrack', 'burnLow', 'wind', 'buffet', 'suit', 'inbound']) set(V[k].g.gain, 0, 0.2);
+    for (const k of ['rumble', 'roar', 'burnCrack', 'burnLow', 'wind', 'buffet', 'suit', 'inbound', 'rain', 'patter']) set(V[k].g.gain, 0, 0.2);
     set(V.whineG.gain, 0, 0.2);
     for (const f of V.fly) set(f.g.gain, 0, 0.2);
   }
@@ -530,6 +604,8 @@ export function createAudio() {
       music?.setOn(v);
     },
     unlock() {
+      // iOS chỉ cho đọc giọng nói sau một lần gọi trong sự kiện bấm của người dùng
+      if (!ctx && typeof speechSynthesis !== 'undefined') speechSynthesis.speak(new SpeechSynthesisUtterance(''));
       if (!ctx && !init()) return;
       if (ctx.state === 'suspended') ctx.resume();
       running = true;
@@ -541,6 +617,7 @@ export function createAudio() {
     },
     pause() {
       running = false;
+      if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
       if (ctx?.state === 'running') ctx.suspend();
     },
     resume() {
@@ -583,9 +660,13 @@ export function createAudio() {
       set(V.burnLow.g.gain, ab * 0.8);
       for (const w of V.whineF) set(w.o.frequency, (1300 + thr * 2900) * w.m, 0.12);
       set(V.whineG.gain, (inside ? 0.016 : 0.009) * (0.3 + thr));
-      set(V.wind.g.gain, (inside ? 0.22 : 0.12) * spd * spd + (p.gear ?? 0) * 0.06 + pull * 0.12);
-      set(V.wind.f.frequency, 380 + spd * 1500 + pull * 400);
-      set(V.buffet.g.gain, pull * (0.5 + spd) * 0.9 + (p.gear ?? 0) * 0.15 * spd);
+      const turb = p.turb ?? 0;
+      set(V.wind.g.gain, (inside ? 0.22 : 0.12) * spd * spd + (p.gear ?? 0) * 0.06 + pull * 0.12 + turb * 0.08);
+      set(V.wind.f.frequency, 380 + spd * 1500 + pull * 400 + turb * 300);
+      set(V.buffet.g.gain, pull * (0.5 + spd) * 0.9 + (p.gear ?? 0) * 0.15 * spd + turb * 0.5);
+      const wet = g.weather?.rain ?? 0;
+      set(V.rain.g.gain, wet * (inside ? 0.05 : 0.14), 0.4);
+      set(V.patter.g.gain, inside ? wet * (0.25 + spd * 0.35) : 0, 0.4);
       set(V.suit.g.gain, inside ? clamp01((gl - 3.5) / 4) * 0.035 : 0, 0.3);
       if (!gunHot) set(V.gun.f.frequency, inside ? 1800 : 7000, 0.05);
 
@@ -597,6 +678,24 @@ export function createAudio() {
         noise({ dur, vol: breathIn ? 0.03 : 0.025, freq: breathIn ? 1400 : 800, Q: 0.9, type: 'bandpass', attack: dur * 0.4 });
         breathT = breathIn ? period * 0.42 : period * 0.58;
         breathIn = !breathIn;
+      }
+
+      // gồng chống G: từ ~6 G, mỗi 2,5–3,3 giây một lần (bên ngoài nghe nhỏ, như qua bộ đàm)
+      gruntT -= dt;
+      if (gl > 6 && gruntT <= 0) {
+        grunt(inside ? 0.22 : 0.07);
+        gruntT = 2.5 + Math.random() * 0.8;
+        breathT = Math.max(breathT, 1.1);
+      }
+
+      // giọng cảnh báo
+      if (g !== calloutG) {
+        callouts.reset();
+        calloutG = g;
+      }
+      if (!g.landing && !g.cine) {
+        const say = callouts.step(g, ctx.currentTime);
+        if (say) speak(say);
       }
 
       // máy bay quanh mình: hai chiếc gần nhất (không tính mục tiêu mặt đất, tàu)
@@ -623,12 +722,21 @@ export function createAudio() {
       }
       voiceAt(V.inbound, mis, 1500, 0.7);
 
-      // còi cảnh báo
+      // máy thu cảnh báo radar (RWR): radar địch mới quét trúng mình thì kêu "tít tít" ngắn một lần
+      for (const e of g.enemies) {
+        const on = e.target === p && e.hp > 0 && !e.gone && Math.hypot(e.pos.x - L.x, e.pos.z - L.z) < 9000;
+        if (on && !painters.has(e)) {
+          painters.add(e);
+          [0, 0.07, 0.14].forEach((a) => tone(2400, { dur: 0.035, vol: 0.05, type: 'square', at: a }));
+        } else if (!on) painters.delete(e);
+      }
+      // còi cảnh báo: tên lửa đang lao tới = tiếng réo hai tông xen kẽ rất nhanh
       beepT -= dt;
       if (g.warn.missile) {
         if (beepT <= 0) {
-          beepT = 0.16;
-          tone(1000, { dur: 0.08, vol: 0.14, type: 'square' });
+          beepT = 0.085;
+          warbleHi = !warbleHi;
+          tone(warbleHi ? 1350 : 950, { dur: 0.075, vol: 0.12, type: 'square', attack: 0.003 });
         }
       } else if (g.warn.locked) {
         // bị radar khoá: bíp đôi chậm hơn còi tên lửa

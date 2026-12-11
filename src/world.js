@@ -10,7 +10,7 @@ import * as Mo from './models.js';
 import { createSky, PRESETS } from './gfx/sky.js';
 import { createOcean } from './gfx/ocean.js';
 import { DECK, RUNWAY, guidance } from './landing.js';
-import { createClouds } from './gfx/clouds.js';
+import { CLOUD_SHADOW, createClouds } from './gfx/clouds.js';
 import { createParticles } from './gfx/particles.js';
 import { createPost, drawOverlay } from './gfx/post.js';
 import { createCockpit } from './gfx/cockpit.js';
@@ -19,6 +19,7 @@ import { TERRAIN_U, baseIsland, forest, islandTerrain } from './gfx/terrain.js';
 import { CITY, ISLANDS, groundHeight } from './islands.js';
 import { createCity } from './gfx/city.js';
 import { createNuke } from './gfx/nuke.js';
+import { createRain } from './gfx/rain.js';
 import { padGround } from './vtol.js';
 
 const PRESET_NAMES = Object.keys(PRESETS);
@@ -231,8 +232,50 @@ export function createWorld(canvas) {
   const ocean = createOcean(U, islandInfo);
   scene.add(ocean.mesh);
   // máy cảm ứng (thường là điện thoại) ít cụm mây hơn: mây trong suốt chồng lớp tốn nhiều điểm ảnh
-  const clouds = createClouds(U, matchMedia('(pointer: coarse)').matches ? { count: 30, puffs: 15 } : {});
+  // mây: trời quang ít đám, u ám / mưa thì dựng lại với nhiều đám hơn (đổi theo thời tiết của trận)
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const cloudOpts = (dense) => (coarse ? { count: dense ? 48 : 30, puffs: 15 } : { count: dense ? 70 : 38 });
+  let clouds = createClouds(U, cloudOpts(false));
+  let cloudsDense = false;
+  function setClouds(dense) {
+    if (dense === cloudsDense) return;
+    cloudsDense = dense;
+    scene.remove(clouds.mesh);
+    clouds.mesh.geometry.dispose();
+    clouds.mesh.material.dispose();
+    CLOUD_SHADOW.uCloudTex.value?.dispose();
+    clouds = createClouds(U, { ...cloudOpts(dense), seed: dense ? 19 : 7 });
+    scene.add(clouds.mesh);
+  }
   scene.add(clouds.mesh);
+  // mưa quanh camera, tia sét (đường gấp khúc từ chân mây xuống biển, loé trong tích tắc)
+  const rain = createRain(matchMedia('(pointer: coarse)').matches ? { count: 1500 } : {});
+  scene.add(rain.mesh);
+  const boltGeo = new THREE.BufferGeometry();
+  boltGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 3), 3));
+  const bolt = new THREE.Line(boltGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(6, 6, 9), transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  bolt.frustumCulled = false;
+  bolt.renderOrder = 2;
+  scene.add(bolt);
+  let boltK = 0;
+  let hemiBase = 0.4;
+  /** Kính nhìn đêm: bật / tắt (người chơi), độ hiện đang chuyển dần. */
+  let nvgOn = false;
+  let nvgK = 0;
+  function strike(pos) {
+    const a = boltGeo.attributes.position.array;
+    let x = pos.x;
+    let z = pos.z;
+    const n = a.length / 3;
+    for (let i = 0; i < n; i++) {
+      const y = pos.y * (1 - i / (n - 1));
+      a.set([x, y, z], i * 3);
+      x += (Math.random() - 0.5) * 90;
+      z += (Math.random() - 0.5) * 90;
+    }
+    boltGeo.attributes.position.needsUpdate = true;
+    boltK = 1;
+  }
 
   // Hạt: lửa (cộng sáng) và khói (che phủ, có sắp xếp xa → gần).
   const smoke = createParticles(scene, { capacity: 1600, map: puffTexture(9), U, additive: false, sort: true, renderOrder: 2 });
@@ -353,6 +396,10 @@ export function createWorld(canvas) {
     }
     if (e.type === 'nukeDrop') {
       kc = { kind: 'bombCam', ref: e.bomb, start: performance.now(), t0: time, side: Math.random() < 0.5 ? -1 : 1 };
+      return;
+    }
+    if (e.type === 'lightning') {
+      strike(e.pos);
       return;
     }
     if (e.type === 'nuke') {
@@ -494,20 +541,27 @@ export function createWorld(canvas) {
     dawn: { lift: [0.012, 0.006, 0.03], gain: [1.04, 0.99, 0.95] },
     noon: { lift: [0.0, 0.006, 0.016], gain: [1.02, 1.0, 0.97] },
     sunset: { lift: [0.022, 0.004, 0.034], gain: [1.06, 0.97, 0.9] },
+    night: { lift: [0.0, 0.008, 0.03], gain: [0.94, 0.98, 1.08] },
   };
   let preset = null;
-  function setPreset(name) {
-    if (preset === name) return;
-    preset = name;
-    const p = sky.apply(name, scene, { sun, hemi });
+  /** wx: thời tiết của trận (weather.js), bỏ trống là trời quang. */
+  function setPreset(name, wx = null) {
+    const key = `${name}:${wx?.kind ?? 'clear'}`;
+    if (preset === key) return;
+    preset = key;
+    const p = sky.apply(name, scene, { sun, hemi }, wx);
+    hemiBase = hemi.intensity;
+    setClouds((wx?.cover ?? 0) > 0.5);
     ocean.setColors(p.water, p.shallow);
     clouds.relight();
     smoke.uLight.value.setRGB(...p.light);
-    renderer.toneMappingExposure = p.exposure;
+    // trời u ám: tối hơn một chút, bỏ bớt sắc ấm / lạnh của thời điểm trong ngày
+    const dim = wx?.dim ?? 0;
+    renderer.toneMappingExposure = p.exposure * (1 - dim * 0.12);
     if (post) {
-      post.exposure = p.exposure;
+      post.exposure = p.exposure * (1 - dim * 0.12);
       const gr = GRADE[name] ?? GRADE.noon;
-      post.setGrade(gr.lift, gr.gain);
+      post.setGrade(gr.lift.map((v) => v * (1 - dim)), gr.gain.map((v) => v + (1 - v) * dim));
     }
   }
 
@@ -527,6 +581,21 @@ export function createWorld(canvas) {
   const headE = new THREE.Euler(0, 0, 0, 'YXZ');
   let lookYaw = 0;
   let lookPitch = 0;
+  let headRoll = 0;
+  let lastBank = null;
+  /**
+   * Rung khung máy bay: kéo G lớn (luồng khí xoáy trên cánh, từ ~5 G) và gió giật. Rung tần số cao, biên độ nhỏ,
+   * xoay camera quanh chính nó nên không làm lệch tâm ngắm quá vài pixel. k: hệ số theo góc nhìn.
+   */
+  function buffet(g, k) {
+    const p = g.player;
+    const pull = Math.max(0, Math.min(1, ((p.gl ?? 1) - 5) / 4));
+    const a = (pull * 0.0045 + (p.turb ?? 0) * 0.006) * k;
+    if (a < 1e-5) return;
+    const t = g.t;
+    camera.rotateX((Math.sin(t * 71) * 0.5 + Math.sin(t * 113 + 1) * 0.3 + Math.sin(t * 29 + 2) * 0.2) * a);
+    camera.rotateZ((Math.sin(t * 83 + 3) * 0.5 + Math.sin(t * 131) * 0.3 + Math.sin(t * 37 + 4) * 0.2) * a * 0.7);
+  }
   /**
    * Phân cảnh camera ngắn (thời gian thật, main.js làm chậm trận cùng lúc):
    * kill (quay quanh vụ nổ trùm), nearMiss (bên cạnh máy bay nhìn tên lửa lướt qua),
@@ -832,7 +901,8 @@ export function createWorld(canvas) {
       nuke.reset();
       bomb.visible = false;
       current = g;
-      setPreset(g.story?.m.preset ?? PRESET_NAMES[Math.floor(rnd() * PRESET_NAMES.length)]);
+      setPreset(g.weather?.sky ?? g.story?.m.preset ?? PRESET_NAMES[Math.floor(rnd() * PRESET_NAMES.length)], g.weather);
+      nvgOn = false;
     }
     time += dt;
     U.uTime.value = time;
@@ -1029,6 +1099,7 @@ export function createWorld(canvas) {
     up.set(0, 1, 0).multiplyScalar(Math.cos(b)).addScaledVector(right, Math.sin(b));
     camera.up.copy(up);
     camera.lookAt(p.pos.x + v.x * 60, p.pos.y + v.y * 60 + 3, p.pos.z + v.z * 60);
+    buffet(g, 0.7);
     camera.fov = 62 + (p.speed - g.spec.stats.cruise) * 0.08;
     camera.updateProjectionMatrix();
 
@@ -1180,11 +1251,17 @@ export function createWorld(canvas) {
     cock.group.position.copy(eyeW);
     cock.group.quaternion.copy(playerModel.quaternion);
     const k = Math.min(1, dt * 3);
-    lookYaw += (-p.bank * 0.2 - lookYaw) * k;
+    // kéo G lớn: phi công ngoảnh hẳn vào trong vòng lượn và ngước lên theo hướng nâng (giữ mắt trên mục tiêu)
+    const pull = Math.max(0, Math.min(1, (gl - 4) / 4));
+    lookYaw += (-p.bank * (0.2 + pull * 0.3) - lookYaw) * k;
+    // đầu trễ theo cú lăn cánh: lăn phải thì đầu bị hất sang trái một chút rồi mới theo kịp
+    const rollRate = dt > 0 ? (p.bank - (lastBank ?? p.bank)) / dt : 0;
+    lastBank = p.bank;
+    headRoll += (Math.max(-0.12, Math.min(0.12, rollRate * 0.045)) - headRoll) * Math.min(1, dt * 6);
     // Hạ cánh: cúi nhìn qua mũi máy bay xuống đường băng / boong tàu (đích nằm ngay dưới mũi).
     const down = g.landing && g.landing.phase !== 'done' ? -0.13 : 0;
-    lookPitch += (Math.min(0.08, (gl - 1) * 0.012) + down - lookPitch) * k;
-    headE.set(lookPitch, lookYaw, 0);
+    lookPitch += (Math.min(0.08, (gl - 1) * 0.012) + pull * 0.1 + down - lookPitch) * k;
+    headE.set(lookPitch, lookYaw, headRoll);
     head.setFromEuler(headE);
     camera.quaternion.copy(playerModel.quaternion).multiply(head);
     // đầu bị ép xuống theo G, rung khi bắn pháo
@@ -1197,6 +1274,7 @@ export function createWorld(canvas) {
       camera.rotateX(Math.sin(t * 1.7) * shake * 0.012);
       camera.rotateZ(Math.sin(t * 1.3) * shake * 0.012);
     }
+    buffet(g, 1);
     camPos.copy(camera.position);
     camera.fov = 70 + (p.speed - g.spec.stats.cruise) * 0.05;
     camera.updateProjectionMatrix();
@@ -1221,6 +1299,15 @@ export function createWorld(canvas) {
     sky.mesh.position.copy(camera.position);
     ocean.follow(camera.position);
     clouds.update(camera.position);
+    const wx = current?.weather;
+    const night = wx?.sky === 'night';
+    rain.update(camera.position, frameDt, wx?.rain ?? 0, wx ? { x: Math.cos(wx.windDir) * wx.wind, z: Math.sin(wx.windDir) * wx.wind } : { x: 0, z: 0 }, night ? 0.45 : 1);
+    nvgK += ((nvgOn && current ? 1 : 0) - nvgK) * Math.min(1, frameDt * 6);
+    // có hậu kỳ thì làm trong shader; máy yếu (không hậu kỳ) thì dùng bộ lọc CSS của trình duyệt
+    const viaPost = tier >= 1 && !!post;
+    if (post) post.nvg = viaPost && nvgK > 0.01 ? nvgK : 0;
+    const css = !viaPost && nvgK > 0.5 ? 'grayscale(1) sepia(1) hue-rotate(60deg) saturate(4) brightness(2.6) contrast(1.15)' : '';
+    if (renderer.domElement.style.filter !== css) renderer.domElement.style.filter = css;
     // bóng đổ chỉ cần quanh máy bay người chơi
     const focus = playerModel ? playerModel.position : camera.position;
     sun.target.position.copy(focus);
@@ -1291,7 +1378,12 @@ export function createWorld(canvas) {
       bomb.rotation.z = Math.sin(time * 1.3) * 0.06;
     }
     nuke.update(time);
-    hemi.intensity = 0.4 + nuke.flash * 6;
+    // sét: loé sáng cả bầu trời trong tích tắc, nháy hai ba lần
+    boltK = Math.max(0, boltK - dt * 3.2);
+    const flick = boltK > 0 ? boltK * (0.6 + 0.4 * Math.sin(time * 60)) : 0;
+    bolt.material.opacity = flick;
+    bolt.visible = boltK > 0;
+    hemi.intensity = hemiBase + nuke.flash * 6 + flick * 2.2;
     const fell = city.update(time);
     if (fell) {
       for (const b of fell) {
@@ -1380,6 +1472,9 @@ export function createWorld(canvas) {
     get sceneKind() { return kc?.kind ?? null; },
     /** Độ chói của chớp sáng hạt nhân 0..1 (main.js vẽ lớp trắng phủ màn hình). */
     get flash() { return nuke.flash; },
+    /** Kính nhìn đêm. */
+    get nvg() { return nvgOn; },
+    setNvg(on) { nvgOn = !!on; },
     islands,
   };
 }

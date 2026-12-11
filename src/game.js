@@ -8,6 +8,7 @@ import {
 } from './math.js';
 import { MANEUVERS, startManeuver, stepManeuver } from './maneuvers.js';
 import { groundHeight } from './islands.js';
+import { createWeather, gustAt, updateWeather } from './weather.js';
 import { CINE, vtolPose } from './vtol.js';
 import { LEVELS, carrierCapable, startLanding, updateLanding } from './landing.js';
 import {
@@ -266,6 +267,8 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     g.landingsOn = false;
     g.nextWaveAt = 5;
   }
+  /** Thời điểm trong ngày, mây, mưa, gió giật, sét (weather.js). */
+  g.weather = createWeather(makeRng((seed * 7 + 13) >>> 0), g.story?.m ?? null);
   /** Câu bộ đàm hẹn giờ: [{ at, who, text }] */
   g.radioQ = [];
   if (spec.stovl && cine) startCine(g, 'takeoff');
@@ -359,6 +362,7 @@ export function step(g, input, dtRaw) {
     return g;
   }
   updatePlayer(g, input, dt);
+  updateWeather(g);
   updateLock(g, dt);
   updateGun(g, dt);
   if (input.fire) fireMissile(g);
@@ -437,7 +441,18 @@ function updatePlayer(g, input, dt) {
         }
       }
     }
-  } else fly(p, s, stickX, stickY, wantBoost, dt);
+  } else {
+    fly(p, s, stickX, stickY, wantBoost, dt);
+    // gió giật xô cánh, hất mũi, nâng hạ máy bay; người chơi phải giữ cần (p.turb cho camera rung, tiếng gió)
+    const W = g.weather;
+    if (W && W.gust > 0 && dt > 0) {
+      const q = gustAt(W, g.t);
+      p.bank = clamp(p.bank + q.roll * 0.9 * dt, -MAX_BANK, MAX_BANK);
+      p.pitch = clamp(p.pitch + q.pitch * 0.22 * dt, -MAX_PITCH, MAX_PITCH);
+      p.pos.y += q.lift * 9 * dt;
+      p.turb = Math.min(1, Math.hypot(q.roll, q.pitch, q.lift));
+    }
+  }
 
   const v = fwdOf(p);
   // Lực G (chỉ để hiển thị): tốc độ quay của véc-tơ vận tốc, quy về thang 1–9 G cho cảm giác.

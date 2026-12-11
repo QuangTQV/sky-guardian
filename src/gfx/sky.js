@@ -27,7 +27,21 @@ export const PRESETS = {
     sunColor: '#ffb066', sunI: 2.4, hemiSky: '#c7a9b8', hemiGround: '#4c4448', hemiI: 0.35,
     fog: 0.00011, exposure: 0.9, cirrus: 1.0, light: [1.0, 0.74, 0.6], water: '#13304a', shallow: '#3f9a9a', envI: 0.85,
   },
+  // đêm trăng: "mặt trời" là mặt trăng (ánh bạc xanh, yếu), trời đầy sao; thành phố lên đèn
+  night: {
+    sun: dirFrom(32, 120), top: '#040a1a', horizon: '#18243d', ground: '#0d121c',
+    sunColor: '#a9bcff', sunI: 0.55, hemiSky: '#4d5f8f', hemiGround: '#11151e', hemiI: 0.28,
+    fog: 0.00012, exposure: 1.35, cirrus: 0.35, light: [0.42, 0.47, 0.66], water: '#030c18', shallow: '#0b2f3a', envI: 0.35,
+    disc: 5, stars: 1, night: true,
+  },
 };
+
+/** Xám hoá một màu theo thời tiết u ám: giữ độ sáng tương đối, giảm sắc, tối đi. */
+function overcast(c, dim) {
+  const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  const grey = new THREE.Color(l, l * 1.02, l * 1.08).multiplyScalar(1 - dim * 0.5);
+  return c.lerp(grey, dim);
+}
 
 const vert = /* glsl */ `
 varying vec3 vDir;
@@ -47,6 +61,7 @@ uniform vec3 uSunColor;
 uniform float uDisc;
 uniform float uCirrus;
 uniform float uTime;
+uniform float uStars;
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -84,6 +99,18 @@ void main() {
     vec3 cc = mix(uHorizon, vec3(1.0), 0.55) * 1.05 + uSunColor * (pow(s, 5.0) * 0.8);
     col = mix(col, cc, c * 0.6);
   }
+  // sao: lưới trên mặt cầu, mỗi ô may ra có một ngôi sao, lấp lánh nhẹ, mờ dần về phía chân trời
+  if (h > 0.0 && uStars > 0.0) {
+    vec2 uv = vec2(atan(d.x, d.z) * 160.0, h * 260.0);
+    vec2 cell = floor(uv);
+    float r = hash(cell);
+    if (r > 0.975) {
+      vec2 f = fract(uv) - 0.5 - (vec2(hash(cell + 7.1), hash(cell + 3.3)) - 0.5) * 0.6;
+      float tw = 0.75 + 0.25 * sin(uTime * (2.0 + r * 6.0) + r * 40.0);
+      float b = smoothstep(0.16, 0.0, length(f)) * (r - 0.975) * 40.0 * tw;
+      col += vec3(0.85, 0.9, 1.0) * b * uStars * smoothstep(0.02, 0.25, h);
+    }
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -103,6 +130,8 @@ export function createSky(renderer) {
     uFogColor: { value: new THREE.Color() },
     uFogDensity: { value: 0.00012 },
     uTime: { value: 0 },
+    /** Độ tối để thành phố lên đèn: 0 ban ngày → 1 ban đêm. */
+    uNight: { value: 0 },
   };
   const make = (extra) =>
     new THREE.ShaderMaterial({
@@ -114,7 +143,9 @@ export function createSky(renderer) {
       fog: false,
     });
   const cirrus = { value: 0.7 };
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), make({ uDisc: { value: 24 }, uCirrus: cirrus }));
+  const stars = { value: 0 };
+  const disc = { value: 24 };
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), make({ uDisc: disc, uCirrus: cirrus, uStars: stars }));
   mesh.scale.setScalar(9000);
   mesh.renderOrder = -10;
   mesh.frustumCulled = false;
@@ -123,7 +154,7 @@ export function createSky(renderer) {
   const envGround = { value: new THREE.Color() };
   const envMesh = new THREE.Mesh(
     new THREE.SphereGeometry(50, 32, 16),
-    make({ uDisc: { value: 6 }, uGround: envGround, uCirrus: cirrus }),
+    make({ uDisc: { value: 6 }, uGround: envGround, uCirrus: cirrus, uStars: { value: 0 } }),
   );
   const envScene = new THREE.Scene();
   envScene.add(envMesh);
@@ -131,32 +162,44 @@ export function createSky(renderer) {
   let envRT = null;
   let current = null;
 
-  function apply(name, scene, { sun, hemi }) {
+  /** wx: thời tiết (weather.js) { dim, fog } để xám trời, tối nắng, dày sương; bỏ trống là trời quang. */
+  function apply(name, scene, { sun, hemi }, wx = null) {
     const p = PRESETS[name] ?? PRESETS.noon;
+    const dim = wx?.dim ?? 0;
+    const fogK = wx?.fog ?? 1;
     current = name;
     U.uTop.value.set(p.top);
     U.uHorizon.value.set(p.horizon);
-    U.uGround.value.set(p.horizon);
+    overcast(U.uTop.value, dim);
+    overcast(U.uHorizon.value, dim);
     U.uSunDir.value.copy(p.sun);
     U.uSunColor.value.set(p.sunColor);
-    U.uFogColor.value.set(p.horizon).lerp(new THREE.Color(p.ground), 0.4);
+    overcast(U.uSunColor.value, dim * 0.6).multiplyScalar(1 - dim * 0.55);
+    U.uFogColor.value.copy(U.uHorizon.value).lerp(overcast(new THREE.Color(p.ground), dim), 0.4);
     U.uGround.value.copy(U.uFogColor.value);
-    U.uFogDensity.value = p.fog;
-    cirrus.value = p.cirrus ?? 0.7;
+    U.uFogDensity.value = p.fog * fogK;
+    U.uNight.value = p.night ? 1 : Math.min(1, Math.max(0, 1 - p.sun.y * 3.2) + dim * 0.5);
+    cirrus.value = (p.cirrus ?? 0.7) * (1 - dim);
+    stars.value = (p.stars ?? 0) * (1 - dim);
+    disc.value = (p.disc ?? 24) * (1 - dim * 0.95);
     // nhìn xuống từ trên cao là biển qua lớp sương: trộn màu nước với màu sương để mặt khuất không ngả xanh đậm
     envGround.value.set(p.water).multiplyScalar(1.6).lerp(U.uFogColor.value, 0.55);
     if (envRT) envRT.dispose();
     envRT = pmrem.fromScene(envScene, 0, 0.1, 200);
     scene.environment = envRT.texture;
-    scene.environmentIntensity = p.envI;
+    scene.environmentIntensity = p.envI * (1 - dim * 0.35);
     scene.fog.color.copy(U.uFogColor.value);
-    scene.fog.density = p.fog;
-    sun.color.set(p.sunColor);
-    sun.intensity = p.sunI;
+    scene.fog.density = U.uFogDensity.value;
+    sun.color.copy(U.uSunColor.value);
+    sun.intensity = p.sunI * (1 - dim * 0.7);
     hemi.color.set(p.hemiSky);
+    overcast(hemi.color, dim);
     hemi.groundColor.set(p.hemiGround);
-    hemi.intensity = p.hemiI;
-    return p;
+    hemi.intensity = p.hemiI * (1 + dim * 0.4);
+    // biển dưới trời u ám cũng xám tối đi
+    const water = overcast(new THREE.Color(p.water), dim * 0.7).multiplyScalar(1 - dim * 0.3);
+    const shallow = overcast(new THREE.Color(p.shallow), dim * 0.7).multiplyScalar(1 - dim * 0.3);
+    return { ...p, water: '#' + water.getHexString(), shallow: '#' + shallow.getHexString(), light: p.light.map((v) => v * (1 - dim * 0.4)) };
   }
 
   return { mesh, U, apply, get preset() { return current; } };

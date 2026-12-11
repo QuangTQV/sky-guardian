@@ -84,7 +84,11 @@ Có 11 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chốn
 - **Phân cảnh điện ảnh:** né tên lửa sát nút (camera bên cạnh nhìn tên lửa lướt qua), tên lửa của bạn sắp trúng tiêm kích (camera bám sau tên lửa), giao đầu ở cự ly gần (camera nhìn ngang lúc hai máy bay lướt qua nhau). Thời gian chậm lại trong chốc lát, có viền đen kiểu phim.
 - **Bảng phím trên máy tính:** hiện ở góc phải dưới khi đang bay (phím H để ẩn/hiện) và trong màn tạm dừng.
 - **Góc nhìn:** nút 👁 (phím V) đổi giữa bám đuôi và trong buồng lái. Buồng lái có bảng đồng hồ, hai màn hình chạy thật (radar quét, chân trời nhân tạo, máu, tên lửa, số G), khung kính, kính HUD với thang độ cao mũi; đầu phi công ngoảnh theo hướng lượn và bị ép xuống khi kéo G.
-- **Lực G:** lượn gắt thì mép màn hình tối dần (từ khoảng 5 G).
+- **Lực G:** lượn gắt thì mép màn hình tối dần (từ khoảng 5 G). Từ 5 G khung máy bay rung lắc; trong buồng lái đầu phi công ngoảnh hẳn vào vòng lượn, ngước lên và bị hất theo cú lăn cánh. Từ 6 G nghe tiếng phi công gồng chống G (rặn rồi thở hắt ra).
+- **HUD riêng cho từng máy bay:** máy bay Mỹ, châu Âu thuộc NATO, Hàn Quốc, Pakistan hiện tốc độ theo knot và độ cao theo feet trong khung số; máy bay Nga, Trung Quốc và Gripen (Thuỵ Điển) hiện km/h và mét. Có số Mach, thước hướng bay trong buồng lái. F-5E và MiG-21 dùng kính ngắm quang học kiểu cũ (vòng chấm sáng màu hổ phách).
+- **Máy thu cảnh báo radar (RWR):** trên viền radar hiện ký hiệu từng radar địch đang nhắm vào bạn, đúng hướng (số hiệu máy bay như "35" cho Su-35, "S" cho tên lửa phòng không). Bị khoá thì có khung thoi đỏ nhấp nháy, tên lửa lao tới thì có chữ "M". Radar mới quét trúng kêu "tít tít", tên lửa lao tới thì còi réo hai tông.
+- **Giọng cảnh báo bằng tiếng Anh** như trên tiêm kích thật (giọng tổng hợp của trình duyệt): "Pull up" khi sắp đâm đất, biển; "Missile" khi có tên lửa mới lao tới; "Warning" khi máy bay hỏng nặng.
+- **Thời tiết và bay đêm:** chơi tự do gặp ngẫu nhiên trời quang, nhiều mây, mưa hoặc giông bão, và bay vào rạng sáng, giữa trưa, hoàng hôn hoặc nửa đêm. Trời u ám thì mây dày, trời và biển xám lại. Mưa có vệt nước lao vào mặt và giọt nước tạt trên kính buồng lái. Giông có sét đánh xuống biển, sấm tới trễ theo khoảng cách. Gió giật xô cánh, hất mũi máy bay, người chơi phải giữ cần. Ban đêm có sao, trăng, thành phố lên đèn; nút **NV** (phím N) bật kính nhìn đêm màu lục có hạt nhiễu. Chiến dịch có nhiệm vụ đêm, mưa, giông và nhiều mây.
 - **Cảnh quay cận:** hạ át chủ bài, máy bay cảnh báo sớm hay tàu thì camera quay chậm quanh vụ nổ (bỏ qua nếu đang bị tên lửa bám).
 - **Thử thách phụ:** từ đợt 2, mỗi đợt có một thử thách (hạ bằng pháo, liên hoàn, hạ khi bay thấp, không trúng đòn, không dùng tên lửa, hết đợt trong thời hạn). Hoàn thành được thưởng điểm và thêm một thẻ nâng cấp (chọn 1 trong 4).
 - **Thử thách hôm nay:** bật ở nhà chứa máy bay. Mọi người chơi cùng một trận trong ngày với một biến thể (Vỏ mỏng, Bầy đàn, Tinh nhuệ), có điểm cao riêng của ngày.
@@ -214,6 +218,10 @@ src/tutorial.js         Hướng dẫn từng bước lần chơi đầu
 src/campaign.js         Chiến dịch 11 nhiệm vụ: cốt truyện, đợt, điều kiện sao
 src/gfx/city.js         Thành phố cảng của địch, sụp đổ theo sóng xung kích
 src/gfx/nuke.js         Vụ nổ hạt nhân: cầu lửa, mây hình nấm, sóng xung kích
+src/gfx/rain.js         Mưa quanh camera (vệt nước theo vận tốc tương đối)
+src/weather.js          Thời điểm trong ngày, thời tiết, gió giật, lịch sét (thuần logic)
+src/hudstyle.js         Kiểu HUD theo máy bay: đơn vị knot/feet hay km/h/mét, kính ngắm, số Mach
+src/callouts.js         Giọng cảnh báo "Pull up", "Missile", "Warning": nói câu nào, lúc nào
 src/pacing.js           Đo tần số quét, giới hạn FPS
 src/audio.js            Âm thanh tổng hợp bằng WebAudio
 src/music.js            Nhạc nền thích ứng theo độ căng của trận

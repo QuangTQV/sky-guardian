@@ -1,13 +1,14 @@
 // HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
 
 import { INTRO_S, MISSIONS } from './campaign.js';
-import { ACE_NAMES, ARENA_R, MODS, PERKS, STREAK_WINDOW, fwdOf, radarRange } from './game.js';
+import { ACE_NAMES, ARENA_R, ENEMY_LOCK, MODS, PERKS, STREAK_WINDOW, fwdOf, radarRange } from './game.js';
 import { ESCORTEES } from './war.js';
 import { add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
 import { t } from './i18n.js';
 import { guidance } from './landing.js';
 import { clockTo, objectives } from './objectives.js';
+import { hudStyle, hudUnits, machOf } from './hudstyle.js';
 
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
@@ -52,21 +53,42 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   if (g.story && !g.over && g.t - g.playT < INTRO_S) return drawIntro(ctx, g, w, h, k);
   if (scene) return drawScene(ctx, g, w, h, k, scene);
   drawGForce(ctx, p.gl ?? 1, w, h);
-  if (view === 'cockpit') drawLadder(ctx, g, w, h, k, project);
+  const HS = hudStyle(g.spec.id);
+  if (view === 'cockpit') {
+    drawCanopyRain(ctx, g, w, h, k);
+    drawLadder(ctx, g, w, h, k, project, HS);
+  }
 
-  // Tâm ngắm: nơi mũi máy bay chỉ tới ở cự ly 600 m.
+  // Tâm ngắm: nơi mũi máy bay chỉ tới ở cự ly 600 m. Kiểu theo máy bay: HUD điện tử hoặc kính ngắm quang học cũ.
   const aim = project(add(p.pos, scale(fwdOf(p), 600)), w, h);
-  ctx.strokeStyle = p.firing ? '#ffe27a' : GREEN;
+  ctx.strokeStyle = p.firing ? '#ffe27a' : HS.color;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(aim.x, aim.y, 16 * k, 0, Math.PI * 2);
-  ctx.moveTo(aim.x - 26 * k, aim.y);
-  ctx.lineTo(aim.x - 18 * k, aim.y);
-  ctx.moveTo(aim.x + 18 * k, aim.y);
-  ctx.lineTo(aim.x + 26 * k, aim.y);
-  ctx.stroke();
-  ctx.fillStyle = ctx.strokeStyle;
-  ctx.fillRect(aim.x - 1.5, aim.y - 1.5, 3, 3);
+  if (HS.reticle === 'sight') {
+    // vòng chấm sáng của kính ngắm tính lượng đón, chấm giữa (pipper)
+    ctx.arc(aim.x, aim.y, 22 * k, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const rr = i % 3 === 0 ? 2.6 : 1.6;
+      ctx.beginPath();
+      ctx.arc(aim.x + Math.cos(a) * 15 * k, aim.y + Math.sin(a) * 15 * k, rr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(aim.x, aim.y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.arc(aim.x, aim.y, 16 * k, 0, Math.PI * 2);
+    ctx.moveTo(aim.x - 26 * k, aim.y);
+    ctx.lineTo(aim.x - 18 * k, aim.y);
+    ctx.moveTo(aim.x + 18 * k, aim.y);
+    ctx.lineTo(aim.x + 26 * k, aim.y);
+    ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.fillRect(aim.x - 1.5, aim.y - 1.5, 3, 3);
+  }
 
   // Dấu X báo đạn vừa trúng địch.
   const hm = g.t - g.hitMarkT;
@@ -92,13 +114,8 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
     ctx.globalAlpha = 1;
   }
 
-  // Tốc độ và độ cao hai bên tâm ngắm.
-  ctx.font = `700 ${13 * k}px ${FONT}`;
-  ctx.fillStyle = GREEN;
-  ctx.textAlign = 'right';
-  ctx.fillText(`${Math.round(p.speed * 3.6)} km/h`, aim.x - 46 * k, aim.y);
-  ctx.textAlign = 'left';
-  ctx.fillText(`${Math.round(p.pos.y)} m`, aim.x + 46 * k, aim.y);
+  // Tốc độ và độ cao hai bên tâm ngắm, theo đơn vị của máy bay (NATO: knot / feet; Nga, Trung Quốc: km/h / mét).
+  drawReadouts(ctx, p, aim, k, HS);
 
   // Nhiệm vụ của đợt: việc cần làm, thứ cần bảo vệ, mục tiêu chính.
   const obj = objectives(g);
@@ -751,6 +768,7 @@ function drawRadar(ctx, g, cx, cy, r, obj) {
   }
   ctx.stroke();
   dot(0, 0, '#38bdf8', 8);
+  drawRwr(ctx, g, cx, cy, r);
   const DOT = { bomber: 8, awacs: 8, carrier: 11, destroyer: 8, cruise: 4, command: 8, hangar: 7, depot: 7 };
   // Địch tàng hình chỉ hiện khi đã vào tầm radar (F-22 phải tới rất gần).
   for (const e of g.enemies) {
@@ -769,6 +787,58 @@ function drawRadar(ctx, g, cx, cy, r, obj) {
   ctx.lineTo(cx + 4, cy + 4);
   ctx.lineTo(cx - 4, cy + 4);
   ctx.fill();
+}
+
+/**
+ * Máy thu cảnh báo radar (RWR) trên viền radar: mỗi radar địch đang nhắm vào mình là một ký hiệu ở đúng hướng
+ * (số hiệu máy bay như "35" cho Su-35, "S" cho tên lửa phòng không). Đang bị khoá: khung thoi đỏ nhấp nháy.
+ * Tên lửa đang lao tới: chữ "M" đỏ. Như RWR thật, chỉ cho hướng, không cho khoảng cách.
+ */
+function drawRwr(ctx, g, cx, cy, r) {
+  const p = g.player;
+  const c = Math.cos(p.yaw);
+  const s = Math.sin(p.yaw);
+  const blink = Math.floor(g.t * 5) % 2 === 0;
+  const at = (pos, rr) => {
+    const dx = pos.x - p.pos.x;
+    const dz = pos.z - p.pos.z;
+    const rx = dx * c + dz * s;
+    const ry = dz * c - dx * s;
+    const d = Math.hypot(rx, ry) || 1;
+    return [cx + (rx / d) * rr, cy + (ry / d) * rr];
+  };
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 ${Math.max(8, r * 0.19)}px ${FONT}`;
+  for (const e of g.enemies) {
+    if (e.target !== p || !(e.hp > 0) || e.gone || Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > 9000) continue;
+    const [x, y] = at(e.pos, r * 0.8);
+    const sym = e.ground ? 'S' : (e.name?.match(/(\d+)/)?.[1] ?? 'U').slice(0, 2);
+    const locked = (e.lockT ?? 0) > ENEMY_LOCK.warn;
+    ctx.fillStyle = locked ? RED : '#ffe27a';
+    ctx.fillText(sym, x, y);
+    if (locked && blink) {
+      const q = r * 0.17;
+      ctx.strokeStyle = RED;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y - q);
+      ctx.lineTo(x + q, y);
+      ctx.lineTo(x, y + q);
+      ctx.lineTo(x - q, y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  for (const m of g.missiles) {
+    if (!m.enemy || m.target !== p) continue;
+    const [x, y] = at(m.pos, r * 0.62);
+    ctx.fillStyle = blink ? RED : '#fff';
+    ctx.fillText('M', x, y);
+  }
+  ctx.restore();
 }
 
 function bracket(ctx, x, y, r) {
@@ -836,15 +906,88 @@ function drawGForce(ctx, gl, w, h) {
   ctx.restore();
 }
 
+/** Tốc độ (trái) và độ cao (phải) cạnh tâm ngắm; kiểu 'box' đóng khung như HUD phương Tây, kèm số Mach. */
+function drawReadouts(ctx, p, aim, k, HS) {
+  const u = hudUnits(HS, p.speed, p.pos.y);
+  ctx.save();
+  ctx.font = `700 ${13 * k}px ${FONT}`;
+  ctx.fillStyle = HS.color;
+  ctx.strokeStyle = HS.color;
+  ctx.lineWidth = 1.5;
+  const unit = (txt, x, align) => {
+    ctx.font = `600 ${8.5 * k}px ${FONT}`;
+    ctx.textAlign = align;
+    ctx.fillText(txt, x, aim.y + 13 * k);
+    ctx.font = `700 ${13 * k}px ${FONT}`;
+  };
+  const sx = aim.x - 46 * k;
+  const ax = aim.x + 46 * k;
+  if (HS.frame === 'box') {
+    const bw = 44 * k;
+    const bh = 17 * k;
+    ctx.strokeRect(sx - bw, aim.y - bh / 2, bw, bh);
+    ctx.strokeRect(ax, aim.y - bh / 2, bw + 6 * k, bh);
+    ctx.textAlign = 'right';
+    ctx.fillText(String(u.spd), sx - 4 * k, aim.y);
+    ctx.fillText(String(u.alt), ax + bw + 2 * k, aim.y);
+    unit(u.spdUnit, sx, 'right');
+    unit(u.altUnit, ax + bw + 6 * k, 'right');
+  } else {
+    ctx.textAlign = 'right';
+    ctx.fillText(String(u.spd), sx, aim.y);
+    ctx.textAlign = 'left';
+    ctx.fillText(String(u.alt), ax, aim.y);
+    unit(u.spdUnit, sx, 'right');
+    unit(u.altUnit, ax, 'left');
+  }
+  if (HS.mach) {
+    ctx.font = `600 ${9.5 * k}px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(`M ${machOf(p.speed, p.pos.y).toFixed(2)}`, sx, aim.y - 17 * k);
+  }
+  ctx.restore();
+}
+
+/**
+ * Mưa trên kính buồng lái: giọt nước bị luồng gió thổi tạt từ giữa kính ra mép (bay càng nhanh vệt càng dài).
+ * Vị trí giọt sinh từ chỉ số + thời gian nên không cần lưu trạng thái.
+ */
+function drawCanopyRain(ctx, g, w, h, k) {
+  const wet = g.weather?.rain ?? 0;
+  if (wet <= 0) return;
+  const n = Math.round(40 * wet);
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(210,225,240,0.28)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const seed = Math.sin(i * 91.7) * 43758.5;
+    const r = seed - Math.floor(seed);
+    const life = 0.55 + r * 0.4;
+    const ph = ((g.t + r * 7) / life) % 1;
+    const a = r * Math.PI * 2 + i;
+    const d0 = 0.08 + ph * 0.62;
+    const x = w / 2 + Math.cos(a) * d0 * w * 0.55;
+    const y = h * 0.45 + Math.sin(a) * d0 * h * 0.6;
+    const L = (6 + ph * 22) * k;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 /**
  * HUD kiểu kính ngắm trong buồng lái: đường chân trời và thang độ cao mũi mỗi 10°, nghiêng theo cánh,
  * kèm số G. Vạch chiếu từ hướng thật trong không gian nên khớp cả khi đầu phi công ngoảnh.
  */
-function drawLadder(ctx, g, w, h, k, project) {
+function drawLadder(ctx, g, w, h, k, project, HS) {
   const p = g.player;
   ctx.save();
-  ctx.strokeStyle = 'rgba(125,255,180,0.75)';
-  ctx.fillStyle = 'rgba(125,255,180,0.85)';
+  ctx.strokeStyle = HS.color;
+  ctx.fillStyle = HS.color;
+  ctx.globalAlpha = 0.8;
   ctx.lineWidth = 1.5;
   ctx.font = `600 ${9 * k}px ${FONT}`;
   ctx.textAlign = 'left';
@@ -875,8 +1018,35 @@ function drawLadder(ctx, g, w, h, k, project) {
   if (!c.behind) {
     ctx.font = `700 ${11 * k}px ${FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = (p.gl ?? 1) > 6 ? '#ffd54a' : 'rgba(125,255,180,0.85)';
+    ctx.fillStyle = (p.gl ?? 1) > 6 ? '#ffd54a' : HS.color;
     ctx.fillText(`${(p.gl ?? 1).toFixed(1)} G`, c.x, c.y + 34 * k);
+  }
+  // thước hướng bay trên đỉnh HUD (kính ngắm quang học đời cũ không có): số 2 chữ số = độ / 10, như 09 = 090°
+  if (HS.reticle !== 'sight') {
+    const hdg = (((p.yaw * 180) / Math.PI) % 360 + 360) % 360;
+    const cx = w / 2;
+    const y = h * 0.24;
+    const span = 34;
+    const px = (w * 0.32) / span;
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = HS.color;
+    ctx.strokeStyle = HS.color;
+    ctx.lineWidth = 1.5;
+    ctx.font = `600 ${9 * k}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.beginPath();
+    for (let d = Math.ceil((hdg - span / 2) / 5) * 5; d <= hdg + span / 2; d += 5) {
+      const x = cx + (d - hdg) * px;
+      const big = d % 10 === 0;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y - (big ? 7 : 4) * k);
+      if (big) ctx.fillText(String((((d % 360) + 360) % 360) / 10).padStart(2, '0'), x, y - 14 * k);
+    }
+    ctx.moveTo(cx - 5 * k, y + 8 * k);
+    ctx.lineTo(cx, y + 2 * k);
+    ctx.lineTo(cx + 5 * k, y + 8 * k);
+    ctx.stroke();
+    ctx.fillText(String(Math.round(hdg) % 360).padStart(3, '0'), cx, y + 16 * k);
   }
   ctx.restore();
 }

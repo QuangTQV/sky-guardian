@@ -123,6 +123,18 @@ $('viewBtn').addEventListener('click', (e) => {
   e.stopPropagation();
   toggleView();
 });
+// Kính nhìn đêm: chỉ có nút khi trời tối (đêm hoặc giông bão)
+const darkSky = (g) => !!g?.weather && (g.weather.sky === 'night' || g.weather.kind === 'storm');
+function toggleNvg() {
+  if (!darkSky(game)) return;
+  world.setNvg(!world.nvg);
+  $('nvgBtn').setAttribute('aria-pressed', String(world.nvg));
+  audio.fx({ type: 'nvg', on: world.nvg });
+}
+$('nvgBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleNvg();
+});
 const audio = createAudio();
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 window.addEventListener('keydown', () => audio.unlock(), { capture: true });
@@ -307,8 +319,18 @@ function start(selected = 'touch') {
   show(null);
   $('pauseBtn').classList.remove('hidden');
   $('viewBtn').classList.remove('hidden');
+  $('nvgBtn').classList.toggle('hidden', !darkSky(game));
+  $('nvgBtn').setAttribute('aria-pressed', 'false');
+  world.setNvg(false);
   $('controls').classList.remove('hidden');
   last = performance.now();
+  // thời tiết xấu / bay đêm: báo ngay đầu trận để người chơi hiểu vì sao trời tối, máy bay bị xô
+  const wx = game.weather;
+  if (wx && (wx.kind !== 'clear' || wx.sky === 'night') && game.mode !== 'landing') {
+    const parts = [wx.sky === 'night' ? t('Bay đêm') : null, wx.kind !== 'clear' ? t(wx.name) : null, wx.gust >= 0.5 ? t('gió giật') : null].filter(Boolean);
+    if (darkSky(game)) parts.push(t('N / NV: kính nhìn đêm'));
+    game.toasts.push({ text: '{w}', params: { w: parts.join(' · ') }, kind: 'info', until: game.t + (game.story ? 10 : 6) });
+  }
 }
 
 
@@ -588,6 +610,7 @@ const OVER_TITLE = {
 function gameOver() {
   $('pauseBtn').classList.add('hidden');
   $('viewBtn').classList.add('hidden');
+  $('nvgBtn').classList.add('hidden');
   const training = game.mode === 'landing';
   for (const el of document.querySelectorAll('[data-camp]')) el.classList.toggle('hidden', training);
   for (const el of document.querySelectorAll('[data-train]')) el.classList.toggle('hidden', !training);
@@ -738,6 +761,7 @@ function home() {
   audio.resume();
   $('pauseBtn').classList.add('hidden');
   $('viewBtn').classList.add('hidden');
+  $('nvgBtn').classList.add('hidden');
   $('controls').classList.add('hidden');
   renderCard();
   show('start');
@@ -855,6 +879,7 @@ document.addEventListener('visibilitychange', () => document.hidden && pause());
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') paused ? resume() : pause();
   if ((e.code === 'KeyV' || e.code === 'KeyC') && running && !paused) toggleView();
+  if (e.code === 'KeyN' && running && !paused) toggleNvg();
   if (e.code === 'KeyH' || e.key === '?') {
     keysOpen = !keysOpen;
     localStorage.setItem(KEYS_KEY, keysOpen ? '1' : '0');

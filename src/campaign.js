@@ -11,7 +11,8 @@ export const INTRO_S = 4.5;
 const CMD = 'Chỉ huy';
 
 /**
- * Mỗi nhiệm vụ: name, place (thời điểm, nơi chốn), preset (bầu trời: dawn | noon | sunset ...), brief (cốt truyện),
+ * Mỗi nhiệm vụ: name, place (thời điểm, nơi chốn), preset (bầu trời: dawn | noon | sunset | night),
+ * weather (thời tiết, weather.js: clear | cloudy | rain | storm; bỏ trống là trời quang), brief (cốt truyện),
  * goals (mục tiêu ngắn), waves (đợt; radio = các câu bộ đàm [người nói, câu, giây trễ]), stars (2 thử thách thêm).
  */
 export const MISSIONS = [
@@ -57,12 +58,12 @@ export const MISSIONS = [
   {
     id: 'm4',
     name: 'Con mắt trên trời',
-    place: 'Hoàng hôn · ngoài khơi phía đông',
-    preset: 'sunset',
+    place: 'Nửa đêm · ngoài khơi phía đông',
+    preset: 'night',
     brief: 'Đòn đánh căn cứ được chỉ đường bởi một máy bay cảnh báo sớm bay vòng ngoài khơi. Còn nó thì địch còn nhìn thấy mọi thứ ta làm. Bay ra, xuyên qua hộ tống và hạ nó trước khi nó tháo chạy.',
     goals: ['Hạ máy bay cảnh báo sớm trước khi nó tháo chạy'],
     waves: [
-      { type: 'awacs', awacs: 1, escorts: 2, drones: 1, radio: [[CMD, 'Máy bay radar đã bật tín hiệu. Nó sẽ chạy khi thấy bạn, đừng chần chừ.', 0.5]] },
+      { type: 'awacs', awacs: 1, escorts: 2, drones: 1, radio: [[CMD, 'Máy bay radar đã bật tín hiệu. Nó sẽ chạy khi thấy bạn, đừng chần chừ.', 0.5], [CMD, 'Trời tối đen. Bật kính nhìn đêm nếu cần.', 6]] },
     ],
     stars: [{ kind: 'time', n: 180 }, { kind: 'hp', n: 60 }],
   },
@@ -93,8 +94,9 @@ export const MISSIONS = [
   {
     id: 'm7',
     name: 'Giữ đầu cầu',
-    place: 'Chiều · bãi đổ bộ trên đảo tiền tiêu',
+    place: 'Chiều mưa · bãi đổ bộ trên đảo tiền tiêu',
     preset: 'sunset',
+    weather: 'rain',
     brief: 'Bộ binh Lam Hải đã đổ bộ lên đảo, nhưng thiết giáp địch đang tràn xuống bãi biển. Không có yểm trợ trên không, đầu cầu sẽ mất trước khi trời tối.',
     goals: ['Diệt xe tăng và pháo địch', 'Giữ đầu cầu quân ta'],
     waves: [
@@ -105,8 +107,9 @@ export const MISSIONS = [
   {
     id: 'm8',
     name: 'Bão Thép',
-    place: 'Hoàng hôn · trên đảo tiền tiêu',
+    place: 'Hoàng hôn giông bão · trên đảo tiền tiêu',
     preset: 'sunset',
+    weather: 'storm',
     brief: 'Mất đảo tiền tiêu, Liên minh Thép tung ra át chủ bài của chúng: phi công mang biệt danh "Bão Thép", chưa từng thua một trận không chiến. Hắn vừa gửi lời thách đấu qua tần số mở.',
     goals: ['Hạ át chủ bài "Bão Thép"'],
     waves: [
@@ -121,8 +124,9 @@ export const MISSIONS = [
   {
     id: 'm9',
     name: 'Hạm đội thép',
-    place: 'Rạng sáng · vùng biển phía bắc',
+    place: 'Rạng sáng nhiều mây · vùng biển phía bắc',
     preset: 'dawn',
+    weather: 'cloudy',
     brief: 'Bão Thép đã bỏ chạy. Liên minh Thép điều cả một cụm tàu sân bay áp sát quần đảo. Nếu nó tới được tầm phóng, máy bay địch sẽ phủ kín bầu trời. Đánh chìm nó khi còn ngoài khơi.',
     goals: ['Đánh chìm cụm tàu sân bay địch'],
     waves: [

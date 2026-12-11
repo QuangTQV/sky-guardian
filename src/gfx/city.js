@@ -93,8 +93,7 @@ export function createCity(isl, height, U, { seed = 21 } = {}) {
     count: items.length,
     /** Mỗi khung: độ tối của trời (0 trưa → 1 chạng vạng) và sóng xung kích. Trả các toà vừa sụp (để đặt lửa, khói). */
     update(time) {
-      const sy = U.uSunDir.value.y;
-      uNight.value = THREE.MathUtils.clamp(1 - sy * 3.2, 0, 1);
+      uNight.value = U.uNight.value;
       if (!shock) return null;
       const R = (time - shock.t0) * 700;
       const fell = [];
