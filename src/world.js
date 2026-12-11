@@ -639,31 +639,39 @@ export function createWorld(canvas) {
   const hzA = new THREE.Vector3();
   const hzB = new THREE.Vector3();
   let hazeK = 0;
+  const hzC = new THREE.Vector3();
+  const hzD = new THREE.Vector3();
+  /** Sóng nhiệt: mỗi miệng phụt một luồng (tối đa hai: hai động cơ ngoài cùng), dài hơn khi bật buồng đốt. */
   function hazeFx() {
     const noz = playerModel?.userData.nozzles;
     if (!noz?.length || !playerModel.visible || view === 'cockpit') return post.setHaze(0, 0, 0, 0, 0, 0);
-    hzA.set(0, 0, 0);
-    let r = 0;
+    let a = noz[0];
+    let b = noz[0];
     for (const n of noz) {
-      hzA.x += n.x / noz.length;
-      hzA.y += n.y / noz.length;
-      hzA.z += n.z / noz.length;
-      r = Math.max(r, n.r ?? 0.5);
+      if (n.x < a.x) a = n;
+      if (n.x > b.x) b = n;
     }
-    const spread = noz.length > 1 ? Math.abs(noz[0].x - noz[1].x) / 2 : 0;
+    const pair = a === b || Math.abs(a.x - b.x) < 0.3 ? [a] : [a, b];
     playerModel.updateMatrixWorld();
-    hzB.copy(hzA).applyMatrix4(playerModel.matrixWorld);
-    const dist = hzB.distanceTo(camera.position);
-    // luồng nóng dài tới 30 m nhưng không vượt quá nửa khoảng cách tới camera bám đuôi
-    hzB.copy(hzA).setZ(hzA.z + Math.min(30, dist * 0.5));
-    hzA.applyMatrix4(playerModel.matrixWorld);
-    hzB.applyMatrix4(playerModel.matrixWorld);
-    hzA.project(camera);
-    hzB.project(camera);
-    if (hzA.z > 1 || hzB.z > 1 || hzA.z < -1) return post.setHaze(0, 0, 0, 0, 0, 0);
-    // bề rộng luồng ở miệng phụt tính theo chiều cao màn hình
-    const w = ((r + spread) * 1.4) / (dist * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-    post.setHaze((hzA.x + 1) / 2, (hzA.y + 1) / 2, (hzB.x + 1) / 2, (hzB.y + 1) / 2, w, hazeK * 2, dist);
+    const len = hazeK >= 1 ? 60 : 38;
+    const out = [];
+    let dist = 0;
+    let w = 0;
+    for (const n of pair) {
+      hzA.set(n.x, n.y, n.z).applyMatrix4(playerModel.matrixWorld);
+      const dd = hzA.distanceTo(camera.position);
+      dist = Math.max(dist, dd);
+      // luồng nóng không vượt quá 3/4 khoảng cách tới camera bám đuôi
+      hzB.set(n.x, n.y, n.z + Math.min(len, dd * 0.75)).applyMatrix4(playerModel.matrixWorld);
+      hzC.copy(hzA).project(camera);
+      hzD.copy(hzB).project(camera);
+      if (hzC.z > 1 || hzD.z > 1 || hzC.z < -1) return post.setHaze(0, 0, 0, 0, 0, 0);
+      out.push([(hzC.x + 1) / 2, (hzC.y + 1) / 2, (hzD.x + 1) / 2, (hzD.y + 1) / 2]);
+      // bề rộng luồng ở miệng phụt tính theo chiều cao màn hình
+      w = Math.max(w, ((n.r ?? 0.5) * 1.6) / (dd * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+    }
+    const [p0, p1] = out;
+    post.setHaze(p0[0], p0[1], p0[2], p0[3], w, hazeK * 2, dist, p1 ?? null);
   }
 
   function placePlane(o, a, t) {

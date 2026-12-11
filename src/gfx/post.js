@@ -93,6 +93,9 @@ uniform vec3 uGain;
 // sóng nhiệt sau ống phụt: đoạn từ miệng phụt (A) tới cuối luồng nóng (B) trên màn hình, bề rộng ở miệng, độ mạnh
 uniform vec2 uHazeA;
 uniform vec2 uHazeB;
+uniform vec2 uHazeA2;
+uniform vec2 uHazeB2;
+uniform float uHazeN;
 uniform float uHazeW;
 uniform float uHazeK;
 uniform sampler2D tDepth;
@@ -160,8 +163,6 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-// Không khí nóng sau miệng phụt khúc xạ ánh sáng: cảnh phía sau rung rinh. Vùng ảnh hưởng loe dần và yếu dần dọc luồng,
-// nhiễu trôi theo hướng luồng khí.
 // Khoảng cách tới camera của điểm ảnh (từ bộ đệm độ sâu phối cảnh).
 float sceneDist(vec2 uv) {
   float z = texture2D(tDepth, uv).x * 2.0 - 1.0;
@@ -173,27 +174,53 @@ float hazeMask(vec2 uv) {
   // cả chiếc máy bay (cánh, đuôi nằm trước miệng phụt tới ~20 m, tức xa camera hơn) đều được loại ra
   return smoothstep(uHazeD + 22.0, uHazeD + 40.0, sceneDist(uv));
 }
-vec2 hazeOff(vec2 uv) {
+// Một luồng khí nóng sau một miệng phụt: vùng ảnh hưởng loe dần và nguội dần dọc luồng. Xoáy ba lớp trôi theo luồng:
+// sát miệng phụt xoáy nhỏ, dày, chạy nhanh (khí nóng nhất, rối nhất); ra xa xoáy to dần, chậm lại và yếu đi.
+// Trả về độ lệch lấy mẫu; shim cộng thêm độ lấp lánh sáng / tối (mật độ không khí đổi làm ánh sáng hội tụ, phân kỳ).
+vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
   vec2 asp = vec2(uAspect, 1.0);
-  vec2 d = (uHazeB - uHazeA) * asp;
-  float L2 = max(dot(d, d), 1e-6);
-  vec2 p = (uv - uHazeA) * asp;
-  float t = clamp(dot(p, d) / L2, 0.0, 1.0);
-  float w = uHazeW * (1.0 + t * 2.5);
-  vec2 perp = p - d * t;
-  float m = exp(-dot(perp, perp) / (w * w)) * (1.0 - t) * step(-uHazeW, dot(p, d) / sqrt(L2));
-  if (m < 0.02) return vec2(0.0);
-  vec2 dir = d / sqrt(L2);
-  vec2 q = vec2(dot(p, dir), dot(p, vec2(-dir.y, dir.x))) / max(uHazeW, 0.003) * 1.6;
-  q.x -= uTime * 9.0;
-  vec2 n = vec2(vnoise(q), vnoise(q + 17.3)) + 0.5 * vec2(vnoise(q * 2.3 + 5.1), vnoise(q * 2.3 + 9.7)) - 0.75;
-  return n * uHazeW * 0.22 * m * uHazeK / asp;
+  vec2 d = (B - A) * asp;
+  float L = max(length(d), 1e-3);
+  vec2 dir = d / L;
+  vec2 p = (uv - A) * asp;
+  float along = dot(p, dir);
+  float t = clamp(along / L, 0.0, 1.0);
+  float w = uHazeW * (1.3 + t * 5.0);
+  float side = dot(p, vec2(-dir.y, dir.x));
+  // lõi nóng hơn mép; đoạn đầu sát miệng phụt mạnh nhất rồi nguội theo hàm mũ
+  float m = exp(-side * side / (w * w)) * exp(-t * 1.5) * smoothstep(-uHazeW, uHazeW * 0.5, along);
+  if (m < 0.015) return vec2(0.0);
+  float s = max(uHazeW, 0.003);
+  // toạ độ theo luồng (đơn vị = bề rộng miệng phụt); xoáy càng xa càng to (chia cho độ loe)
+  vec2 q = vec2(along, side) / s;
+  float grow = 1.0 + t * 2.5;
+  vec2 q1 = vec2(q.x - uTime * 14.0, q.y) * 1.8 / grow;
+  vec2 q2 = vec2(q.x - uTime * 22.0, q.y * 1.3) * 4.2 / grow;
+  vec2 q3 = vec2(q.x - uTime * 34.0, q.y * 1.6) * 9.5 / grow;
+  vec2 n = (vec2(vnoise(q1), vnoise(q1 + 17.3)) - 0.5) * 1.0
+         + (vec2(vnoise(q2 + 3.1), vnoise(q2 + 41.7)) - 0.5) * 0.6
+         + (vec2(vnoise(q3 + 9.4), vnoise(q3 + 23.9)) - 0.5) * 0.35;
+  // xoáy cuộn ngang nhiều hơn dọc (khí phụt đi thẳng, rối chủ yếu theo chiều ngang luồng)
+  vec2 off = (dir * n.x * 0.6 + vec2(-dir.y, dir.x) * n.y) * s * 0.75 * m * uHazeK;
+  shim += (vnoise(q2 * 0.7 + 5.5) - 0.5) * m * uHazeK * 0.12;
+  return off / asp;
 }
 
 void main() {
-  vec2 hz = uHazeK > 0.001 ? hazeOff(vUv) : vec2(0.0);
-  if (dot(hz, hz) > 1e-12) hz *= hazeMask(vUv) * hazeMask(vUv + hz);
-  vec3 c = dot(hz, hz) > 1e-12 ? texture2D(tScene, vUv + hz).rgb : uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
+  vec2 hz = vec2(0.0);
+  float shim = 0.0;
+  if (uHazeK > 0.001) {
+    hz = plume(vUv, uHazeA, uHazeB, shim);
+    if (uHazeN > 1.5) hz += plume(vUv, uHazeA2, uHazeB2, shim);
+  }
+  vec3 c;
+  if (dot(hz, hz) > 1e-12) {
+    float hm = hazeMask(vUv);
+    hz *= hm * hazeMask(vUv + hz);
+    // khúc xạ tách màu rất nhẹ (đỏ lệch ít, lam lệch nhiều) như ánh sáng qua lớp khí nóng không đều
+    c = vec3(texture2D(tScene, vUv + hz * 0.82).r, texture2D(tScene, vUv + hz).g, texture2D(tScene, vUv + hz * 1.2).b);
+    c *= 1.0 + shim * hm;
+  } else c = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
   if (uSharp > 0.001) c = sharpen(c, vUv);
   // Tăng tốc: nhoè hướng tâm ở mép màn hình, lệch màu nhẹ (cảm giác tốc độ).
   if (uSpeed > 0.01) {
@@ -292,6 +319,9 @@ export function createPost(renderer) {
     uGain: { value: new THREE.Vector3(1, 1, 1) },
     uHazeA: { value: new THREE.Vector2() },
     uHazeB: { value: new THREE.Vector2() },
+    uHazeA2: { value: new THREE.Vector2() },
+    uHazeB2: { value: new THREE.Vector2() },
+    uHazeN: { value: 1 },
     uHazeW: { value: 0.01 },
     uHazeK: { value: 0 },
     tDepth: { value: null },
@@ -402,8 +432,14 @@ export function createPost(renderer) {
      * Sóng nhiệt: miệng phụt (ax, ay) và cuối luồng (bx, by) trên màn hình (0..1), bề rộng ở miệng (theo chiều cao
      * màn hình), độ mạnh, khoảng cách từ camera tới miệng phụt (m; gần hơn thế thì không méo).
      */
-    setHaze(ax, ay, bx, by, w, k, d = 0) {
+    setHaze(ax, ay, bx, by, w, k, d = 0, second = null) {
       comp.uniforms.uHazeD.value = d;
+      // luồng thứ hai (máy bay hai động cơ): [ax, ay, bx, by]
+      comp.uniforms.uHazeN.value = second ? 2 : 1;
+      if (second) {
+        comp.uniforms.uHazeA2.value.set(second[0], second[1]);
+        comp.uniforms.uHazeB2.value.set(second[2], second[3]);
+      }
       const u = comp.uniforms;
       u.uHazeA.value.set(ax, ay);
       u.uHazeB.value.set(bx, by);
