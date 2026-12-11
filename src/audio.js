@@ -10,7 +10,7 @@
 // Tiếng một lần có vị trí (nổ, pháo cao xạ, phóng tên lửa) nhỏ dần và tối dần theo khoảng cách, tới trễ theo tốc độ âm
 // thanh, có tiếng vang ngoài trời (phản xạ mặt biển, núi) tạo bằng đáp ứng xung sinh sẵn.
 
-import { forwardOf } from './math.js';
+import { clamp, forwardOf } from './math.js';
 import { createMusic, intensityOf } from './music.js';
 import { CALLOUTS, createCallouts } from './callouts.js';
 
@@ -619,13 +619,20 @@ export function createAudio() {
       const pull = clamp01((gl - 4.5) / 4);
 
       set(V.cabin.frequency, inside ? 1500 : 16000, 0.15);
+      // Nghe từ bên ngoài, tiếng động cơ đổi theo hướng: phía trước là tiếng hú của quạt nén ở cửa hút gió
+      // (vài kHz, chói), phía sau là tiếng gầm của luồng phụt (mạnh nhất lệch ~40° sau đuôi, trầm và lách tách
+      // khi bật đốt sau). Rền tần số thấp lan đều mọi hướng.
+      const fr = inside ? 0 : clamp(opts.front ?? -0.9, -1, 1);
+      const front = Math.max(0, fr);
+      const rear = clamp01(1 - Math.abs(fr + 0.77) * 1.3);
+      const jet = inside ? 1 : 0.5 + rear * 0.65;
       set(V.rumble.g.gain, 0.3 + thr * 0.35 + ab * 0.5);
-      set(V.roar.g.gain, 0.08 + thr * 0.22 + ab * 0.28);
-      set(V.roar.f.frequency, 350 + thr * 850 + ab * 450);
-      set(V.burnCrack.g.gain, ab * (inside ? 0.6 : 1.1));
+      set(V.roar.g.gain, (0.08 + thr * 0.22 + ab * 0.28) * jet);
+      set(V.roar.f.frequency, (350 + thr * 850 + ab * 450) * (1 - rear * 0.18));
+      set(V.burnCrack.g.gain, ab * (inside ? 0.6 : 1.1 * (0.35 + rear * 0.75)));
       set(V.burnLow.g.gain, ab * 0.8);
       for (const w of V.whineF) set(w.o.frequency, (1300 + thr * 2900) * w.m, 0.12);
-      set(V.whineG.gain, (inside ? 0.016 : 0.009) * (0.3 + thr));
+      set(V.whineG.gain, (inside ? 0.016 : 0.009 * (0.6 + front * 2.2)) * (0.3 + thr));
       const turb = p.turb ?? 0;
       set(V.wind.g.gain, (inside ? 0.22 : 0.12) * spd * spd + (p.gear ?? 0) * 0.06 + pull * 0.12 + turb * 0.08);
       set(V.wind.f.frequency, 380 + spd * 1500 + pull * 400 + turb * 300);

@@ -527,7 +527,7 @@ function loop(now) {
     hud.fillRect(0, 0, W, H);
     hud.restore();
   }
-  audio.update(running && !paused ? game : null, dtReal, { view: world.killCamOn ? 'chase' : world.view });
+  audio.update(running && !paused ? game : null, dtReal, { view: world.killCamOn ? 'chase' : world.view, front: world.earFront });
   syncKeys();
   requestAnimationFrame(loop);
 }

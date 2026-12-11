@@ -592,6 +592,8 @@ export function createWorld(canvas) {
   const head = new THREE.Quaternion();
   const headE = new THREE.Euler(0, 0, 0, 'YXZ');
   let lookPitch = 0;
+  const earV = new THREE.Vector3();
+  const earW = new THREE.Vector3();
   /**
    * Rung khung máy bay: kéo G lớn (luồng khí xoáy trên cánh, từ ~5 G) và gió giật. Rung tần số cao, biên độ nhỏ,
    * xoay camera quanh chính nó nên không làm lệch tâm ngắm quá vài pixel. k: hệ số theo góc nhìn.
@@ -1510,6 +1512,14 @@ export function createWorld(canvas) {
     get view() { return view; },
     setView(v) { view = v === 'cockpit' ? 'cockpit' : 'chase'; },
     get killCamOn() { return !!kc; },
+    /** Camera ở phía nào của máy bay người chơi: 1 = ngay trước mũi, -1 = ngay sau đuôi (cho âm thanh động cơ). */
+    get earFront() {
+      if (!playerModel || view === 'cockpit') return 0;
+      earV.set(0, 0, -1).applyQuaternion(playerModel.quaternion);
+      earW.copy(camera.position).sub(playerModel.position);
+      const d = earW.length();
+      return d > 1e-3 ? earV.dot(earW) / d : 0;
+    },
     get sceneKind() { return kc?.kind ?? null; },
     /** Độ chói của chớp sáng hạt nhân 0..1 (main.js vẽ lớp trắng phủ màn hình). */
     get flash() { return nuke.flash; },
