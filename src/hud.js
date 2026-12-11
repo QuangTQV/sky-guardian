@@ -1,5 +1,6 @@
 // HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
 
+import { INTRO_S, MISSIONS } from './campaign.js';
 import { ACE_NAMES, ARENA_R, MODS, PERKS, STREAK_WINDOW, fwdOf, radarRange } from './game.js';
 import { ESCORTEES } from './war.js';
 import { add, forwardOf, scale } from './math.js';
@@ -47,6 +48,8 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   if (g.over) return;
   if (g.cine) return drawCine(ctx, g, w, h, k);
   if (g.landing) return drawLanding(ctx, g, w, h, k, project, keys, mode, stick);
+  // Mở màn nhiệm vụ chiến dịch: ẩn HUD, chỉ có viền đen điện ảnh và thẻ tên nhiệm vụ.
+  if (g.story && !g.over && g.t - g.playT < INTRO_S) return drawIntro(ctx, g, w, h, k);
   if (scene) return drawScene(ctx, g, w, h, k, scene);
   drawGForce(ctx, p.gl ?? 1, w, h);
   if (view === 'cockpit') drawLadder(ctx, g, w, h, k, project);
@@ -1171,4 +1174,35 @@ function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
     ctx.fillText(t(second), x0 + 10 * k, y0 + 35 * k, bw - 20 * k);
     ctx.globalAlpha = 1;
   }
+}
+
+/** Thẻ tên nhiệm vụ: viền đen trên dưới trượt vào, chữ hiện dần ở góc dưới trái rồi mờ đi. */
+function drawIntro(ctx, g, w, h, k) {
+  const tt = g.t - g.playT;
+  const bars = Math.min(1, tt * 3, (INTRO_S - tt) * 2.5);
+  const bh = h * 0.12 * bars;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, bh);
+  ctx.fillRect(0, h - bh, w, bh);
+  const a = Math.max(0, Math.min(1, (tt - 0.5) * 2, (INTRO_S - 0.4 - tt) * 2));
+  if (a <= 0) return;
+  const m = g.story.m;
+  const x = w * 0.07;
+  const y = h * 0.66;
+  ctx.globalAlpha = a;
+  ctx.textAlign = 'left';
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = GOLD;
+  ctx.font = `800 ${12 * k}px ${FONT}`;
+  ctx.fillText(t('NHIỆM VỤ {n}', { n: MISSIONS.indexOf(m) + 1 }), x, y);
+  ctx.fillRect(x, y + 8 * k, Math.min(w * 0.3, 160 * k) * Math.min(1, (tt - 0.5) * 1.5), 2 * k);
+  ctx.fillStyle = '#fff';
+  ctx.font = `900 ${30 * k}px ${FONT}`;
+  ctx.fillText(t(m.name).toUpperCase(), x, y + 42 * k, w * 0.86);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = `600 ${13 * k}px ${FONT}`;
+  ctx.fillText(t(m.place), x, y + 64 * k, w * 0.86);
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
 }

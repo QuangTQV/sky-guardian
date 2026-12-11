@@ -1,6 +1,7 @@
 // Thế giới 3D: dựng cảnh từ trạng thái game (game.js) mỗi khung hình. Chỉ đọc trạng thái, không sửa.
 // Đồ hoạ: trời và biển bằng shader, mây và hạt vẽ hàng loạt, bloom + ACES, chất lượng tự điều chỉnh.
 
+import { INTRO_S } from './campaign.js';
 import * as THREE from '../vendor/three/three.module.js';
 import { fwdOf } from './game.js';
 import { CAS, GROUND, frontIslands } from './war.js';
@@ -19,6 +20,7 @@ import { ISLANDS, groundHeight } from './islands.js';
 import { padGround } from './vtol.js';
 
 const PRESET_NAMES = Object.keys(PRESETS);
+
 
 // Vệt hơi nước đầu cánh: dải băng luôn quay về phía camera, mờ dần theo tuổi.
 const trailVert = /* glsl */ `
@@ -481,6 +483,7 @@ export function createWorld(canvas) {
   // camera bám đuôi: khoảng lệch so với máy bay (được làm mượt), có đang ở chế độ bám đuôi ở khung trước không
   const camOff = new THREE.Vector3();
   const tmp2 = new THREE.Vector3();
+  const tmp3 = new THREE.Vector3();
   const Y5 = new THREE.Vector3(0, 5, 0);
   let chaseOn = false;
   const tmp = new THREE.Vector3();
@@ -769,7 +772,7 @@ export function createWorld(canvas) {
       delayed.length = 0;
       for (const t of trails) t.clear();
       current = g;
-      setPreset(PRESET_NAMES[Math.floor(rnd() * PRESET_NAMES.length)]);
+      setPreset(g.story?.m.preset ?? PRESET_NAMES[Math.floor(rnd() * PRESET_NAMES.length)]);
     }
     time += dt;
     U.uTime.value = time;
@@ -914,6 +917,12 @@ export function createWorld(canvas) {
     chaseOn = false;
     if (g.cine) {
       cineCamera(g, dt);
+      finishFrame();
+      return;
+    }
+    // Mở màn nhiệm vụ chiến dịch: camera lượn từ trước mũi ra sau đuôi rồi nhập vào góc bám đuôi.
+    if (g.story && !g.over && g.t - g.playT < INTRO_S && !inside) {
+      introCamera(g, (g.t - g.playT) / INTRO_S);
       finishFrame();
       return;
     }
@@ -1166,6 +1175,24 @@ export function createWorld(canvas) {
     smoke.update(dt, camera);
     fire.update(dt, camera);
     finishFrame();
+  }
+
+  /** Cảnh mở màn: góc quay từ chếch trước (60°) vòng ra sau (180°), lại gần dần và khớp đúng vị trí bám đuôi lúc kết thúc. */
+  function introCamera(g, k) {
+    const p = g.player;
+    const v = fwdOf(p);
+    const fwd = tmp.set(v.x, v.y, v.z);
+    const right = tmp3.copy(fwd).cross(Y).normalize();
+    const e = k * k * (3 - 2 * k);
+    const a = THREE.MathUtils.degToRad(60 + 120 * e);
+    const dist = THREE.MathUtils.lerp(38, 21 + p.speed * 0.173, e);
+    const pp = tmp2.set(p.pos.x, p.pos.y, p.pos.z);
+    camera.position.copy(pp).addScaledVector(fwd, Math.cos(a) * dist).addScaledVector(right, Math.sin(a) * dist * 0.9);
+    camera.position.y += THREE.MathUtils.lerp(-2, Y5.y, e);
+    camera.up.set(0, 1, 0);
+    const ahead = THREE.MathUtils.lerp(0, 60, e);
+    camera.lookAt(p.pos.x + v.x * ahead, p.pos.y + v.y * ahead + 3 * e, p.pos.z + v.z * ahead);
+    camPos.copy(camera.position);
   }
 
   /** Toạ độ màn hình (px CSS) của một điểm 3D; behind = nằm sau camera. */

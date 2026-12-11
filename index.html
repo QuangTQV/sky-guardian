@@ -66,6 +66,7 @@
           <button id="nextPlane" class="arrow" aria-label="Máy bay sau">›</button>
         </div>
         <button id="playBtn" class="btn primary play">BAY</button>
+        <button id="storyBtn" data-dyn class="btn story"></button>
         <div class="actions row mini">
           <button id="dailyBtn" data-dyn class="toggle daily" aria-pressed="false"></button>
           <button id="landBtn" class="toggle daily">🛬 Luyện hạ cánh</button>
@@ -75,6 +76,36 @@
         <div class="contracts-box">
           <h3>Nhiệm vụ hôm nay</h3>
           <ul id="contracts" data-dyn class="contracts"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="story" class="screen hidden">
+      <h2>🎖️ Chiến dịch: Bầu trời Lam Hải</h2>
+      <p id="storyTotal" data-dyn class="tip"></p>
+      <div id="storyList" data-dyn class="story-list"></div>
+      <button id="storyBack" class="btn ghost">‹ Nhà chứa máy bay</button>
+    </section>
+
+    <section id="brief" class="screen hidden">
+      <div class="brief">
+        <p id="briefNo" data-dyn class="brief-no"></p>
+        <h2 id="briefName" data-dyn></h2>
+        <p id="briefPlace" data-dyn class="brief-place"></p>
+        <p id="briefText" data-dyn class="brief-text"></p>
+        <div class="brief-cols">
+          <div>
+            <h3>Mục tiêu</h3>
+            <ul id="briefGoals" data-dyn class="brief-list"></ul>
+          </div>
+          <div>
+            <h3>Sao</h3>
+            <ul id="briefStars" data-dyn class="brief-list"></ul>
+          </div>
+        </div>
+        <div class="actions row">
+          <button id="briefGo" class="btn primary">Cất cánh</button>
+          <button id="briefBack" class="btn">Quay lại</button>
         </div>
       </div>
     </section>
@@ -164,6 +195,10 @@
         <small id="overGradeInfo" data-dyn></small>
       </div>
       <h2 id="overTitle" data-dyn>Hết nhiệm vụ</h2>
+      <div id="overStory" class="over-story hidden">
+        <div id="overStars" data-dyn class="stars"></div>
+        <ul id="overStarList" data-dyn class="brief-list"></ul>
+      </div>
       <div class="stats">
         <div><span id="overScore">0</span><small>điểm</small></div>
         <div data-camp><span id="overWave">0</span><small>đợt</small></div>
@@ -179,8 +214,9 @@
       <p id="overBest" data-dyn class="best"></p>
       <p id="overTip" data-dyn class="tip"></p>
       <div class="actions row">
-        <button id="againBtn" class="btn primary">Bay lại</button>
-        <button id="homeBtn" class="btn">Đổi máy bay</button>
+        <button id="nextMissionBtn" data-dyn class="btn primary hidden"></button>
+        <button id="againBtn" data-dyn class="btn primary">Bay lại</button>
+        <button id="homeBtn" data-dyn class="btn">Đổi máy bay</button>
       </div>
     </section>
   </div>

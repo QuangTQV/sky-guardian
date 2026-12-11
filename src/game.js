@@ -1,6 +1,7 @@
 // Toàn bộ logic game: bay, bắn, tên lửa, AI địch, các đợt tấn công. Không đụng DOM hay Three.js,
 // để test được bằng `node --test`. Đơn vị: mét, giây, radian.
 
+import { MISSIONS } from './campaign.js';
 import { AIRCRAFT, AIRCRAFT_ORDER } from './aircraft.js';
 import {
   DEG, add, angleBetween, clamp, dist, dot, forwardOf, len, makeRng, norm, rotateToward, scale, sub, v3, wrapAngle, yawPitchOf,
@@ -156,7 +157,7 @@ export const MISSION_CYCLE = 9;
 /** Cứ chừng này đợt thì phải về hạ cánh tiếp đạn (chiến dịch). */
 export const LAND_EVERY = 3;
 
-export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perks = true, mod = null, mode = 'campaign', level = 0, landings = true } = {}) {
+export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perks = true, mod = null, mode = 'campaign', level = 0, landings = true, story = null } = {}) {
   const spec = AIRCRAFT[plane] ?? AIRCRAFT.f16;
   const s = spec.stats;
   const g = {
@@ -259,6 +260,14 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     startLanding(g, LEVELS[lv].kind, { level: lv });
     return g;
   }
+  // Nhiệm vụ chiến dịch (campaign.js): đợt thiết kế sẵn, không phải tự hạ cánh giữa chừng; địch tới sau cảnh mở màn.
+  if (story != null && MISSIONS[story]) {
+    g.story = { i: story, m: MISSIONS[story], won: false, time: 0, lost: 0, hold: 100 };
+    g.landingsOn = false;
+    g.nextWaveAt = 5;
+  }
+  /** Câu bộ đàm hẹn giờ: [{ at, who, text }] */
+  g.radioQ = [];
   if (spec.stovl && cine) startCine(g, 'takeoff');
   if (spec.noGun) toast(g, 'Không có pháo: chỉ dùng tên lửa', 'info');
   return g;
@@ -1325,9 +1334,9 @@ function spawnFormation(g, lead, followers, escorts) {
   }
 }
 
-function spawnAce(g) {
-  const spec = AIRCRAFT[pick(g, ['su57', 'f22', 'su35', 'rafale', 'j20', 'typhoon', 'f15c', 'su27', 'fa18e', 'kf21'])];
-  const callsign = pick(g, ACE_NAMES);
+function spawnAce(g, w = {}) {
+  const spec = AIRCRAFT[w.aceType] ?? AIRCRAFT[pick(g, ['su57', 'f22', 'su35', 'rafale', 'j20', 'typhoon', 'f15c', 'su27', 'fa18e', 'kf21'])];
+  const callsign = w.callsign ?? pick(g, ACE_NAMES);
   const st = spec.stats;
   return spawnEnemy(g, 'fighter', {
     type: spec.id,
@@ -1344,8 +1353,18 @@ function spawnAce(g) {
   });
 }
 
+/** Đợt thứ n của nhiệm vụ chiến dịch: trường không ghi thì bằng 0 như waveSpec. */
+function storyWave(g, n) {
+  const base = { type: 'dogfight', drones: 0, fighters: 0, bombers: 0, escorts: 0, ace: 0, awacs: 0, carrier: 0, destroyers: 0, sams: 0, targets: 0, tanks: 0, arty: 0, escort: null, round: 0 };
+  return { ...base, ...g.story.m.waves[n - 1] };
+}
+
 function updateWaves(g) {
   if (g.over) return;
+  while (g.radioQ.length && g.t >= g.radioQ[0].at) {
+    const r = g.radioQ.shift();
+    radio(g, r.who, r.text, 2);
+  }
   if (g.nextWaveAt == null && g.enemies.length === 0 && !opBusy(g)) {
     // Hết địch: thưởng điểm, hồi một phần máu, nạp lại tên lửa. Hộ tống thất bại thì không có thưởng.
     const p = g.player;
@@ -1359,6 +1378,26 @@ function updateWaves(g) {
     else toast(g, 'Hoàn thành đợt {wave} +{bonus}', 'good', { wave: g.wave, bonus });
     const extra = bonusFinish(g);
     g.events.push({ type: 'wave_clear', wave: g.wave });
+    if (g.story) {
+      // ghi lại kết quả nhiệm vụ phụ cho điều kiện sao
+      if (g.op?.kind === 'escort') g.story.lost += g.op.lost ?? 0;
+      if (g.op?.kind === 'cas') g.story.hold = Math.min(g.story.hold, Math.round(g.op.hold));
+      // Hộ tống / giữ đầu cầu thất bại là thua nhiệm vụ; xong đợt cuối là thắng.
+      if (failed) {
+        g.overReason = 'opFail';
+        gameOver(g);
+        return;
+      }
+      if (g.wave >= g.story.m.waves.length) {
+        g.story.won = true;
+        g.story.time = Math.round(g.t - g.playT);
+        g.overReason = 'victory';
+        g.over = true;
+        g.events.push({ type: 'victory' });
+        radio(g, CMD, 'Nhiệm vụ hoàn thành. Về căn cứ thôi.', 3);
+        return;
+      }
+    }
     g.nextWaveAt = g.t + 4;
     // F-35B về căn cứ hạ cánh thẳng đứng sau mỗi nhiệm vụ đánh chặn hoặc hạ át chủ bài (sau khi chọn nâng cấp).
     g.pendingLand = !!g.spec.stovl && g.mission !== 'dogfight';
@@ -1371,7 +1410,7 @@ function updateWaves(g) {
   if (g.nextWaveAt != null && g.t >= g.nextWaveAt) {
     g.nextWaveAt = null;
     g.wave += 1;
-    const w = waveSpec(g.wave);
+    const w = g.story ? storyWave(g, g.wave) : waveSpec(g.wave);
     g.mission = w.type;
     const more = g.mod === 'swarm' ? 1.5 : 1;
     for (let i = 0; i < Math.round(w.drones * more); i++) spawnEnemy(g, 'drone');
@@ -1386,7 +1425,7 @@ function updateWaves(g) {
     if (w.awacs) spawnFormation(g, spawnEnemy(g, 'awacs'), 0, w.escorts);
     if (w.carrier) spawnCarrierGroup(g, w.destroyers);
     let ace = null;
-    if (w.ace) ace = spawnAce(g);
+    if (w.ace) ace = spawnAce(g, w);
     if (w.type === 'intercept') toast(g, 'Đợt {wave} – ĐÁNH CHẶN: tổ bay {bombers} oanh tạc cơ, {escorts} tiêm kích hộ tống đang tới căn cứ!', 'warn', { wave: g.wave, bombers: w.bombers, escorts: w.escorts });
     else if (w.type === 'awacs') toast(g, 'Đợt {wave} – SĂN MÁY BAY CẢNH BÁO SỚM: hạ nó trước khi nó tháo chạy!', 'warn', { wave: g.wave });
     else if (w.type === 'carrier') toast(g, 'Đợt {wave} – SĂN TÀU SÂN BAY: đánh chìm cụm tàu địch. Bay sát mặt biển để tránh pháo!', 'warn', { wave: g.wave });
@@ -1395,8 +1434,10 @@ function updateWaves(g) {
     else if (w.type === 'sead') toast(g, 'Đợt {wave} – CHẾ ÁP PHÒNG KHÔNG: phá radar và {n} bệ tên lửa trên đảo địch!', 'warn', { wave: g.wave, n: w.sams });
     else if (w.type === 'strike') toast(g, 'Đợt {wave} – TẤN CÔNG MẶT ĐẤT: phá sở chỉ huy, kho nhiên liệu và nhà chứa máy bay!', 'warn', { wave: g.wave });
     else if (w.type === 'cas') toast(g, 'Đợt {wave} – YỂM TRỢ MẶT ĐẤT: diệt {n} xe tăng và pháo địch trước khi chúng tràn qua đầu cầu quân ta!', 'warn', { wave: g.wave, n: w.tanks });
-    radio(g, CMD, pick(g, LINES[w.type] ?? WAR_LINES[w.type]));
-    if (ace) g.aceTauntAt = g.t + 4.5;
+    // chiến dịch: thoại theo cốt truyện thay cho câu ngẫu nhiên
+    if (w.radio) for (const [who, text, d] of w.radio) g.radioQ.push({ at: g.t + d, who, text });
+    else radio(g, CMD, pick(g, LINES[w.type] ?? WAR_LINES[w.type]));
+    if (ace && !w.radio) g.aceTauntAt = g.t + 4.5;
     else if (w.type === 'dogfight' || w.type === 'intercept' || w.type === 'awacs' || w.type === 'carrier') toast(g, w.fighters ? 'Đợt {wave}: {fighters} tiêm kích, {drones} UAV' : 'Đợt {wave}: {drones} UAV', 'warn', { wave: g.wave, fighters: w.fighters, drones: w.drones });
     g.events.push({ type: 'wave', wave: g.wave, mission: w.type });
     ensureAllies(g);

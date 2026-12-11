@@ -15,6 +15,31 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 
 ## Cách chơi
 
+### Chiến dịch "Bầu trời Lam Hải"
+
+Có 10 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chống phe Liên minh Thép (hư cấu). Phản diện xuyên suốt là át chủ bài "Bão Thép". Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
+
+| # | Nhiệm vụ | Loại | Sao thử thách |
+|---|---|---|---|
+| 1 | Vị khách không mời | Đuổi UAV trinh sát (2 đợt) | ≤ 150 giây · còn ≥ 80% máu |
+| 2 | Phép thử | Tiêm kích thăm dò (2 đợt) | bắn trúng ≥ 30% · né ≥ 1 tên lửa |
+| 3 | Lá chắn | Đánh chặn oanh tạc cơ, rồi dọn tiêm kích | căn cứ ≥ 80% · ≥ 2 hạ bằng pháo |
+| 4 | Con mắt trên trời | Săn máy bay cảnh báo sớm | ≤ 180 giây · còn ≥ 60% máu |
+| 5 | Mở cửa | Chế áp phòng không | còn ≥ 70% máu · ≥ 3 hạ bằng tên lửa |
+| 6 | Cánh đồng hành | Hộ tống oanh tạc cơ | không mất oanh tạc cơ · còn ≥ 50% máu |
+| 7 | Giữ đầu cầu | Yểm trợ mặt đất | đầu cầu ≥ 60% · phá ≥ 6 mục tiêu |
+| 8 | Bão Thép | Đấu át chủ bài (2 đợt) | né ≥ 3 tên lửa · còn ≥ 50% máu |
+| 9 | Hạm đội thép | Đánh chìm cụm tàu sân bay | ≥ 2 hạ khi bay dưới 200 m · ≤ 300 giây |
+| 10 | Bình minh Lam Hải | Tấn công mặt đất, đánh chặn, át chủ bài (3 đợt) | còn ≥ 40% máu · bắn trúng ≥ 35% |
+
+- **Màn giao nhiệm vụ:** bối cảnh, mục tiêu, ba điều kiện sao.
+- **Mở màn kiểu điện ảnh:** viền đen trên dưới, camera lượn từ trước mũi ra sau đuôi, thẻ tên nhiệm vụ. Bầu trời theo thời điểm của nhiệm vụ.
+- **Bộ đàm theo cốt truyện**, có lời thách đấu của Bão Thép.
+- **Ba sao:** hoàn thành, cộng hai thử thách. Game giữ số sao cao nhất của mỗi nhiệm vụ. Hộ tống hay giữ đầu cầu thất bại là thua nhiệm vụ.
+- **Màn tổng kết** có các sao bật ra lần lượt, từng điều kiện đạt hay trượt, và nút "Nhiệm vụ tiếp". Xong nhiệm vụ 10 có lời kết.
+- Nút **BAY** vẫn là chế độ đánh vô tận có thẻ nâng cấp và xếp hạng S–D.
+
+
 - **Màn hình đầu** chỉ có tên game, quân hàm (kèm thanh tiến độ), thẻ máy bay, một nút **BAY** to, thử thách hôm nay, luyện hạ cánh và nhiệm vụ hôm nay. Mọi cài đặt nằm trong nút ⚙.
 - **Con quay hồi chuyển** (⚙ hoặc màn tạm dừng) hoạt động như trong game bắn súng trên điện thoại: bật lên thì độ nghiêng máy được **cộng** vào cần lái ảo, cần lái ảo và các nút vẫn dùng như thường. Tư thế lúc bấm BAY được lấy làm tư thế giữa, không cần đếm ngược. iPhone sẽ hỏi quyền cảm biến khi bật.
 - **Lần chơi đầu có hướng dẫn từng bước** ngay trong đợt 1: lái thử, đưa địch vào vòng ngắm (pháo tự bắn), giữ tới khi KHOÁ rồi phóng tên lửa. Bước sau chỉ hiện khi đã làm được bước trước. Bước mồi nhiệt chen vào lúc tên lửa địch bám lần đầu. Có thể xem lại bằng ⚙ → "Xem lại hướng dẫn ở ván sau".
@@ -178,6 +203,7 @@ src/gfx/                Trời, biển, mây, hệ hạt, hậu kỳ bloom, ho�
 src/hud.js              Tâm ngắm, khung đánh dấu địch, radar, cảnh báo (canvas 2D)
 src/input.js            Cần lái ảo, bàn phím, con quay hồi chuyển cộng thêm
 src/tutorial.js         Hướng dẫn từng bước lần chơi đầu
+src/campaign.js         Chiến dịch 10 nhiệm vụ: cốt truyện, đợt, điều kiện sao
 src/pacing.js           Đo tần số quét, giới hạn FPS
 src/audio.js            Âm thanh tổng hợp bằng WebAudio
 src/music.js            Nhạc nền thích ứng theo độ căng của trận

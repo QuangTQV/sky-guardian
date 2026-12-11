@@ -1,5 +1,6 @@
 // Ghép logic, hiển thị, điều khiển, âm thanh và các màn hình.
 
+import { EPILOGUE, MISSIONS, STORY_KEY, nextMission, saveStars, starText, starsFor, totalStars } from './campaign.js';
 import { createPacer } from './pacing.js';
 import { TUTORIAL_KEY, createTutorial, tutorialHint, updateTutorial } from './tutorial.js';
 import { MODS, PERKS, choosePerk, createGame, step } from './game.js';
@@ -129,6 +130,15 @@ window.addEventListener('keydown', () => audio.unlock(), { capture: true });
 let game = null;
 let mode = 'touch';
 let tutorial = createTutorial(true);
+/** Nhiệm vụ chiến dịch đang chơi (chỉ số MISSIONS) hoặc null khi chơi vô tận. */
+let storyIdx = null;
+const getStory = () => {
+  try {
+    return JSON.parse(localStorage.getItem(STORY_KEY)) ?? { stars: {} };
+  } catch {
+    return { stars: {} };
+  }
+};
 let running = false;
 let paused = false;
 let last = performance.now();
@@ -218,6 +228,48 @@ function renderCard() {
     : '';
   $('rankStart').textContent = rankLine(r, c.xp) + (c.games ? t(' · {games} ván, hạ {kills} máy bay', { games: c.games, kills: c.kills }) : '');
   $('rankBar').style.width = `${Math.round(r.progress * 100)}%`;
+  const sp = getStory();
+  $('storyBtn').textContent = t('🎖️ Chiến dịch · {s}/{max} ★', { s: totalStars(sp), max: MISSIONS.length * 3 });
+}
+
+// ---------- chiến dịch ----------
+const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+function showStory() {
+  const sp = getStory();
+  const next = nextMission(sp);
+  $('storyTotal').textContent = t('{s}/{max} ★ · mỗi nhiệm vụ 3 sao: hoàn thành và hai thử thách', { s: totalStars(sp), max: MISSIONS.length * 3 });
+  $('storyList').replaceChildren(
+    ...MISSIONS.map((m, i) => {
+      const b = document.createElement('button');
+      const n = sp.stars?.[m.id] ?? 0;
+      b.className = 'mission' + (i === next ? ' next' : '') + (n ? ' done' : '');
+      b.innerHTML = `<small></small><b></b><span></span>`;
+      b.children[0].textContent = t('Nhiệm vụ {n}', { n: i + 1 });
+      b.children[1].textContent = t(m.name);
+      b.children[2].textContent = starStr(n);
+      b.addEventListener('click', () => showBrief(i));
+      return b;
+    }),
+  );
+  show('story');
+}
+function showBrief(i) {
+  const m = MISSIONS[i];
+  const n = getStory().stars?.[m.id] ?? 0;
+  $('briefNo').textContent = t('Nhiệm vụ {n}/{total}', { n: i + 1, total: MISSIONS.length }) + (n ? ` · ${starStr(n)}` : '');
+  $('briefName').textContent = t(m.name);
+  $('briefPlace').textContent = t(m.place);
+  $('briefText').textContent = t(m.brief);
+  $('briefGoals').replaceChildren(...m.goals.map((x) => Object.assign(document.createElement('li'), { textContent: `⚔ ${t(x)}` })));
+  $('briefStars').replaceChildren(
+    ...[['Hoàn thành nhiệm vụ', {}], ...m.stars.map(starText)].map(([k, p]) => Object.assign(document.createElement('li'), { textContent: `★ ${t(k, p)}` })),
+  );
+  $('briefGo').onclick = () => {
+    storyIdx = i;
+    trainLevel = null;
+    play();
+  };
+  show('brief');
 }
 renderCard();
 setInterval(() => {
@@ -246,7 +298,8 @@ function start(selected = 'touch') {
     // Màn tàu sân bay cần máy bay hải quân: tự đổi sang F/A-18E nếu máy bay đang chọn không hạ được trên tàu.
     const navy = LEVELS[trainLevel].kind === 'carrier' && !carrierCapable(AIRCRAFT[planeId()]);
     game = createGame({ plane: navy ? NAVY_PLANE : planeId(), mode: 'landing', level: trainLevel });
-  } else game = daily ? createGame({ plane: planeId(), seed: ds.seed, mod: ds.mod }) : createGame({ plane: planeId() });
+  } else if (storyIdx != null) game = createGame({ plane: planeId(), story: storyIdx });
+  else game = daily ? createGame({ plane: planeId(), seed: ds.seed, mod: ds.mod }) : createGame({ plane: planeId() });
   landUi = null;
   perkShown = false;
   running = true;
@@ -357,6 +410,7 @@ function showLandSel() {
       b.textContent = `${i + 1}. ${t(L.name)}` + (L.kind === 'carrier' && !own ? ` (${navyName})` : '');
       b.addEventListener('click', () => {
         trainLevel = i;
+        storyIdx = null;
         play();
       });
       return b;
@@ -553,6 +607,41 @@ function gameOver() {
   void ge.offsetWidth; // chạy lại hiệu ứng bật ra
   ge.classList.add('pop');
   $('overGradeInfo').textContent = (newBestG && prevG ? t('Hạng tốt nhất mới!') + ' · ' : '') + (gr.next ? t('Còn {n} điểm hạng nữa lên {g}', { n: gr.next, g: ORDER[ORDER.indexOf(gr.grade) - 1] }) : t('Hạng cao nhất!'));
+  // Chiến dịch: 3 sao thay cho hạng S–D, nút nhiệm vụ tiếp / thử lại / về danh sách nhiệm vụ.
+  const st = game.story;
+  $('overGradeWrap').classList.toggle('hidden', !!st);
+  $('overStory').classList.toggle('hidden', !st);
+  $('nextMissionBtn').classList.add('hidden');
+  $('againBtn').textContent = t(st ? 'Thử lại' : 'Bay lại');
+  $('homeBtn').textContent = t(st ? 'Danh sách nhiệm vụ' : 'Đổi máy bay');
+  if (st) {
+    const p = game.player;
+    const res = {
+      time: st.time, hp: Math.round((p.hp / p.maxHp) * 100), acc, dodges: game.dodges, base: Math.round((game.base.hp / game.base.max) * 100),
+      gun: game.tally.gun, missile: game.tally.missile, low: game.tally.low, ground: game.tally.ground, lost: st.lost, hold: st.hold,
+    };
+    const stars = starsFor(st.m, res, st.won);
+    localStorage.setItem(STORY_KEY, JSON.stringify(saveStars(getStory(), st.m.id, stars)));
+    $('overTitle').textContent = t(st.won ? 'Hoàn thành nhiệm vụ!' : 'Nhiệm vụ thất bại');
+    $('overStars').replaceChildren(
+      ...stars.map((on, i) => {
+        const el = Object.assign(document.createElement('span'), { textContent: '★', className: on ? 'on' : '' });
+        el.style.animationDelay = `${0.35 + i * 0.35}s`;
+        return el;
+      }),
+    );
+    $('overStarList').replaceChildren(
+      ...[['Hoàn thành nhiệm vụ', {}], ...st.m.stars.map(starText)].map(([k, pr], i) => Object.assign(document.createElement('li'), { textContent: `${stars[i] ? '✅' : '⬜'} ${t(k, pr)}`, className: stars[i] ? 'done' : '' })),
+    );
+    const nx = st.i + 1;
+    if (st.won && nx < MISSIONS.length) {
+      const nb = $('nextMissionBtn');
+      nb.classList.remove('hidden');
+      nb.textContent = t('Nhiệm vụ tiếp ▶');
+      nb.onclick = () => showBrief(nx);
+      $('againBtn').classList.remove('primary');
+    } else $('againBtn').classList.add('primary');
+  } else $('againBtn').classList.add('primary');
   $('overScore').textContent = score;
   $('overWave').textContent = game.wave;
   $('overKills').textContent = game.kills;
@@ -577,7 +666,7 @@ function gameOver() {
   const up = r.index > run.before.index;
   $('overUnlockBar').style.width = `${Math.round((up ? 1 : r.progress) * 100)}%`;
   $('overUnlockWrap').classList.toggle('hidden', !up && !r.next);
-  $('overTip').textContent = t('Mẹo: {tip}', { tip: TIPS[Math.floor(Math.random() * TIPS.length)] });
+  $('overTip').textContent = game.story?.won && game.story.i === MISSIONS.length - 1 ? t(EPILOGUE) : t('Mẹo: {tip}', { tip: TIPS[Math.floor(Math.random() * TIPS.length)] });
   show('over');
 }
 
@@ -737,6 +826,7 @@ $('dailyBtn').addEventListener('click', () => {
 });
 $('playBtn').addEventListener('click', () => {
   trainLevel = null;
+  storyIdx = null;
   play();
 });
 $('landBtn').addEventListener('click', showLandSel);
@@ -745,7 +835,14 @@ $('pauseBtn').addEventListener('click', pause);
 $('resumeBtn').addEventListener('click', resume);
 $('quitBtn').addEventListener('click', home);
 $('againBtn').addEventListener('click', play);
-$('homeBtn').addEventListener('click', home);
+$('homeBtn').addEventListener('click', () => {
+  const wasStory = storyIdx != null;
+  home();
+  if (wasStory) showStory();
+});
+$('storyBtn').addEventListener('click', showStory);
+$('storyBack').addEventListener('click', () => (storyIdx = null, show('start')));
+$('briefBack').addEventListener('click', showStory);
 document.addEventListener('visibilitychange', () => document.hidden && pause());
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') paused ? resume() : pause();
