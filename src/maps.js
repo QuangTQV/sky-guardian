@@ -6,6 +6,7 @@
 export const MAPS = {
   lamhai: {
     name: 'Quần đảo Lam Hải',
+    short: 'Lam Hải',
     icon: '🏝️',
     desc: 'Đảo đồi nhiệt đới, rừng dừa ven bờ, nước biển xanh ngọc.',
     style: 'hills',
@@ -16,6 +17,7 @@ export const MAPS = {
   },
   xichsa: {
     name: 'Vịnh Xích Sa',
+    short: 'Xích Sa',
     icon: '🏜️',
     desc: 'Bờ biển sa mạc: cao nguyên đá đỏ vách dựng, cồn cát, nắng gắt, ít mưa.',
     style: 'mesa',
@@ -27,6 +29,7 @@ export const MAPS = {
   },
   bangnguyen: {
     name: 'Băng Nguyên',
+    short: 'Băng Nguyên',
     icon: '❄️',
     desc: 'Đảo núi tuyết sống dao, rừng thông ven bờ, biển lạnh xám xanh.',
     style: 'peaks',

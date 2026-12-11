@@ -100,6 +100,11 @@ void main() {
  * Tạo bầu trời. `U` là bộ uniform dùng chung với biển, mây (cùng hướng nắng, màu sương...).
  * Trả về {mesh, U, apply(name, scene, lights), preset}.
  */
+const BIOME_SKY = {
+  desert: { water: '#0f5a6e', shallow: '#4fd8c8', k: 0.7, horizon: '#e9d3b2', hk: 0.3, bounce: '#a07a55', bk: 0.45, fog: 1.08, sun: 1.08 },
+  arctic: { water: '#163542', shallow: '#3b7d80', k: 0.75, horizon: '#d5e1ea', hk: 0.25, bounce: '#9fb0bf', bk: 0.6, fog: 1.1, sun: 0.92 },
+};
+
 export function createSky(renderer) {
   const U = {
     uTop: { value: new THREE.Color() },
@@ -142,8 +147,22 @@ export function createSky(renderer) {
   let current = null;
 
   /** wx: thời tiết (weather.js) { dim, fog } để xám trời, tối nắng, dày sương; bỏ trống là trời quang. */
-  function apply(name, scene, { sun, hemi }, wx = null) {
-    const p = PRESETS[name] ?? PRESETS.noon;
+  /**
+   * biome (maps.js): sa mạc chân trời ấm mờ bụi, nước vịnh xanh ngọc; xứ lạnh trời nhạt lạnh, nước xám xanh,
+   * tuyết hắt sáng lên mặt dưới máy bay (đổi màu đất của đèn bán cầu).
+   */
+  function apply(name, scene, { sun, hemi }, wx = null, biome = 'tropical') {
+    const p = { ...(PRESETS[name] ?? PRESETS.noon) };
+    const B = BIOME_SKY[biome];
+    if (B) {
+      p.water = '#' + new THREE.Color(p.water).lerp(new THREE.Color(B.water), B.k).getHexString();
+      p.shallow = '#' + new THREE.Color(p.shallow).lerp(new THREE.Color(B.shallow), B.k).getHexString();
+      p.horizon = '#' + new THREE.Color(p.horizon).lerp(new THREE.Color(B.horizon), B.hk).getHexString();
+      p.ground = '#' + new THREE.Color(p.ground).lerp(new THREE.Color(B.horizon), B.hk).getHexString();
+      p.hemiGround = '#' + new THREE.Color(p.hemiGround).lerp(new THREE.Color(B.bounce), B.bk).getHexString();
+      p.fog *= B.fog;
+      p.sunI *= B.sun;
+    }
     const dim = wx?.dim ?? 0;
     const fogK = wx?.fog ?? 1;
     current = name;

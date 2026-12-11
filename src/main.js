@@ -7,6 +7,8 @@ import { MODS, PERKS, choosePerk, createGame, step } from './game.js';
 import { EMPTY_CAREER, addRun, rankOf, gradeOf, GRADES } from './career.js';
 import { REWARD, applyRun, contractsFor, freshState } from './contracts.js';
 import { createWorld } from './world.js';
+import { setMap } from './islands.js';
+import { MAPS, MAP_ORDER, mapOf } from './maps.js';
 import { drawHud } from './hud.js';
 import { createAudio } from './audio.js';
 import { bindTouch, createInput, requestTiltPermission } from './input.js';
@@ -94,6 +96,11 @@ const touchDevice = matchMedia('(pointer: coarse)').matches;
 const hasGyro = touchDevice && 'DeviceOrientationEvent' in window;
 document.body.classList.toggle('touch', hasGyro);
 
+// Bản đồ chơi tự do / luyện hạ cánh (chiến dịch luôn ở Lam Hải, thử thách ngày đổi bản đồ theo ngày).
+// Chọn trước khi dựng thế giới để khỏi dựng đất liền hai lần lúc mở game.
+const MAP_KEY = 'sky-guardian:map';
+let mapPick = MAPS[localStorage.getItem(MAP_KEY)] ? localStorage.getItem(MAP_KEY) : 'lamhai';
+setMap(mapPick);
 const world = createWorld($('game'));
 const hudCanvas = $('hud');
 const hud = hudCanvas.getContext('2d');
@@ -308,9 +315,9 @@ function start(selected = 'touch') {
   if (trainLevel != null) {
     // Màn tàu sân bay cần máy bay hải quân: tự đổi sang F/A-18E nếu máy bay đang chọn không hạ được trên tàu.
     const navy = LEVELS[trainLevel].kind === 'carrier' && !carrierCapable(AIRCRAFT[planeId()]);
-    game = createGame({ plane: navy ? NAVY_PLANE : planeId(), mode: 'landing', level: trainLevel });
-  } else if (storyIdx != null) game = createGame({ plane: planeId(), story: storyIdx });
-  else game = daily ? createGame({ plane: planeId(), seed: ds.seed, mod: ds.mod }) : createGame({ plane: planeId() });
+    game = createGame({ plane: navy ? NAVY_PLANE : planeId(), mode: 'landing', level: trainLevel, map: mapPick });
+  } else if (storyIdx != null) game = createGame({ plane: planeId(), story: storyIdx, map: 'lamhai' });
+  else game = daily ? createGame({ plane: planeId(), seed: ds.seed, mod: ds.mod, map: MAP_ORDER[ds.seed % MAP_ORDER.length] }) : createGame({ plane: planeId(), map: mapPick });
   landUi = null;
   perkShown = false;
   running = true;
@@ -322,8 +329,10 @@ function start(selected = 'touch') {
   last = performance.now();
   // thời tiết xấu: báo ngay đầu trận để người chơi hiểu vì sao trời tối, máy bay bị xô
   const wx = game.weather;
-  if (wx && wx.kind !== 'clear' && game.mode !== 'landing') {
-    const parts = [t(wx.name), wx.gust >= 0.5 ? t('gió giật') : null].filter(Boolean);
+  if (wx && game.mode !== 'landing' && (wx.kind !== 'clear' || game.map !== 'lamhai')) {
+    // bản đồ (ngoài Lam Hải quen thuộc) và thời tiết xấu: báo ngay đầu trận
+    const M = mapOf(game.map);
+    const parts = [game.map !== 'lamhai' ? `${M.icon} ${t(M.name)}` : null, wx.kind !== 'clear' ? t(wx.name) : null, wx.gust >= 0.5 ? t('gió giật') : null].filter(Boolean);
     game.toasts.push({ text: '{w}', params: { w: parts.join(' · ') }, kind: 'info', until: game.t + (game.story ? 10 : 6) });
   }
 }
@@ -869,6 +878,32 @@ function home() {
 }
 
 // ---------- cài đặt ----------
+/** Nút chọn bản đồ ở nhà chứa: đổi là dựng lại đất liền ngay (nền nhà chứa đổi theo). */
+function syncMaps() {
+  const box = $('mapPick');
+  if (!box.children.length) {
+    for (const id of MAP_ORDER) {
+      const b = document.createElement('button');
+      b.dataset.map = id;
+      b.addEventListener('click', () => {
+        mapPick = id;
+        localStorage.setItem(MAP_KEY, id);
+        world.setMap(id);
+        syncMaps();
+      });
+      box.appendChild(b);
+    }
+  }
+  for (const b of box.children) {
+    const M = MAPS[b.dataset.map];
+    b.textContent = `${M.icon} ${t(M.short)}`;
+    b.title = t(M.name);
+    b.setAttribute('aria-pressed', String(b.dataset.map === mapPick));
+  }
+  $('mapInfo').textContent = `${t(mapOf(mapPick).name)}: ${t(mapOf(mapPick).desc)}`;
+}
+syncMaps();
+
 function syncSettings() {
   const level = input.getSensitivity();
   for (const b of document.querySelectorAll('[data-sens]')) b.setAttribute('aria-pressed', String(b.dataset.sens === level));
@@ -966,6 +1001,7 @@ for (const b of document.querySelectorAll('[data-lang]')) {
     applyHtml();
     renderCard();
     syncSettings();
+    syncMaps();
     syncView();
   });
 }

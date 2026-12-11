@@ -64,24 +64,25 @@ export function makeIslandHeight(seed, R, H, { flat = 0, flatY = 0, style = 'hil
     const n = noise((x / R) * 2.2 + 10, (z / R) * 2.2 + 10);
     let h;
     if (style === 'mesa') {
-      // khối cao nguyên: nền thấp ven bờ rồi các bậc đá đỉnh bằng, mặt bậc phẳng, vách gần như thẳng đứng
-      const raw = H * Math.pow(base, 0.8) * (0.3 + 0.5 * peak + 0.6 * n);
-      const step = H * 0.22;
-      const tr = raw / step;
-      const fl = Math.floor(tr);
-      const f = tr - fl;
-      // mép bậc hơi lượn (không thành bậc cầu thang hoàn hảo), vách dốc 75–85°
-      const rise = Math.min(1, Math.max(0, (f - 0.8) / 0.2));
-      h = (fl + rise * rise * (3 - 2 * rise)) * step;
-      // dưới bậc đầu tiên là bãi cát thoai thoải ra biển
-      if (raw < step) h = raw * 0.45;
-      h += -6 - Math.max(0, d - 1) * 60;
+      // cao nguyên sa mạc: dốc đá vụn thoai thoải từ bờ lên chân vách, vách dựng đứng, mặt đỉnh rộng và bằng;
+      // trên đỉnh có thể có thêm một khối núi bàn nhỏ hơn. Nhiễu làm mép vách lồi lõm, không làm gồ mặt đỉnh.
+      const n2 = noise((x / R) * 5.3 + 30, (z / R) * 5.3 + 30, 3);
+      const edge = base + (n - 0.5) * 0.28;
+      const cliff1 = Math.min(1, Math.max(0, (edge - 0.34) / 0.07));
+      const cliff2 = Math.min(1, Math.max(0, (edge + peak * 0.22 + (n2 - 0.5) * 0.2 - 0.66) / 0.06));
+      const talus = Math.min(1, Math.max(0, (edge - 0.12) / 0.24));
+      const s1 = cliff1 * cliff1 * (3 - 2 * cliff1);
+      const s2 = cliff2 * cliff2 * (3 - 2 * cliff2);
+      h = H * (0.13 * talus * talus + 0.47 * s1 + 0.4 * s2) + (n2 - 0.5) * 6 * s1 - 6 - Math.max(0, d - 1) * 60;
     } else if (style === 'peaks') {
       // đồng bằng ven biển thấp (để cây, công trình), giữa đảo là núi sống dao: nhiễu gợn (ridged) nhọn ở đỉnh
-      const ridge = 1 - Math.abs(noise((x / R) * 3.1 + 40, (z / R) * 3.1 + 40, 4) * 2 - 1);
-      const core = Math.max(0, base - 0.32) / 0.68;
+      // khối núi rộng (không nhọn như kim): nhiều sống núi toả ra từ vài đỉnh, thung lũng giữa các sống núi
+      const ridge = 1 - Math.abs(noise((x / R) * 3.4 + 40, (z / R) * 3.4 + 40, 4) * 2 - 1);
+      const ridge2 = 1 - Math.abs(noise((x / R) * 7.5 + 70, (z / R) * 7.5 + 70, 3) * 2 - 1);
+      const core = Math.max(0, base - 0.26) / 0.74;
       const shelf = 26 * Math.min(1, base * 3.5) * (0.6 + 0.6 * n);
-      h = shelf + H * Math.pow(core, 1.3) * (0.25 + 0.55 * peak + 0.75 * ridge * ridge) - 6 - Math.max(0, d - 1) * 60;
+      const mass = Math.pow(core, 0.95) * (0.3 + 0.45 * peak);
+      h = shelf + H * mass * (0.35 + 0.65 * ridge * ridge + 0.25 * ridge2 * ridge2) - 6 - Math.max(0, d - 1) * 60;
     } else {
       h = H * Math.pow(base, 1.1) * (0.35 + 0.45 * peak + 0.55 * n) - 6 - Math.max(0, d - 1) * 60;
     }
@@ -111,7 +112,7 @@ export function setMap(id) {
   const key = MAPS[id] ? id : 'lamhai';
   if (MAP === key) return;
   MAP = key;
-  const tall = M.style === 'peaks' ? 1.9 : M.style === 'mesa' ? 1.15 : 1;
+  const tall = M.style === 'peaks' ? 1.6 : M.style === 'mesa' ? 1.15 : 1;
   ISLANDS.length = 0;
   ISLANDS.push(
     { seed: 3, x: 0, z: 0, R: 1000, H: 160, flat: 760, flatY: 18, base: true, style: 'hills' },

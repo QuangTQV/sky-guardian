@@ -144,7 +144,15 @@ export function createOcean(U, islands) {
   mesh.renderOrder = -5;
   return {
     mesh,
+    /** Đổi bản đồ: vùng nước nông quanh các đảo mới. */
+    setIslands(islands) {
+      for (let i = 0; i < MAX_ISLANDS; i++) {
+        const it = islands[i];
+        list[i].set(it?.x ?? 0, it?.z ?? 0, it?.r ?? 0, 0);
+      }
+    },
     setColors(deep, shallow) {
+
       uniforms.uDeep.value.set(deep);
       uniforms.uShallow.value.set(shallow);
     },

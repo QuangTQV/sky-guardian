@@ -22,9 +22,9 @@ export const WEATHER = {
 const ODDS = [['clear', 0.45], ['cloudy', 0.25], ['rain', 0.18], ['storm', 0.12]];
 
 /** Chọn thời tiết ngẫu nhiên theo tỉ lệ. */
-export function pickWeather(rng) {
+export function pickWeather(rng, odds = ODDS) {
   let x = rng();
-  for (const [k, p] of ODDS) {
+  for (const [k, p] of odds) {
     if (x < p) return k;
     x -= p;
   }
@@ -39,10 +39,11 @@ export function pickSky(rng) {
 /**
  * Trạng thái thời tiết của trận: { sky, kind, ...thông số, windDir, ph (pha nhiễu gió), nextBolt }.
  * story: nhiệm vụ chiến dịch (có thể ghi preset, weather); không có thì chọn ngẫu nhiên.
+ * odds: tỉ lệ các kiểu thời tiết của bản đồ (maps.js), bỏ trống là tỉ lệ chung.
  */
-export function createWeather(rng, story = null) {
+export function createWeather(rng, story = null, odds = null) {
   const sky = story?.preset ?? pickSky(rng);
-  const kind = story ? story.weather ?? 'clear' : pickWeather(rng);
+  const kind = story ? story.weather ?? 'clear' : pickWeather(rng, odds ?? ODDS);
   const w = WEATHER[kind];
   return {
     sky,

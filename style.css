@@ -30,6 +30,8 @@ canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%
   background: linear-gradient(180deg, rgba(8, 20, 38, 0.55), rgba(8, 20, 38, 0.85));
   overflow-y: auto;
 }
+/* màn dài hơn màn hình (điện thoại cầm ngang): căn giữa an toàn để phần đầu không bị cắt, cuộn xem phần dưới */
+.screen { justify-content: safe center; }
 .screen p { margin: 0; max-width: 460px; line-height: 1.5; }
 h1 { margin: 0; font-size: 30px; letter-spacing: 1px; }
 h2 { margin: 0; font-size: 22px; }
@@ -471,3 +473,7 @@ body:not(.touch) .touch-only, body:not(.gyro) .gyro-only { display: none !import
 .toggle[data-showfps][aria-pressed='true'] { background: #facc15; border-color: #facc15; color: #0f172a; }
 /* màn Cài đặt dài hơn màn hình điện thoại cầm ngang: cho cuộn, và căn giữa an toàn để phần đầu không bị cắt */
 #settings { overflow-y: auto; justify-content: safe center; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+
+/* Chọn bản đồ ở nhà chứa máy bay */
+.map-pick { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.map-pick small { font-size: 11px; color: #9fb7cc; max-width: 420px; text-align: center; }

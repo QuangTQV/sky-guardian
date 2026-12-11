@@ -15,8 +15,9 @@ import { createParticles } from './gfx/particles.js';
 import { createPost, drawOverlay } from './gfx/post.js';
 import { createCockpit } from './gfx/cockpit.js';
 import { glowTexture, puffTexture } from './gfx/textures.js';
-import { TERRAIN_U, baseIsland, forest, islandTerrain } from './gfx/terrain.js';
-import { CITY, ISLANDS, groundHeight } from './islands.js';
+import { TERRAIN_U, baseIsland, forest, islandTerrain, setBiome, sharedTerrainMaterial } from './gfx/terrain.js';
+import { CITY, ISLANDS, MAP, groundHeight, setMap as setLogicMap } from './islands.js';
+import { mapOf } from './maps.js';
 import { createCity } from './gfx/city.js';
 import { createNuke } from './gfx/nuke.js';
 import { createRain } from './gfx/rain.js';
@@ -177,33 +178,18 @@ export function createWorld(canvas) {
   const U = sky.U;
   TERRAIN_U.uTime = U.uTime;
 
-  // Đảo cố định trong vùng tác chiến (cùng vị trí mọi ván) và đảo căn cứ ở gốc toạ độ.
-  const islandInfo = [];
-  const islands = [];
-  const treeSites = [];
-  for (const isl of ISLANDS) {
-    if (isl.base) {
-      const base = baseIsland(isl);
-      scene.add(base.group);
-      treeSites.push({ ...base.terrain, x: 0, z: 0, clear: base.clear });
-    } else {
-      const t = islandTerrain(isl.seed, isl.R, isl.H, { seg: 96 });
-      t.mesh.position.set(isl.x, 0, isl.z);
-      scene.add(t.mesh);
-      islands.push(t.mesh);
-      treeSites.push({ ...t, x: isl.x, z: isl.z });
-    }
-    islandInfo.push({ x: isl.x, z: isl.z, r: isl.R });
-  }
+  // Đất liền của bản đồ đang chọn: đảo căn cứ ở gốc toạ độ, các đảo cố định (cùng vị trí mọi ván), rừng và
+  // thành phố cảng của địch (hư cấu). Đổi bản đồ thì huỷ cả nhóm và dựng lại (bảng màu đất đổi qua uniform).
+  let land = null;
+  let landMap = null;
+  let islands = [];
+  let islandInfo = [];
+  let trees = null;
+  let city = null;
   // Mặt đất nhận bóng (đảo, căn cứ): bóng đổ chỉ phủ ô ±16 m quanh máy bay người chơi, nên chỉ bật nhận bóng cho
   // khối nào chạm ô đó; khối ở xa khỏi phải lấy mẫu bản đồ bóng trên từng điểm ảnh mà hình ảnh y hệt.
-  const shadowGround = [];
-  scene.updateMatrixWorld(true);
-  scene.traverse((o) => o.isMesh && o.receiveShadow && shadowGround.push(o));
-  const groundSpheres = shadowGround.map((o) => {
-    o.geometry.computeBoundingSphere();
-    return o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);
-  });
+  let shadowGround = [];
+  let groundSpheres = [];
   const shSphere = new THREE.Sphere();
   function shadowReceivers(focus) {
     // ô bóng 32 × 32 m, sâu 200 m theo hướng nắng: một quả cầu bao ngoài là đủ để xét chạm
@@ -211,11 +197,59 @@ export function createWorld(canvas) {
     shSphere.radius = 110;
     for (let i = 0; i < shadowGround.length; i++) shadowGround[i].receiveShadow = groundSpheres[i].intersectsSphere(shSphere);
   }
-  const trees = forest(treeSites, { count: 6000 });
-  scene.add(trees);
-  // thành phố cảng của địch (hư cấu) và hiệu ứng vụ nổ hạt nhân của nhiệm vụ "Mặt trời thứ hai"
-  const city = createCity(CITY, groundHeight, U);
-  scene.add(city.mesh);
+  function disposeLand(g) {
+    const keep = sharedTerrainMaterial();
+    const mats = new Set();
+    g.traverse((o) => {
+      o.geometry?.dispose();
+      for (const m of [o.material].flat()) if (m && m !== keep) mats.add(m);
+    });
+    for (const m of mats) {
+      for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
+      m.dispose();
+    }
+  }
+  function buildLand() {
+    if (land) {
+      scene.remove(land);
+      disposeLand(land);
+    }
+    const M = mapOf(MAP);
+    setBiome(M.biome);
+    land = new THREE.Group();
+    islands = [];
+    islandInfo = [];
+    const treeSites = [];
+    for (const isl of ISLANDS) {
+      if (isl.base) {
+        const base = baseIsland(isl);
+        land.add(base.group);
+        treeSites.push({ ...base.terrain, x: 0, z: 0, clear: base.clear });
+      } else {
+        // cao nguyên vách dựng, núi sống dao cần lưới dày hơn để mép vách sắc
+        const t = islandTerrain(isl.seed, isl.R, isl.H, { seg: isl.style === 'hills' ? 96 : 128, style: isl.style });
+        t.mesh.position.set(isl.x, 0, isl.z);
+        land.add(t.mesh);
+        islands.push(t.mesh);
+        treeSites.push({ ...t, x: isl.x, z: isl.z });
+      }
+      islandInfo.push({ x: isl.x, z: isl.z, r: isl.R });
+    }
+    land.updateMatrixWorld(true);
+    shadowGround = [];
+    land.traverse((o) => o.isMesh && o.receiveShadow && shadowGround.push(o));
+    groundSpheres = shadowGround.map((o) => {
+      o.geometry.computeBoundingSphere();
+      return o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);
+    });
+    trees = forest(treeSites, { count: 6000, biome: M.biome });
+    land.add(trees);
+    city = createCity(CITY, groundHeight, U);
+    land.add(city.mesh);
+    scene.add(land);
+    landMap = MAP;
+  }
+  buildLand();
   const nuke = createNuke(scene, U);
   // quả bom rơi có dù hãm: thân, cánh đuôi, tán dù sọc cam trắng
   const bomb = (() => {
@@ -520,6 +554,7 @@ export function createWorld(canvas) {
     const v = renderer.getDrawingBufferSize(new THREE.Vector2());
     post?.setSize(v.x, v.y);
   }
+  let treeDensity = 1;
   function setQuality(t) {
     tier = post ? t : 0;
     sun.castShadow = tier >= 1;
@@ -530,7 +565,8 @@ export function createWorld(canvas) {
       sun.shadow.map = null;
     }
     post?.setMSAA(tier >= 2);
-    trees.userData.setDensity?.(tier >= 2 ? 1 : tier >= 1 ? 0.6 : 0.4);
+    treeDensity = tier >= 2 ? 1 : tier >= 1 ? 0.6 : 0.4;
+    trees.userData.setDensity?.(treeDensity);
     if (post) {
       post.rays = tier >= 2;
       post.sharp = tier >= 3 ? 0.5 : tier >= 2 ? 0.35 : 0.25;
@@ -568,11 +604,13 @@ export function createWorld(canvas) {
   };
   let preset = null;
   /** wx: thời tiết của trận (weather.js), bỏ trống là trời quang. */
+  let lastPreset = null;
   function setPreset(name, wx = null) {
-    const key = `${name}:${wx?.kind ?? 'clear'}`;
+    lastPreset = [name, wx];
+    const key = `${name}:${wx?.kind ?? 'clear'}:${landMap}`;
     if (preset === key) return;
     preset = key;
-    const p = sky.apply(name, scene, { sun, hemi }, wx);
+    const p = sky.apply(name, scene, { sun, hemi }, wx, mapOf(landMap).biome);
     hemiBase = hemi.intensity;
     setClouds((wx?.cover ?? 0) > 0.5);
     ocean.setColors(p.water, p.shallow);
@@ -932,6 +970,8 @@ export function createWorld(canvas) {
       fire.clear();
       delayed.length = 0;
       for (const t of trails) t.clear();
+      // trận ở bản đồ khác bản đồ đang dựng: dựng lại đất liền trước
+      if (g.map && g.map !== landMap) setMap(g.map);
       city.reset();
       nuke.reset();
       bomb.visible = false;
@@ -1499,6 +1539,17 @@ export function createWorld(canvas) {
     camera.updateProjectionMatrix();
   }
 
+  /** Đổi bản đồ: logic (islands.js) và đất liền, vùng nước nông, màu trời nước cùng đổi theo. */
+  function setMap(id) {
+    setLogicMap(id);
+    if (landMap === MAP) return;
+    buildLand();
+    ocean.setIslands(islandInfo);
+    trees.userData.setDensity?.(treeDensity);
+    preset = null;
+    if (lastPreset) setPreset(...lastPreset);
+  }
+
   function stats() {
     const r = renderer.info.render;
     return { calls: r.calls, triangles: r.triangles, tier, scale, hdr: !!post?.hdr, preset, particles: smoke.count + fire.count, clouds: clouds.count };
@@ -1541,7 +1592,9 @@ export function createWorld(canvas) {
     get sceneKind() { return kc?.kind ?? null; },
     /** Độ chói của chớp sáng hạt nhân 0..1 (main.js vẽ lớp trắng phủ màn hình). */
     get flash() { return nuke.flash; },
-    islands,
+    get islands() { return islands; },
+    setMap,
+    get map() { return landMap; },
     /** Chỉ để đo đạc (?debug): truy cập các thành phần cảnh. */
     get dbg() { return { scene, post, clouds, renderer, camera, trees, ocean, sky, city, rain, objects, playerModel, smoke, fire, U, TU: TERRAIN_U }; },
   };

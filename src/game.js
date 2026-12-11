@@ -7,7 +7,8 @@ import {
   DEG, add, angleBetween, clamp, dist, dot, forwardOf, len, makeRng, norm, rotateToward, scale, sub, v3, wrapAngle, yawPitchOf,
 } from './math.js';
 import { MANEUVERS, startManeuver, stepManeuver } from './maneuvers.js';
-import { groundHeight } from './islands.js';
+import { MAP, groundHeight, setMap } from './islands.js';
+import { mapOf } from './maps.js';
 import { createWeather, gustAt, updateWeather } from './weather.js';
 import { CINE, vtolPose } from './vtol.js';
 import { LEVELS, carrierCapable, startLanding, updateLanding } from './landing.js';
@@ -158,7 +159,9 @@ export const MISSION_CYCLE = 9;
 /** Cứ chừng này đợt thì phải về hạ cánh tiếp đạn (chiến dịch). */
 export const LAND_EVERY = 3;
 
-export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perks = true, mod = null, mode = 'campaign', level = 0, landings = true, story = null } = {}) {
+export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perks = true, mod = null, mode = 'campaign', level = 0, landings = true, story = null, map = null } = {}) {
+  // bản đồ: chọn trước khi dựng trận (va chạm, đảo địch, chỗ đặt mục tiêu đều đọc từ bộ đảo đang chọn)
+  if (map) setMap(map);
   const spec = AIRCRAFT[plane] ?? AIRCRAFT.f16;
   const s = spec.stats;
   const g = {
@@ -268,7 +271,8 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     g.nextWaveAt = 5;
   }
   /** Thời điểm trong ngày, mây, mưa, gió giật, sét (weather.js). */
-  g.weather = createWeather(makeRng((seed * 7 + 13) >>> 0), g.story?.m ?? null);
+  g.map = MAP;
+  g.weather = createWeather(makeRng((seed * 7 + 13) >>> 0), g.story?.m ?? null, mapOf(MAP).weather);
   /** Câu bộ đàm hẹn giờ: [{ at, who, text }] */
   g.radioQ = [];
   if (spec.stovl && cine) startCine(g, 'takeoff');

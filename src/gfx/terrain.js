@@ -57,6 +57,45 @@ export function noiseTexture() {
 let terrainMat = null;
 /** Đồng hồ cho sóng vỗ bờ; world.js gán uTime dùng chung trước khi vẽ. */
 export const TERRAIN_U = { uTime: { value: 0 } };
+/**
+ * Bảng màu đất theo vùng khí hậu của bản đồ (maps.js: biome). Một vật liệu dùng chung cho mọi đảo; đổi bản đồ
+ * chỉ đổi giá trị uniform, không dựng lại shader.
+ */
+const BIOMES = {
+  tropical: {
+    sand: [0.62, 0.52, 0.32], wet: [0.36, 0.3, 0.2], grass: [0.16, 0.27, 0.07], lush: [0.12, 0.25, 0.05],
+    forest: [0.05, 0.13, 0.04], dry: [0.3, 0.29, 0.13], rock: [0.3, 0.28, 0.25], strata: 0, snow: 0, snowLine: 9999,
+  },
+  // sa mạc: cát vàng cam, đất khô đỏ, vách đá sa thạch đỏ có vân tầng, vạt cỏ khô thưa
+  desert: {
+    sand: [0.78, 0.56, 0.33], wet: [0.45, 0.31, 0.2], grass: [0.66, 0.43, 0.25], lush: [0.6, 0.38, 0.22],
+    forest: [0.48, 0.26, 0.14], dry: [0.55, 0.44, 0.24], rock: [0.62, 0.27, 0.13], strata: 1, snow: 0, snowLine: 9999,
+  },
+  // xứ lạnh: bờ sỏi xám, cỏ lãnh nguyên nâu xanh, đất rừng thông sẫm, đá granite xám lạnh, tuyết từ ~70 m
+  arctic: {
+    sand: [0.42, 0.42, 0.4], wet: [0.22, 0.23, 0.23], grass: [0.25, 0.28, 0.17], lush: [0.2, 0.25, 0.14],
+    forest: [0.1, 0.15, 0.1], dry: [0.36, 0.33, 0.24], rock: [0.33, 0.34, 0.36], strata: 0, snow: 1, snowLine: 70,
+  },
+};
+const BIOME_U = {
+  uSand: { value: new THREE.Color() }, uWet: { value: new THREE.Color() }, uGrass: { value: new THREE.Color() },
+  uLush: { value: new THREE.Color() }, uForest: { value: new THREE.Color() }, uDry: { value: new THREE.Color() },
+  uRock: { value: new THREE.Color() }, uSnowCol: { value: new THREE.Color(0.86, 0.9, 0.95) },
+  uStrata: { value: 0 }, uSnow: { value: 0 }, uSnowLine: { value: 9999 },
+};
+/** Vật liệu đất dùng chung (không huỷ khi dựng lại bản đồ). */
+export const sharedTerrainMaterial = () => terrainMaterial();
+
+/** Đổi bảng màu đất theo vùng khí hậu ('tropical' | 'desert' | 'arctic'). */
+export function setBiome(name) {
+  const b = BIOMES[name] ?? BIOMES.tropical;
+  for (const k of ['sand', 'wet', 'grass', 'lush', 'forest', 'dry', 'rock']) BIOME_U[`u${k[0].toUpperCase()}${k.slice(1)}`].value.setRGB(...b[k]);
+  BIOME_U.uStrata.value = b.strata;
+  BIOME_U.uSnow.value = b.snow;
+  BIOME_U.uSnowLine.value = b.snowLine;
+}
+setBiome('tropical');
+
 function terrainMaterial() {
   if (terrainMat) return terrainMat;
   terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
@@ -64,11 +103,12 @@ function terrainMaterial() {
     sh.uniforms.uNoise = { value: noiseTexture() };
     sh.uniforms.uTime = TERRAIN_U.uTime;
     Object.assign(sh.uniforms, CLOUD_SHADOW);
+    Object.assign(sh.uniforms, BIOME_U);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTPos;\nvarying vec3 vTN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform sampler2D uNoise;\nuniform float uTime;\nvarying vec3 vTPos;\nvarying vec3 vTN;\n${CLOUD_SHADOW_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform sampler2D uNoise;\nuniform float uTime;\nvarying vec3 vTPos;\nvarying vec3 vTN;\nuniform vec3 uSand, uWet, uGrass, uLush, uForest, uDry, uRock, uSnowCol;\nuniform float uStrata, uSnow, uSnowLine;\n${CLOUD_SHADOW_GLSL}`)
       .replace('#include <map_fragment>', `
   float hgt = vTPos.y;
   float slope = 1.0 - normalize(vTN).y;
@@ -76,16 +116,16 @@ function terrainMaterial() {
   float n2 = texture2D(uNoise, vTPos.xz * 0.019).r * 0.5 + texture2D(uNoise, mat2(0.6, -0.8, 0.8, 0.6) * vTPos.xz * 0.0071).r * 0.5;
   // hai tầng chi tiết xoay lệch nhau để không lộ ô lặp
   float n3 = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * vTPos.xz * 0.043).r * 0.6 + texture2D(uNoise, mat2(0.28, -0.96, 0.96, 0.28) * vTPos.xz * 0.0137).r * 0.4;
-  vec3 sand = vec3(0.62, 0.52, 0.32);
-  vec3 wet = vec3(0.36, 0.3, 0.2);
-  vec3 grass = vec3(0.16, 0.27, 0.07);
-  vec3 forest = vec3(0.05, 0.13, 0.04);
-  vec3 dry = vec3(0.3, 0.29, 0.13);
-  vec3 rock = vec3(0.3, 0.28, 0.25);
+  vec3 sand = uSand;
+  vec3 wet = uWet;
+  vec3 grass = uGrass;
+  vec3 forest = uForest;
+  vec3 dry = uDry;
+  vec3 rock = uRock;
   // Cỏ: ba tầng nhiễu (mảng lớn, bụi cỏ, ngọn cỏ) cho mặt đất lốm đốm tự nhiên thay vì một màu phẳng.
   float n4 = texture2D(uNoise, mat2(0.6, 0.8, -0.8, 0.6) * vTPos.xz * 0.11).r;
   float n5 = texture2D(uNoise, mat2(-0.3, 0.95, -0.95, -0.3) * vTPos.xz * 0.37).r;
-  vec3 lush = vec3(0.12, 0.25, 0.05);
+  vec3 lush = uLush;
   vec3 col = mix(grass, lush, mix(0.5, smoothstep(0.35, 0.65, n4), 1.0 - smoothstep(0.15, 0.8, length(fwidth(vTPos.xz)) * 0.11)));
   col = mix(col, forest, smoothstep(0.38, 0.62, n1 + n2 * 0.25));
   col = mix(col, dry, smoothstep(0.64, 0.82, n2 * 0.8 + n4 * 0.2) * 0.45);
@@ -94,7 +134,14 @@ function terrainMaterial() {
   col *= 1.0 + (0.28 * n5 - 0.14) * fade5;
   float beach = smoothstep(2.0, 7.0, hgt + (n2 - 0.5) * 6.0);
   col = mix(mix(wet, sand, smoothstep(-0.5, 1.5, hgt)), col, beach);
-  col = mix(col, rock * (0.8 + 0.4 * n3), smoothstep(0.32, 0.5, slope + (n2 - 0.5) * 0.2));
+  // đá: sa mạc có vân phân tầng theo độ cao (lớp trầm tích đỏ, vàng xen nhau), lượn nhẹ theo nhiễu
+  float strata = 0.8 + 0.2 * sin(hgt * 0.55 + n1 * 5.0) + 0.12 * sin(hgt * 1.9 + n2 * 3.0);
+  vec3 rockC = rock * (0.8 + 0.4 * n3) * mix(1.0, strata, uStrata);
+  col = mix(col, rockC, smoothstep(0.32, 0.5, slope + (n2 - 0.5) * 0.2));
+  // tuyết: phủ trên cao và mặt bằng, vách dốc lộ đá; dưới đường tuyết còn lốm đốm vạt tuyết
+  float snowH = smoothstep(uSnowLine - 30.0, uSnowLine + 30.0, hgt + (n2 - 0.5) * 70.0 + (n1 - 0.5) * 40.0);
+  float snowM = uSnow * snowH * (1.0 - smoothstep(0.42, 0.7, slope + (n3 - 0.5) * 0.25));
+  col = mix(col, uSnowCol * (0.9 + 0.12 * n3), snowM);
   col *= 0.8 + 0.4 * n3;
   col = mix(col, vec3(0.08, 0.2, 0.2), smoothstep(0.0, -6.0, hgt));
   // Sóng vỗ bờ: mép nước dâng lên rút xuống trên bãi cát, để lại cát ướt sẫm và bọt trắng đứt đoạn.
@@ -126,8 +173,8 @@ function terrainMaterial() {
  * Một đảo đồi. Trả về {mesh, height(x, z), info} với height cho toạ độ cục bộ (để rải cây, đặt công trình).
  * flat: bán kính vùng san phẳng ở giữa (đảo căn cứ).
  */
-export function islandTerrain(seed, R, H, { flat = 0, flatY = 0, seg = 72 } = {}) {
-  const height = makeIslandHeight(seed, R, H, { flat, flatY });
+export function islandTerrain(seed, R, H, { flat = 0, flatY = 0, seg = 72, style = 'hills' } = {}) {
+  const height = makeIslandHeight(seed, R, H, { flat, flatY, style });
   const size = R * 2.8;
   const N = seg;
   const pos = new Float32Array((N + 1) * (N + 1) * 3);
@@ -250,12 +297,50 @@ function palmGeo(r, lo = false) {
   });
 }
 
+/**
+ * Cây thông: thân thẳng, bốn tầng tán hình nón nhỏ dần lên ngọn, mép tán răng cưa. Mặt trên tán có tuyết đọng
+ * (màu theo đỉnh: chỗ pháp tuyến hướng lên thì trắng). Gốc ở y = 0, cao khoảng 2 đơn vị.
+ */
+function coniferGeo(r, lo = false) {
+  const parts = [];
+  const trunk = new THREE.CylinderGeometry(0.035, 0.06, 0.7, lo ? 4 : 6, 1, true).translate(0, 0.35, 0);
+  parts.push({ g: trunk, color: (y) => [0.3, 0.22, 0.16].map((c) => c * (0.7 + 0.3 * y)) });
+  const tiers = 4;
+  for (let i = 0; i < tiers; i++) {
+    const t = i / tiers;
+    const rad = 0.52 * (1 - t * 0.72) * (0.9 + r() * 0.2);
+    const h = 0.62 * (1 - t * 0.35);
+    const y0 = 0.38 + t * 1.25;
+    const g = new THREE.ConeGeometry(rad, h, lo ? 6 : 10, 1, true);
+    const gp = g.attributes.position;
+    const v = new THREE.Vector3();
+    for (let k = 0; k < gp.count; k++) {
+      v.fromBufferAttribute(gp, k);
+      // mép dưới tán lởm chởm (cành thông), xoay lệch mỗi tầng
+      if (v.y < 0) {
+        const a = Math.atan2(v.z, v.x);
+        const jag = 1 + 0.18 * Math.sin(a * 7 + i * 1.7) * (lo ? 0 : 1);
+        v.x *= jag;
+        v.z *= jag;
+        v.y -= 0.06 * Math.abs(Math.sin(a * 7 + i));
+      }
+      gp.setXYZ(k, v.x, v.y, v.z);
+    }
+    g.translate(0, y0 + h / 2, 0);
+    parts.push({ g, snow: true });
+  }
+  return finishTree(parts, (y) => {
+    const t = Math.min(1, Math.max(0, (y - 0.4) / 1.6));
+    return [0.16 + 0.08 * t, 0.27 + 0.1 * t, 0.2 + 0.05 * t];
+  });
+}
+
 /** Gộp các phần cây; phần có tâm tán thì pháp tuyến trộn với hướng từ tâm ra (bóng tròn mềm). */
 function finishTree(parts, leafColor) {
   const out = [];
   const v = new THREE.Vector3();
   const n = new THREE.Vector3();
-  for (const { g, center, fixed, color } of parts) {
+  for (const { g, center, fixed, color, snow } of parts) {
     const geo = g.index ? g.toNonIndexed() : g;
     geo.deleteAttribute('uv');
     geo.computeVertexNormals();
@@ -270,7 +355,16 @@ function finishTree(parts, leafColor) {
         n.lerp(out, 0.75).normalize();
         gn.setXYZ(i, n.x, n.y, n.z);
       }
-      if (cols) cols.push(...(color ? color(v.y) : leafColor(v.y, Math.max(0, v.y - 1.5))));
+      if (cols) {
+        const c = color ? color(v.y) : leafColor(v.y, Math.max(0, v.y - 1.5));
+        if (snow) {
+          // tuyết đọng trên mặt tán hướng lên trời
+          n.fromBufferAttribute(gn, i);
+          const k = Math.min(1, Math.max(0, (n.y - 0.35) / 0.4)) * 0.85;
+          for (let j = 0; j < 3; j++) c[j] += ([0.9, 0.93, 0.97][j] - c[j]) * k;
+        }
+        cols.push(...c);
+      }
     }
     if (cols) geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     out.push(geo);
@@ -302,10 +396,17 @@ function mergeAll(list) {
  * Rừng cây cho mọi đảo, vẽ hàng loạt: ba kiểu cây lá rộng (khác dáng tán) và cây dừa ở dải gần bờ.
  * Màu từng cây là một sắc nhân lên màu theo đỉnh (thân vẫn nâu, tán xanh lệch vàng / lam khác nhau).
  */
-export function forest(isl, { count = 2600, seed = 5 } = {}) {
+export function forest(isl, { count = 2600, seed = 5, biome = 'tropical' } = {}) {
   const r = rng(seed);
-  const kinds = [broadleafGeo(rng(11)), broadleafGeo(rng(23)), broadleafGeo(rng(37)), palmGeo(rng(41)), palmGeo(rng(53))];
-  const palm = (k) => k >= 3;
+  const arctic = biome === 'arctic';
+  const desert = biome === 'desert';
+  const make = (lo) => (arctic
+    ? [coniferGeo(rng(11), lo), coniferGeo(rng(23), lo), coniferGeo(rng(37), lo), coniferGeo(rng(41), lo), coniferGeo(rng(53), lo)]
+    : [broadleafGeo(rng(11), lo), broadleafGeo(rng(23), lo), broadleafGeo(rng(37), lo), palmGeo(rng(41), lo), palmGeo(rng(53), lo)]);
+  const kinds = make(false);
+  const palm = (k) => !arctic && k >= 3;
+  // sa mạc: cây thưa (bụi gai, chà là quanh bờ nước), xứ lạnh: rừng thông dày ở dải đất thấp
+  if (desert) count = Math.round(count * 0.14);
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   // Lá cây thật để ánh sáng xuyên qua: phía khuất nắng vẫn sáng nhẹ (bóng không đen kịt).
   mat.onBeforeCompile = (sh) => {
@@ -316,7 +417,11 @@ export function forest(isl, { count = 2600, seed = 5 } = {}) {
   };
   const items = kinds.map(() => []);
   const total = isl.reduce((a, i) => a + i.R * i.R, 0);
-  const tints = ['#3f6a26', '#4a7a2c', '#355f24', '#5a8030', '#36602f', '#4b6e25', '#2f5a2a'].map((c) => new THREE.Color(c));
+  const tints = (arctic
+    ? ['#e3e3e3', '#d6dcd8', '#e8e4de', '#dadada', '#ced6d2'] // gần trung tính: màu xanh và tuyết đã nằm trong màu theo đỉnh
+    : desert
+      ? ['#6b6a2e', '#7a6f34', '#5f6330', '#81743a', '#6a5f2c']
+      : ['#3f6a26', '#4a7a2c', '#355f24', '#5a8030', '#36602f', '#4b6e25', '#2f5a2a']).map((c) => new THREE.Color(c));
   let n = 0;
   for (const it of isl) {
     const want = Math.round((count * it.R * it.R) / total);
@@ -327,14 +432,26 @@ export function forest(isl, { count = 2600, seed = 5 } = {}) {
       const x = (r() - 0.5) * it.R * 2.2;
       const z = (r() - 0.5) * it.R * 2.2;
       const h = it.height(x, z);
-      if (h < 5 || h > it.H * 0.8) continue;
+      // xứ lạnh: thông chỉ mọc dưới đường tuyết; nơi khác: không lên quá 80% đỉnh
+      if (h < 5 || h > (arctic ? Math.min(it.H * 0.8, 95) : it.H * 0.8)) continue;
       const slope = Math.abs(it.height(x + 4, z) - h) + Math.abs(it.height(x, z + 4) - h);
       if (slope > 3.2) continue;
       if (it.clear && Math.hypot(x, z) < it.clear) continue;
-      // gần bờ (thấp) chủ yếu là dừa, lên cao là cây lá rộng
-      const coast = h < 16 ? 0.75 : h < 28 ? 0.25 : 0.03;
-      const k = r() < coast ? 3 + Math.floor(r() * 2) : Math.floor(r() * 3);
-      const size = palm(k) ? 9 + r() * 6 : 6.5 + r() * 9;
+      let k;
+      let size;
+      if (arctic) {
+        k = Math.floor(r() * 5);
+        size = 8 + r() * 8;
+      } else if (desert) {
+        // chà là ở dải sát bờ, còn lại là bụi gai thấp
+        k = h < 12 && r() < 0.6 ? 3 + Math.floor(r() * 2) : Math.floor(r() * 3);
+        size = palm(k) ? 8 + r() * 5 : 2.2 + r() * 2.8;
+      } else {
+        // gần bờ (thấp) chủ yếu là dừa, lên cao là cây lá rộng
+        const coast = h < 16 ? 0.75 : h < 28 ? 0.25 : 0.03;
+        k = r() < coast ? 3 + Math.floor(r() * 2) : Math.floor(r() * 3);
+        size = palm(k) ? 9 + r() * 6 : 6.5 + r() * 9;
+      }
       items[k].push({ x: it.x + x, y: h - 0.6, z: it.z + z, size, rot: r() * 6.28, sq: 0.85 + r() * 0.3, tint: tints[Math.floor(r() * tints.length)], light: 0.85 + r() * 0.3 });
       n++;
       placed++;
@@ -343,7 +460,7 @@ export function forest(isl, { count = 2600, seed = 5 } = {}) {
   // Chia rừng thành ô CELL m: ô ngoài khung nhìn bị bỏ qua (frustum culling theo ô), ô xa dùng mẫu ít đa giác
   // và vẽ thưa bớt (ở xa vài điểm ảnh, sương đã nhạt bớt nên mắt không thấy khác).
   const CELL = 700;
-  const lows = [broadleafGeo(rng(11), true), broadleafGeo(rng(23), true), broadleafGeo(rng(37), true), palmGeo(rng(41), true), palmGeo(rng(53), true)];
+  const lows = make(true);
   const group = new THREE.Group();
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();

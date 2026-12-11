@@ -187,6 +187,10 @@ Phóng tên lửa phải mở khoang vũ khí nên máy bay tàng hình lộ tr�
 - Sóng nhiệt sau ống phụt: cảnh phía sau luồng khí nóng rung rinh (mạnh hơn khi bật tăng tốc).
 - Hậu kỳ gồm bloom, tia nắng xuyên mây, tone mapping ACES, chỉnh màu kiểu phim theo thời điểm, làm nét thích ứng, nhoè tốc độ ở mép màn hình khi tăng tốc, lệch màu ống kính rất nhẹ ở góc, vignette, khử răng cưa (nhiều mẫu trên máy tính, FXAA trên điện thoại). Mọi hoạ tiết dùng lọc dị hướng tối đa.
 - Cài đặt **Đồ hoạ**: *Tự động* (máy tính bắt đầu ở Siêu nét rồi tự hạ nếu chậm, điện thoại bắt đầu ở mức nhẹ), *Siêu nét* (vẽ ở độ phân giải gấp 1,5 lần màn hình rồi thu nhỏ, bóng đổ 4096, tia nắng), *Cao*, *Tiết kiệm*.
+- **Bản đồ** (chọn ở nhà chứa máy bay, áp dụng cho chơi tự do và luyện hạ cánh; chiến dịch ở Lam Hải, thử thách ngày đổi bản đồ theo ngày):
+  - 🏝️ **Quần đảo Lam Hải**: đảo đồi nhiệt đới, rừng dừa, nước xanh ngọc.
+  - 🏜️ **Vịnh Xích Sa**: cao nguyên sa thạch đỏ mặt bằng vách dựng có vân tầng đá, dốc đá vụn chân vách, cây bụi và chà là thưa, nước vịnh ngọc sáng, chân trời mờ bụi; hầu như trời quang.
+  - ❄️ **Băng Nguyên**: khối núi tuyết nhiều sống núi (tuyết phủ mặt thoải, vách dốc lộ đá), rừng thông có tuyết đọng trên tán ở đồng bằng ven biển, biển lạnh xám xanh; trời quang hoặc nhiều mây, không mưa.
 - Mục **🖥️ Đồ hoạ** trong ⚙ Cài đặt: chọn **Mức** (Tự động / Tiết kiệm / Cao / Siêu nét, có mô tả từng mức), **Độ phân giải** (Tự động hoặc cố định 60–150%: chọn tay thì game giữ nguyên, chỉ tự hạ mức hiệu ứng khi quá chậm), **FPS**, và **Hiện FPS** (ô nhỏ góc trái dưới: FPS, mức đang chạy, độ phân giải). Trong màn tạm dừng vẫn có nút đổi nhanh mức đồ hoạ và FPS.
 - Cài đặt **FPS**: *Tự động* (máy tính chạy theo tần số quét màn hình, chỉ hạ đồ hoạ khi dưới 60 FPS; điện thoại và máy tính bảng giữ 60 FPS cho đỡ nóng máy, đồ hoạ ổn định), hoặc *60 / 90 / 120 / 144 / 165 / 185*: game giới hạn ở mức đó, và khi Đồ hoạ để Tự động thì game tự hạ đồ hoạ cho tới khi đạt mức đã chọn. Trình duyệt không vẽ nhanh hơn tần số quét màn hình, nên muốn 185 FPS cần màn hình 185 Hz trở lên. Trên iPhone, Safari mặc định giữ 60 FPS. Thêm `?fps` vào địa chỉ để xem FPS thực tế và tần số quét đo được.
 - **Cài như ứng dụng, chơi offline:** mở trang một lần là game được lưu để chơi khi mất mạng. Chrome / Edge (Android, Windows, macOS) hiện nút **📲 Cài lên máy** ở nhà chứa máy bay: cài xong có biểu tượng trong danh sách ứng dụng, mở toàn màn hình. iPhone / iPad: nút chỉ cách thêm vào màn hình chính bằng Safari. Có mạng thì game luôn tải bản mới nhất.
@@ -205,7 +209,8 @@ Game không dùng logo, phù hiệu quốc gia hay thương hiệu của hãng c
 ```
 index.html, style.css   Khung trang và các màn hình (nhà chứa máy bay, hiệu chỉnh, tạm dừng, kết thúc)
 src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên lửa, mồi nhiệt, AI địch, nhiệm vụ theo đợt, liên hoàn (không đụng DOM)
-src/islands.js          Hàm độ cao địa hình dùng chung cho va chạm và đồ hoạ
+src/maps.js             Bản đồ: dáng đảo, màu đất / cây / trời nước, thời tiết
+src/islands.js          Hàm độ cao địa hình dùng chung cho va chạm và đồ hoạ, đổi bản đồ (setMap)
 src/career.js           Quân hàm phi công từ điểm tích luỹ (hàm thuần)
 src/contracts.js        Nhiệm vụ hằng ngày: chọn theo ngày, cộng tiến độ, thưởng kinh nghiệm (hàm thuần)
 src/vtol.js             Đường bay cảnh cất / hạ cánh thẳng đứng của F-35B (hàm thuần theo thời gian)
