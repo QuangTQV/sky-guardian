@@ -833,3 +833,28 @@ test('sắp hết tên lửa thì chỉ huy thả tiếp tế phía trước, ba
   // kiện mới nằm ngay đường bay nên có thể đã bay xuyên qua và nhặt luôn
   assert.ok(g.pickups.some((it) => it.supply) || p.missiles === Math.min(p.maxMissiles, 4));
 });
+
+test('nghiêng cánh rồi kéo cần thì siết vòng rẽ (như tiêm kích thật), cánh ngang thì kéo là ngóc mũi', () => {
+  const turned = (input) => {
+    const g = quietGame();
+    const p = g.player;
+    p.pos.y = 1500;
+    let tot = 0;
+    let prev = p.yaw;
+    for (let i = 0; i < 180; i++) {
+      step(g, input, 1 / 60);
+      tot += wrapAngle(p.yaw - prev);
+      prev = p.yaw;
+    }
+    return { turn: tot, pitch: p.pitch };
+  };
+  const bankOnly = turned({ stickX: 1, stickY: 0 });
+  const bankPull = turned({ stickX: 1, stickY: 1 });
+  const levelPull = turned({ stickX: 0, stickY: 1 });
+  assert.ok(bankPull.turn > bankOnly.turn * 1.4, 'kéo cần khi nghiêng làm rẽ gắt hơn hẳn');
+  assert.ok(bankPull.pitch < levelPull.pitch * 0.6, 'nghiêng gắt thì kéo cần ít làm ngóc mũi');
+  assert.ok(Math.abs(levelPull.turn) < 0.01);
+  // con quay: đang nghiêng cánh, ngả máy về phía mình cũng siết vòng rẽ
+  const gyroPull = turned({ stickX: 1, stickY: 0, tiltPitch: 0.8, manY: 0 });
+  assert.ok(gyroPull.turn > bankOnly.turn * 1.2);
+});

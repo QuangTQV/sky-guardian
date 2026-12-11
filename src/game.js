@@ -409,6 +409,8 @@ export function step(g, input, dtRaw) {
  *   động cơ kéo lại về tốc độ hành trình / tối đa. Leo lên đổi tốc độ lấy độ cao, chúi xuống thì ngược lại (g = 9,81).
  */
 const CORNER = 1.1;
+/** Phần kéo cần chuyển thành rẽ khi đang nghiêng cánh (phần còn lại là vòng rẽ tự có theo góc nghiêng). */
+const PULL_YAW = 0.6;
 function fly(o, stats, stickX, stickY, boost, dt) {
   const targetBank = clamp(stickX, -1, 1) * MAX_BANK;
   const rollMax = stats.roll * DEG;
@@ -420,10 +422,16 @@ function fly(o, stats, stickX, stickY, boost, dt) {
   const yawK = Math.sin(o.bank) / Math.sin(MAX_BANK);
   o.yaw = wrapAngle(o.yaw + stats.turn * DEG * yawK * speedK * dt);
   const sy = clamp(stickY, -1, 1);
-  // Thả cần thì mũi tự về ngang từ từ, người mới chơi không bị chúi xuống biển.
-  const wantQ = Math.abs(sy) < 0.05 ? -o.pitch * 0.6 : sy * stats.turn * 0.9 * DEG * Math.min(1, speedK + 0.15);
+  // Kéo cần = xoay mũi về phía bụng phi công (quanh trục cánh). Cánh ngang thì là ngóc mũi; đang nghiêng thì phần lớn
+  // thành siết vòng rẽ (như tiêm kích thật: nghiêng cánh rồi kéo cần để rẽ gắt), nghiêng 90° thì kéo là rẽ hẳn.
+  const neutral = Math.abs(sy) < 0.05;
+  const wantQ = neutral ? 0 : sy * stats.turn * 0.9 * DEG * Math.min(1, speedK + 0.15);
   o.pitchRate = (o.pitchRate ?? 0) + (wantQ - (o.pitchRate ?? 0)) * Math.min(1, dt * 11);
-  o.pitch = clamp(o.pitch + o.pitchRate * dt, -MAX_PITCH, MAX_PITCH);
+  // Thả cần thì mũi tự về ngang từ từ, người mới chơi không bị chúi xuống biển.
+  o.levelRate = (o.levelRate ?? 0) + ((neutral ? -o.pitch * 0.6 : 0) - (o.levelRate ?? 0)) * Math.min(1, dt * 11);
+  const cb = Math.cos(o.bank);
+  o.pitch = clamp(o.pitch + (o.pitchRate * cb + o.levelRate) * dt, -MAX_PITCH, MAX_PITCH);
+  o.yaw = wrapAngle(o.yaw + o.pitchRate * Math.sin(o.bank) * PULL_YAW * dt / Math.max(0.35, Math.cos(o.pitch)));
   // tải tương đối (0 bay thẳng, ~1 rẽ / kéo hết cần): lực cản cảm ứng theo bình phương
   const load = Math.min(1.4, Math.hypot(yawK * speedK, (o.pitchRate / (Math.max(stats.turn, 1) * DEG)) * 1.1));
   const target = boost ? stats.max : stats.cruise;
@@ -443,8 +451,12 @@ function updatePlayer(g, input, dt) {
   let stickY = input.stickY ?? 0;
   if (input.tiltPitch != null) {
     // Con quay: độ nghiêng máy = góc mũi muốn giữ (tối đa ±55°), máy bay tự về góc đó; cần ảo vẫn cộng thêm để vòng gắt.
-    const want = clamp(input.tiltPitch, -1, 1) * PITCH_HOLD;
-    stickY = clamp((input.manY ?? 0) + clamp((want - p.pitch) / (10 * DEG), -1, 1), -1, 1);
+    // Càng nghiêng cánh, ngả máy càng thành kéo cần thật (siết vòng rẽ, thả về giữa là rẽ đều không leo không chúi);
+    // cánh ngang thì vẫn là đặt góc mũi, không tự trôi.
+    const tp = clamp(input.tiltPitch, -1, 1);
+    const want = tp * PITCH_HOLD;
+    const k = Math.sin(p.bank) ** 2;
+    stickY = clamp((input.manY ?? 0) + clamp((want - p.pitch) / (10 * DEG), -1, 1) * (1 - k) + tp * k, -1, 1);
   }
   // Ra khỏi vùng tác chiến: tự lái vòng về căn cứ.
   const horiz = Math.hypot(p.pos.x, p.pos.z);

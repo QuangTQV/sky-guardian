@@ -76,7 +76,7 @@ There are 11 story missions set in the fictional Lam Hai Archipelago, fighting t
   All settings live behind the ⚙ button.
 - **The gyroscope** (⚙ or the pause screen) works like it does in mobile shooters. When it's on, the phone's tilt is **added** to the virtual stick, and the stick and buttons still work as usual.
   - When the round starts, the game waits for your hands to settle and takes that pose as centre. There's no countdown.
-  - Tilting forward and back sets the aircraft's **nose angle**. Return the phone to centre and you fly level; hold a tilt and the aircraft holds that angle for as long as you do. If your grip shifts, tap "Recenter tilt".
+  - Tilting forward and back sets the aircraft's **nose angle**. Return the phone to centre and you fly level; hold a tilt and the aircraft holds that angle for as long as you do. While banked, tilting the phone toward you works like pulling a real stick: the turn tightens, and back at centre you hold a steady turn. If your grip shifts, tap "Recenter tilt".
   - iPhones ask for sensor permission when you turn it on.
 - **The first game has a step-by-step tutorial** built into wave 1:
   1. Try steering.
@@ -108,7 +108,7 @@ There are 11 story missions set in the fictional Lam Hai Archipelago, fighting t
 - **Missile resupply:** when you're down to 1 missile or none, command drops a supply crate dead ahead on your flight path about 6 s later. Fly through it for +4 missiles. Drops repeat whenever you run low, at most one every 20 s.
 - **Flares** are unlimited, with 0.8 s between drops. They decoy enemy missiles that are tracking you: a rapid warning tone sounds and "MISSILE TRACKING" appears on screen. Hard turns help you evade too.
 - Let go of the stick and the nose returns to level on its own. Fly out of the combat zone and the aircraft turns back automatically.
-- **Flight model with inertia and energy:** roll and pitch build up gradually, as if the aircraft had real mass. You turn tightest around corner speed (about 1.1× cruise speed): slower and the wing lacks lift, faster and the turn widens because of the G limit. Holding a hard turn bleeds speed (about 15%), so use boost to keep your energy. Climbing trades speed for altitude, and diving gets it back.
+- **Flight model with inertia and energy:** roll and pitch build up gradually, as if the aircraft had real mass. Pulling the stick rotates the nose toward the pilot's belly: with wings level that raises the nose, while banked it tightens the turn, just like a real fighter (bank, then pull). You turn tightest around corner speed (about 1.1× cruise speed): slower and the wing lacks lift, faster and the turn widens because of the G limit. Holding a hard turn bleeds speed (about 15%), so use boost to keep your energy. Climbing trades speed for altitude, and diving gets it back.
 
 ### Waves
 

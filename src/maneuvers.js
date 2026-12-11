@@ -132,6 +132,7 @@ export function startManeuver(o, id, side = 1) {
 export function stepManeuver(o, dt) {
   // thao diễn tự đặt góc trực tiếp: xoá quán tính lăn / ngóc của mô hình bay để lúc trả lại cần lái không bị giật
   o.rollRate = 0;
+  o.levelRate = 0;
   o.pitchRate = 0;
   const m = o.man;
   const M = MANEUVERS[m.id];
