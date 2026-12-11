@@ -58,7 +58,7 @@ export const LIVERY = {
   // Typhoon: xám nhạt một màu
   typhoon: { pattern: 0, c: ['#8a9197'], under: '#959ca1', rough: 0.55 },
   // J-20: xám sẫm một màu, lớp phủ hấp thụ radar
-  j20: { pattern: 0, c: ['#5c6268'], under: '#62686e', rough: 0.6, coat: 0.15 },
+  j20: { pattern: 1, c: ['#5d6369', '#4e5459'], under: '#62686e', scale: 3.4, metal: 0.35, rough: 0.5, soft: 1, ram: 0.5, tape: 0.45, weather: 0.35 },
   // Su-27: ba tông xanh da trời kiểu Nga
   su27: { pattern: 2, c: ['#9fb3c6', '#7a93ab', '#c1ced9'], under: '#d0d8de', scale: 2.8, rough: 0.5 },
   // F/A-18E: hai tông xám chiến thuật của hải quân, mép mềm
