@@ -64,7 +64,7 @@ Có 11 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chốn
 
 
 - **Màn hình đầu** chỉ có tên game, quân hàm (kèm thanh tiến độ), thẻ máy bay, một nút **BAY** to, thử thách hôm nay, luyện hạ cánh và nhiệm vụ hôm nay. Mọi cài đặt nằm trong nút ⚙.
-- **Con quay hồi chuyển** (⚙ hoặc màn tạm dừng) hoạt động như trong game bắn súng trên điện thoại: bật lên thì độ nghiêng máy được **cộng** vào cần lái ảo, cần lái ảo và các nút vẫn dùng như thường. Khi vào trận, game đợi tay cầm máy yên rồi lấy tư thế đó làm giữa, không cần đếm ngược. Nghiêng lên xuống đặt **góc mũi** máy bay: đưa máy về tư thế giữa là bay ngang; tay trôi chậm khỏi tư thế giữa thì game tự cân lại. iPhone sẽ hỏi quyền cảm biến khi bật.
+- **Con quay hồi chuyển** (⚙ hoặc màn tạm dừng) hoạt động như trong game bắn súng trên điện thoại: bật lên thì độ nghiêng máy được **cộng** vào cần lái ảo, cần lái ảo và các nút vẫn dùng như thường. Khi vào trận, game đợi tay cầm máy yên rồi lấy tư thế đó làm giữa, không cần đếm ngược. Nghiêng lên xuống đặt **góc mũi** máy bay: đưa máy về tư thế giữa là bay ngang, giữ nghiêng bao lâu thì máy bay giữ góc bấy lâu. Lệch tư thế thì bấm "Đặt lại tư thế giữa". iPhone sẽ hỏi quyền cảm biến khi bật.
 - **Lần chơi đầu có hướng dẫn từng bước** ngay trong đợt 1: lái thử, đưa địch vào vòng ngắm (pháo tự bắn), giữ tới khi KHOÁ rồi phóng tên lửa. Bước sau chỉ hiện khi đã làm được bước trước. Bước mồi nhiệt chen vào lúc tên lửa địch bám lần đầu. Có thể xem lại bằng ⚙ → "Xem lại hướng dẫn ở ván sau".
 
 | Thao tác | Con quay (bật thêm) | Cần lái ảo | Bàn phím |

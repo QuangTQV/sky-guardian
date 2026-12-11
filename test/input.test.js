@@ -81,7 +81,7 @@ test('xoay vô lăng không làm đổi góc lên xuống, và góc rẽ đúng 
   assert.ok(Math.abs(turned.roll - 40) < 1.5, String(turned.roll));
 });
 
-test('con quay lên xuống: đợi tay yên mới lấy tư thế giữa, đẩy ra xa thì chúi, về giữa thì bay ngang, tay trôi thì tự cân', async () => {
+test('con quay lên xuống: đợi tay yên mới lấy tư thế giữa, đẩy ra xa thì chúi, về giữa thì bay ngang, giữ nghiêng thì giữ lệnh', async () => {
   const handlers = {};
   const prev = { window: globalThis.window, screen: globalThis.screen };
   globalThis.window = { addEventListener: (n, f) => (handlers[n] = f) };
@@ -108,10 +108,14 @@ test('con quay lên xuống: đợi tay yên mới lấy tư thế giữa, đẩ
     feed(-60, 6);
     input.poll(1 / 60);
     assert.ok(input.state.tiltPitch > 0.3, JSON.stringify(input.state));
-    // tay trôi 5° và giữ yên ~20 s: tự cân về giữa, không ngóc mãi
-    feed(-50, 1250);
+    // giữ nghiêng nhẹ 8° suốt ~20 s: máy bay giữ lệnh, không tự trôi về ngang
+    feed(-37, 20);
     input.poll(1 / 60);
-    assert.ok(Math.abs(input.state.tiltPitch) < 0.02, JSON.stringify(input.state));
+    const held = input.state.tiltPitch;
+    assert.ok(held < -0.15, JSON.stringify(input.state));
+    feed(-37, 1250);
+    input.poll(1 / 60);
+    assert.ok(Math.abs(input.state.tiltPitch - held) < 0.01, JSON.stringify(input.state));
   } finally {
     globalThis.window = prev.window;
     globalThis.screen = prev.screen;

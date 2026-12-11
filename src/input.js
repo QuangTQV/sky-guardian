@@ -8,11 +8,8 @@ const SENS_KEY = 'sky-guardian:sensitivity';
 const INVERT_KEY = 'sky-guardian:invert';
 const GYRO_KEY = 'sky-guardian:gyro';
 const DEADZONE = 2;
-// Trục lên xuống: tay cầm máy tự trôi vài độ khi mải bắn, vùng chết rộng hơn để không tự ngóc / chúi.
-const PITCH_DEADZONE = 3.5;
-// Tay cầm trôi chậm khỏi tư thế giữa (mỏi tay, ngả người): khi chỉ lệch ít, tư thế giữa tự theo dần (giây).
-const TRIM_BAND = 8;
-const TRIM_TAU = 10;
+// Trục lên xuống: vùng chết hơi rộng hơn trục lăn để tay run không làm mũi nhấp nhô.
+const PITCH_DEADZONE = 2.5;
 const STICK_PX = 60;
 const r2d = 180 / Math.PI;
 
@@ -64,7 +61,6 @@ export function createInput() {
   // lấy tư thế giữa ngay khi có số liệu cảm biến đầu tiên của ván (không cần đếm ngược)
   let pendingCal = false;
   let calSince = null;
-  let lastStamp = null;
   /** phần lái do nghiêng máy và phần lái do cần ảo / phím (đã làm mượt), cộng lại thành stick */
   const tilt = { x: 0, y: 0 };
   const man = { x: 0, y: 0 };
@@ -74,7 +70,7 @@ export function createInput() {
   // Sau vùng chết: đường cong mềm ở giữa (nghiêng nhẹ để chỉnh tinh, như cần lái thật có độ "expo"), mạnh dần ra mép.
   const shape = (deg, range = maxDeg, dz = DEADZONE) => {
     const m = Math.min(1, Math.max(0, Math.abs(deg) - dz) / (range - dz));
-    return Math.sign(deg) * m * (0.55 + 0.45 * m);
+    return Math.sign(deg) * m * (0.75 + 0.25 * m);
   };
   // Cổ tay gập lên xuống được ít hơn xoay vô lăng: trục lên xuống đạt hết cần ở góc nhỏ hơn.
   const PITCH_RANGE = 0.8;
@@ -97,8 +93,6 @@ export function createInput() {
     if (recent.length > 12) recent.shift();
     if (!gyro) return;
     const now = Number.isFinite(e.timeStamp) ? e.timeStamp : null;
-    const step = now != null && lastStamp != null ? Math.min(0.2, Math.max(0, (now - lastStamp) / 1000)) : 1 / 60;
-    lastStamp = now;
     if (pendingCal) {
       // Chưa lấy tư thế giữa: tạm không lái bằng nghiêng máy. Đợi tay cầm yên (vừa chạm nút BAY, vừa vào toàn
       // màn hình thì tay còn đang đưa máy về tư thế chơi), lấy tư thế giữa lệch là máy bay ngóc / chúi suốt ván.
@@ -113,9 +107,9 @@ export function createInput() {
     let dr = a.roll - base.roll;
     if (dr > 180) dr -= 360;
     else if (dr < -180) dr += 360;
+    // Không tự dời tư thế giữa: giữ nghiêng bao lâu thì máy bay giữ lệnh bấy lâu (tự dời làm máy bay "tự trôi" về
+    // ngang trong lúc người chơi vẫn đang nghiêng). Lệch tư thế thì bấm "Đặt lại tư thế giữa".
     const dp = a.pitch - base.pitch;
-    // tự chỉnh cân (trim) trục lên xuống: lệch ít và lâu là do tay trôi, không phải ý muốn lái
-    if (Math.abs(dp) < TRIM_BAND) base.pitch += dp * Math.min(1, step / TRIM_TAU);
     filt.roll += (dr * a.rollSure - filt.roll) * 0.5;
     filt.pitch += (dp - filt.pitch) * 0.5;
     tilt.x = shape(filt.roll);

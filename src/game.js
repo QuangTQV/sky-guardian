@@ -399,7 +399,7 @@ export function step(g, input, dtRaw) {
 
 /**
  * Mô hình bay: nghiêng cánh để rẽ, kéo cần để lên xuống, máy bay luôn "ngoan" nhưng có quán tính và năng lượng như thật:
- * - lăn và ngóc có quán tính: tốc độ quay tăng dần (~0,1 giây) chứ không bật ngay, máy bay có "khối lượng".
+ * - lăn và ngóc có quán tính: tốc độ quay tăng dần (~0,07 giây) chứ không bật ngay, máy bay có "khối lượng".
  * - tốc độ góc (corner speed): rẽ gắt nhất quanh 1,1 lần tốc độ hành trình. Chậm hơn thì cánh không đủ lực nâng,
  *   nhanh hơn thì bị giới hạn G của khung (vòng rẽ rộng ra) - phải giữ năng lượng, không phải cứ bật tăng tốc là rẽ gắt.
  * - rẽ gắt tốn năng lượng: lực cản cảm ứng tăng theo bình phương tải, giữ vòng rẽ gắt thì tốc độ tụt dần;
@@ -409,8 +409,8 @@ const CORNER = 1.1;
 function fly(o, stats, stickX, stickY, boost, dt) {
   const targetBank = clamp(stickX, -1, 1) * MAX_BANK;
   const rollMax = stats.roll * DEG;
-  const wantP = clamp((targetBank - o.bank) * 7, -rollMax, rollMax);
-  o.rollRate = (o.rollRate ?? 0) + (wantP - (o.rollRate ?? 0)) * Math.min(1, dt * 9);
+  const wantP = clamp((targetBank - o.bank) * 10, -rollMax, rollMax);
+  o.rollRate = (o.rollRate ?? 0) + (wantP - (o.rollRate ?? 0)) * Math.min(1, dt * 14);
   o.bank = clamp(o.bank + o.rollRate * dt, -MAX_BANK * 1.05, MAX_BANK * 1.05);
   const r = o.speed / stats.cruise;
   const speedK = r < CORNER ? clamp(r, 0.6, CORNER) : CORNER * (CORNER / r) ** 0.8;
@@ -419,7 +419,7 @@ function fly(o, stats, stickX, stickY, boost, dt) {
   const sy = clamp(stickY, -1, 1);
   // Thả cần thì mũi tự về ngang từ từ, người mới chơi không bị chúi xuống biển.
   const wantQ = Math.abs(sy) < 0.05 ? -o.pitch * 0.6 : sy * stats.turn * 0.9 * DEG * Math.min(1, speedK + 0.15);
-  o.pitchRate = (o.pitchRate ?? 0) + (wantQ - (o.pitchRate ?? 0)) * Math.min(1, dt * 7);
+  o.pitchRate = (o.pitchRate ?? 0) + (wantQ - (o.pitchRate ?? 0)) * Math.min(1, dt * 11);
   o.pitch = clamp(o.pitch + o.pitchRate * dt, -MAX_PITCH, MAX_PITCH);
   // tải tương đối (0 bay thẳng, ~1 rẽ / kéo hết cần): lực cản cảm ứng theo bình phương
   const load = Math.min(1.4, Math.hypot(yawK * speedK, (o.pitchRate / (Math.max(stats.turn, 1) * DEG)) * 1.1));
@@ -441,7 +441,7 @@ function updatePlayer(g, input, dt) {
   if (input.tiltPitch != null) {
     // Con quay: độ nghiêng máy = góc mũi muốn giữ (tối đa ±55°), máy bay tự về góc đó; cần ảo vẫn cộng thêm để vòng gắt.
     const want = clamp(input.tiltPitch, -1, 1) * PITCH_HOLD;
-    stickY = clamp((input.manY ?? 0) + clamp((want - p.pitch) / (18 * DEG), -1, 1), -1, 1);
+    stickY = clamp((input.manY ?? 0) + clamp((want - p.pitch) / (10 * DEG), -1, 1), -1, 1);
   }
   // Ra khỏi vùng tác chiến: tự lái vòng về căn cứ.
   const horiz = Math.hypot(p.pos.x, p.pos.z);
