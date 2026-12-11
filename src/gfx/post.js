@@ -95,7 +95,6 @@ uniform vec2 uHazeA;
 uniform vec2 uHazeB;
 uniform float uHazeW;
 uniform float uHazeK;
-uniform float uNvg;
 varying vec2 vUv;
 
 float lumT(vec3 c) { c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -218,17 +217,6 @@ void main() {
   c = c * uGain + uLift * (1.0 - c);
   vec2 q = vUv - 0.5;
   c *= 1.0 - uVig * dot(q, q) * 1.5;
-  // Kính nhìn đêm: khuếch đại ánh sáng yếu thành màu lục phốt-pho, hạt nhiễu lấm tấm, mép ống kính tối tròn.
-  if (uNvg > 0.001) {
-    float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    float amp = 1.0 - exp(-lum * 7.0);
-    float grain = hash(gl_FragCoord.xy * 0.5 + fract(uTime * 13.0) * 97.0) - 0.5;
-    amp = clamp(amp + grain * 0.16, 0.0, 1.0);
-    vec3 nv = vec3(0.32, 1.0, 0.42) * amp * 0.9 + vec3(0.0, 0.03, 0.0);
-    float tube = 1.0 - smoothstep(0.42, 0.56, length(q * vec2(uAspect, 1.0)) / max(uAspect, 1.0) * 1.15);
-    nv *= 0.25 + 0.75 * tube;
-    c = mix(c, nv, uNvg);
-  }
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   c += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
   gl_FragColor = vec4(c, 1.0);
@@ -285,7 +273,6 @@ export function createPost(renderer) {
     uHazeB: { value: new THREE.Vector2() },
     uHazeW: { value: 0.01 },
     uHazeK: { value: 0 },
-    uNvg: { value: 0 },
   });
   let raysOn = false;
 
@@ -377,8 +364,6 @@ export function createPost(renderer) {
     set sharp(v) { comp.uniforms.uSharp.value = v; },
     /** Nhoè tốc độ 0..1 (khi tăng tốc). */
     set speed(v) { comp.uniforms.uSpeed.value = v; },
-    /** Kính nhìn đêm 0..1. */
-    set nvg(v) { comp.uniforms.uNvg.value = v; },
     /** Chỉnh màu: lift (màu vùng tối), gain (nhân vùng sáng). */
     setGrade(lift, gain) {
       comp.uniforms.uLift.value.set(...lift);

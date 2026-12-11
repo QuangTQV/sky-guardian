@@ -259,9 +259,6 @@ export function createWorld(canvas) {
   scene.add(bolt);
   let boltK = 0;
   let hemiBase = 0.4;
-  /** Kính nhìn đêm: bật / tắt (người chơi), độ hiện đang chuyển dần. */
-  let nvgOn = false;
-  let nvgK = 0;
   function strike(pos) {
     const a = boltGeo.attributes.position.array;
     let x = pos.x;
@@ -541,7 +538,6 @@ export function createWorld(canvas) {
     dawn: { lift: [0.012, 0.006, 0.03], gain: [1.04, 0.99, 0.95] },
     noon: { lift: [0.0, 0.006, 0.016], gain: [1.02, 1.0, 0.97] },
     sunset: { lift: [0.022, 0.004, 0.034], gain: [1.06, 0.97, 0.9] },
-    night: { lift: [0.0, 0.008, 0.03], gain: [0.94, 0.98, 1.08] },
   };
   let preset = null;
   /** wx: thời tiết của trận (weather.js), bỏ trống là trời quang. */
@@ -902,7 +898,6 @@ export function createWorld(canvas) {
       bomb.visible = false;
       current = g;
       setPreset(g.weather?.sky ?? g.story?.m.preset ?? PRESET_NAMES[Math.floor(rnd() * PRESET_NAMES.length)], g.weather);
-      nvgOn = false;
     }
     time += dt;
     U.uTime.value = time;
@@ -1293,6 +1288,34 @@ export function createWorld(canvas) {
     overlayOn = true;
   }
 
+  /**
+   * Đèn hàng hải trên máy bay lúc trời giông tối: quầng sáng giữ cỡ tối thiểu trên màn hình nên thấy được từ xa,
+   * đèn đỏ của địch chớp như đèn chống va chạm. Ban ngày trả về cỡ gốc.
+   */
+  const navTmp = new THREE.Vector3();
+  function navLights(dark) {
+    const blink = Math.sin(time * 6.5) > 0.2 ? 1 : 0.35;
+    for (const o of objects.values()) {
+      // mô hình có thể nằm trong nhóm bọc ngoài: gom đèn một lần rồi nhớ lại
+      if (!o.userData.navLs) {
+        const arr = [];
+        o.traverse((c) => c.userData?.lights && arr.push(...c.userData.lights));
+        o.userData.navLs = arr;
+      }
+      const ls = o.userData.navLs;
+      for (const l of ls) {
+        l.userData.base ??= l.scale.x;
+        if (!dark) {
+          l.scale.setScalar(l.userData.base);
+          continue;
+        }
+        const d = l.getWorldPosition(navTmp).distanceTo(camera.position);
+        const enemyBeacon = l.userData.base > 2;
+        l.scale.setScalar(Math.max(l.userData.base * 2.2, d * 0.012) * (enemyBeacon ? blink : 1));
+      }
+    }
+  }
+
   const sunP = new THREE.Vector3();
   function finishFrame() {
     renderer.info.reset();
@@ -1300,14 +1323,8 @@ export function createWorld(canvas) {
     ocean.follow(camera.position);
     clouds.update(camera.position);
     const wx = current?.weather;
-    const night = wx?.sky === 'night';
-    rain.update(camera.position, frameDt, wx?.rain ?? 0, wx ? { x: Math.cos(wx.windDir) * wx.wind, z: Math.sin(wx.windDir) * wx.wind } : { x: 0, z: 0 }, night ? 0.45 : 1);
-    nvgK += ((nvgOn && current ? 1 : 0) - nvgK) * Math.min(1, frameDt * 6);
-    // có hậu kỳ thì làm trong shader; máy yếu (không hậu kỳ) thì dùng bộ lọc CSS của trình duyệt
-    const viaPost = tier >= 1 && !!post;
-    if (post) post.nvg = viaPost && nvgK > 0.01 ? nvgK : 0;
-    const css = !viaPost && nvgK > 0.5 ? 'grayscale(1) sepia(1) hue-rotate(60deg) saturate(4) brightness(2.6) contrast(1.15)' : '';
-    if (renderer.domElement.style.filter !== css) renderer.domElement.style.filter = css;
+    rain.update(camera.position, frameDt, wx?.rain ?? 0, wx ? { x: Math.cos(wx.windDir) * wx.wind, z: Math.sin(wx.windDir) * wx.wind } : { x: 0, z: 0 });
+    navLights((wx?.dim ?? 0) > 0.5);
     // bóng đổ chỉ cần quanh máy bay người chơi
     const focus = playerModel ? playerModel.position : camera.position;
     sun.target.position.copy(focus);
@@ -1472,9 +1489,6 @@ export function createWorld(canvas) {
     get sceneKind() { return kc?.kind ?? null; },
     /** Độ chói của chớp sáng hạt nhân 0..1 (main.js vẽ lớp trắng phủ màn hình). */
     get flash() { return nuke.flash; },
-    /** Kính nhìn đêm. */
-    get nvg() { return nvgOn; },
-    setNvg(on) { nvgOn = !!on; },
     islands,
   };
 }

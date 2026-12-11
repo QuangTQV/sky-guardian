@@ -11,7 +11,7 @@ export const INTRO_S = 4.5;
 const CMD = 'Chỉ huy';
 
 /**
- * Mỗi nhiệm vụ: name, place (thời điểm, nơi chốn), preset (bầu trời: dawn | noon | sunset | night),
+ * Mỗi nhiệm vụ: name, place (thời điểm, nơi chốn), preset (bầu trời: dawn | noon | sunset),
  * weather (thời tiết, weather.js: clear | cloudy | rain | storm; bỏ trống là trời quang), brief (cốt truyện),
  * goals (mục tiêu ngắn), waves (đợt; radio = các câu bộ đàm [người nói, câu, giây trễ]), stars (2 thử thách thêm).
  */
@@ -58,12 +58,12 @@ export const MISSIONS = [
   {
     id: 'm4',
     name: 'Con mắt trên trời',
-    place: 'Nửa đêm · ngoài khơi phía đông',
-    preset: 'night',
+    place: 'Hoàng hôn · ngoài khơi phía đông',
+    preset: 'sunset',
     brief: 'Đòn đánh căn cứ được chỉ đường bởi một máy bay cảnh báo sớm bay vòng ngoài khơi. Còn nó thì địch còn nhìn thấy mọi thứ ta làm. Bay ra, xuyên qua hộ tống và hạ nó trước khi nó tháo chạy.',
     goals: ['Hạ máy bay cảnh báo sớm trước khi nó tháo chạy'],
     waves: [
-      { type: 'awacs', awacs: 1, escorts: 2, drones: 1, radio: [[CMD, 'Máy bay radar đã bật tín hiệu. Nó sẽ chạy khi thấy bạn, đừng chần chừ.', 0.5], [CMD, 'Trời tối đen. Bật kính nhìn đêm nếu cần.', 6]] },
+      { type: 'awacs', awacs: 1, escorts: 2, drones: 1, radio: [[CMD, 'Máy bay radar đã bật tín hiệu. Nó sẽ chạy khi thấy bạn, đừng chần chừ.', 0.5]] },
     ],
     stars: [{ kind: 'time', n: 180 }, { kind: 'hp', n: 60 }],
   },

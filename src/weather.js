@@ -4,7 +4,7 @@
 // game.js dùng gió giật để xô máy bay người chơi và lên lịch sét; world.js vẽ; audio.js phát tiếng mưa, sấm.
 
 /** Các thời điểm trong ngày (khớp tên preset bầu trời ở gfx/sky.js). */
-export const SKIES = ['dawn', 'noon', 'sunset', 'night'];
+export const SKIES = ['dawn', 'noon', 'sunset'];
 
 /**
  * Các kiểu thời tiết.
@@ -31,10 +31,9 @@ export function pickWeather(rng) {
   return 'clear';
 }
 
-/** Chọn thời điểm ngẫu nhiên (đêm hiếm hơn: 1/7). */
+/** Chọn thời điểm ngẫu nhiên. Không có cảnh đêm: tối quá thì khó nhìn máy bay. */
 export function pickSky(rng) {
-  const x = rng();
-  return x < 2 / 7 ? 'dawn' : x < 4 / 7 ? 'noon' : x < 6 / 7 ? 'sunset' : 'night';
+  return SKIES[Math.floor(rng() * SKIES.length)];
 }
 
 /**

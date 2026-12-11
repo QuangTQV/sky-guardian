@@ -19,17 +19,17 @@ test('thời tiết ngẫu nhiên: trời quang hay gặp nhất, giông bão hi
   assert.ok(n.clear > n.cloudy && n.cloudy > n.storm);
 });
 
-test('nhiệm vụ chiến dịch quyết định bầu trời và thời tiết; preset và weather đều hợp lệ', () => {
+test('nhiệm vụ chiến dịch quyết định bầu trời và thời tiết; preset và weather đều hợp lệ, không có cảnh đêm', () => {
   for (const m of MISSIONS) {
     assert.ok(SKIES.includes(m.preset), m.id);
     if (m.weather) assert.ok(WEATHER[m.weather], m.id);
   }
   const storm = MISSIONS.findIndex((m) => m.weather === 'storm');
-  const night = MISSIONS.findIndex((m) => m.preset === 'night');
-  assert.ok(storm >= 0 && night >= 0);
+  assert.ok(storm >= 0);
   assert.equal(createGame({ story: storm, seed: 1 }).weather.kind, 'storm');
-  assert.equal(createGame({ story: night, seed: 1 }).weather.sky, 'night');
   assert.equal(createGame({ story: 0, seed: 1 }).weather.kind, 'clear');
+  for (let i = 0; i < 50; i++) assert.ok(SKIES.includes(createGame({ seed: i }).weather.sky));
+  assert.ok(!SKIES.includes('night'));
 });
 
 test('gió giật: trong giới hạn, giông mạnh hơn trời quang, cùng thời điểm thì như nhau', () => {

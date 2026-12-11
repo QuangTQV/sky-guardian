@@ -509,11 +509,6 @@ export function createAudio() {
       noise({ buf: 'brown', dur: 3.5, vol: 1.0, freq: 160, at: s.at + 0.9, attack: 0.6, to });
       tone(38, { dur: 2.5, vol: 0.6, type: 'sine', slide: -10, at: s.at + 0.1, attack: 0.2, to });
     },
-    nvg(e) {
-      // bật kính nhìn đêm: tiếng tách công tắc rồi tiếng rít cao của ống tăng sáng
-      tone(1800, { dur: 0.02, vol: 0.08, type: 'square' });
-      if (e.on) tone(9000, { dur: 0.9, vol: 0.012, type: 'sine', slide: 3500, at: 0.03, attack: 0.3 });
-    },
   };
 
   /**

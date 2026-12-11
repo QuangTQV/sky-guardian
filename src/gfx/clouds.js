@@ -331,10 +331,10 @@ export function createClouds(U, { count = 38, puffs = 20, radius = 7500, seed = 
     // Bóng mây rõ khi nắng cao, mờ dần lúc mặt trời gần chân trời.
     CLOUD_SHADOW.uCloudSun.value.copy(sun);
     CLOUD_SHADOW.uCloudShadow.value = 0.55 * Math.min(1, Math.max(0, (sun.y - 0.08) * 3));
-    // đêm trăng / trời giông: mây tối đi nhiều (ánh trăng yếu, mây dày chặn sáng)
+    // trời giông, chạng vạng: mây tối đi (mây dày chặn sáng)
     const dark = U.uNight?.value ?? 0;
-    uni.uSunCol.value.copy(U.uSunColor.value).lerp(new THREE.Color(1, 1, 1), 0.35).multiplyScalar(1.15 * (1 - dark * 0.75));
-    uni.uSkyAmb.value.copy(U.uTop.value).lerp(U.uHorizon.value, 0.55).multiplyScalar(0.95 * (1 - dark * 0.35));
+    uni.uSunCol.value.copy(U.uSunColor.value).lerp(new THREE.Color(1, 1, 1), 0.35).multiplyScalar(1.15 * (1 - dark * 0.5));
+    uni.uSkyAmb.value.copy(U.uTop.value).lerp(U.uHorizon.value, 0.55).multiplyScalar(0.95 * (1 - dark * 0.2));
     uni.uSeaAmb.value.copy(U.uHorizon.value).lerp(U.uGround.value, 0.6).multiplyScalar(0.42);
     fill();
   }

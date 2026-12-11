@@ -269,8 +269,6 @@ kbd {
 .perk-card:nth-child(4) { animation-delay: 0.18s; }
 .hud-btn.view { right: calc(max(10px, env(safe-area-inset-right)) + 52px); font-size: 16px; }
 .hud-btn.view[aria-pressed='true'] { background: rgba(125, 255, 180, 0.35); }
-.hud-btn.nvg { right: calc(max(10px, env(safe-area-inset-right)) + 94px); font-size: 13px; font-weight: 800; letter-spacing: 0.5px; }
-.hud-btn.nvg[aria-pressed='true'] { background: rgba(90, 255, 120, 0.45); color: #04210c; }
 .daily[aria-pressed='true'] { background: #facc15; color: #1e293b; }
 .daily-info { margin: 0; font-size: 12px; color: #fde68a; min-height: 1em; }
 .perk-card {
