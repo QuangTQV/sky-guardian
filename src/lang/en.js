@@ -20,6 +20,8 @@ export const EN = {
   'Tự động': 'Auto',
   'Trình duyệt đã tạm thu hồi đồ hoạ và chưa trả lại.': 'The browser has taken the graphics away and has not given them back yet.',
   'Tải lại trang': 'Reload page',
+  'Trình duyệt đang chỉ cho {hz} Hz nên game chạy tối đa {hz} FPS. Điện thoại thường giới hạn trình duyệt ở 60 Hz: đặt tần số quét màn hình cố định ở mức cao nhất (không để Tự động / Thích ứng), tắt Tiết kiệm pin; máy chơi game (ROG, RedMagic…) thì thêm Chrome vào ứng dụng chơi game và chọn tần số quét cao.': 'Your browser is only given {hz} Hz, so the game runs at most {hz} FPS. Phones often limit browsers to 60 Hz: set the screen refresh rate to the highest fixed value (not Auto / Adaptive) and turn off battery saver; on gaming phones (ROG, RedMagic…) add Chrome to the game app and pick a high refresh rate.',
+  'màn hình {hz} Hz': 'screen {hz} Hz',
   'Chuẩn bị cất cánh…': 'Preparing for takeoff…',
   'Quần đảo Lam Hải': 'Lam Hai Archipelago',
   'Đảo đồi nhiệt đới, rừng dừa ven bờ, nước biển xanh ngọc.': 'Tropical hill islands, coconut palms along the shore, turquoise sea.',

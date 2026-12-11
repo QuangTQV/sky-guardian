@@ -473,7 +473,8 @@ export function createCockpit() {
 
   // Khung kính chắn gió (cung phía trước), hai thanh ray kính dọc thân, ba gương chiếu hậu trên cung kính,
   // tay kéo thoát hiểm sọc vàng đen giữa hai chân.
-  const bow = new THREE.TorusGeometry(0.95, 0.024, 10, 64, Math.PI);
+  // khung mảnh (ống 1,6 cm ở cự ly ~1 m): đủ thấy là kính có khung, không che tầm nhìn phía trước
+  const bow = new THREE.TorusGeometry(0.95, 0.016, 10, 64, Math.PI);
   bow.scale(1, 0.85, 1);
   bow.translate(0, -0.3, -1.15);
   const rails = [-1, 1].map((sd) => new THREE.CylinderGeometry(0.03, 0.03, 1.9, 10).rotateX(Math.PI / 2).translate(sd * 0.6, -0.31, -0.25));

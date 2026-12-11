@@ -56,9 +56,17 @@ void main() {
   // Chống lặp vân: uốn toạ độ mỗi lớp theo nhiễu tần thấp (vệt sóng cong, không còn hàng thẳng lặp lại)
   // và cho biên độ từng lớp mạnh yếu theo vùng.
   vec2 warp = vec2(texture2D(uNoise, p / 1300.0).r, texture2D(uNoise, p / 1300.0 + vec2(0.37, 0.61)).r) - 0.5;
+#ifdef LITE
+  // bản nhẹ cho điện thoại (mức Tiết kiệm): lớp uốn thứ hai và biên độ theo vùng suy ra từ lớp uốn chính,
+  // bớt 4 lần đọc hoạ tiết trên mỗi điểm ảnh của cả mặt biển
+  vec2 warp2 = vec2(warp.y, -warp.x) * 0.8;
+  float a3 = 0.9 + warp.x * 0.9;
+  float a4 = 0.9 - warp.y * 1.1;
+#else
   vec2 warp2 = vec2(texture2D(uNoise, p / 420.0 + vec2(0.13, 0.29)).r, texture2D(uNoise, p / 420.0 + vec2(0.71, 0.05)).r) - 0.5;
   float a3 = mix(0.45, 1.35, texture2D(uNoise, p / 610.0 + vec2(0.5, 0.2)).r);
   float a4 = mix(0.35, 1.45, texture2D(uNoise, p / 230.0 + vec2(0.1, 0.8)).r);
+#endif
   vec3 n = wave(p / 260.0 + warp * 0.35 + vec2(uTime * 0.008, uTime * 0.005)) * w1
          + wave(p2 / 95.0 + warp * 0.8 + warp2 * 0.25 + vec2(-uTime * 0.011, uTime * 0.014)) * 0.8 * w2
          + wave(p3 / 33.0 + warp * 1.6 + warp2 * 0.7 + vec2(uTime * 0.019, -uTime * 0.016)) * 0.55 * w3 * a3
@@ -66,7 +74,11 @@ void main() {
   float detail = clamp(w1 * 0.4 + w2 * 0.35 + w3 * 0.25, 0.08, 1.0);
   // Vùng gió mạnh/yếu trôi chậm trên mặt biển: sóng lăn tăn nhiều ít khác nhau, phá vẻ đều đặn.
   float gust = texture2D(uNoise, p / 5200.0 + vec2(uTime * 0.0012, uTime * 0.0007)).r;
+#ifdef LITE
+  gust = smoothstep(0.25, 0.75, gust * 0.7 + (warp.x + 0.5) * 0.3);
+#else
   gust = smoothstep(0.25, 0.75, gust * 0.7 + texture2D(uNoise, p / 1700.0 - vec2(uTime * 0.002, 0.0)).r * 0.3);
+#endif
   n.xz *= mix(0.55, 1.35, gust);
   // các lớp mờ hết (rất xa) thì mặt biển phẳng, không chia cho 0
   n.y = max(n.y, 0.6 * (w1 + w2 * 0.8 + w3 * 0.55 + w4 * 0.3) + 1.0);
@@ -150,6 +162,13 @@ export function createOcean(U, islands) {
         const it = islands[i];
         list[i].set(it?.x ?? 0, it?.z ?? 0, it?.r ?? 0, 0);
       }
+    },
+    /** Bản nhẹ cho điện thoại (mức Tiết kiệm trở xuống): bớt lần đọc hoạ tiết, nhìn gần như cũ. */
+    setLite(on) {
+      if (!!mat.defines.LITE === on) return;
+      if (on) mat.defines.LITE = 1;
+      else delete mat.defines.LITE;
+      mat.needsUpdate = true;
     },
     setColors(deep, shallow) {
 

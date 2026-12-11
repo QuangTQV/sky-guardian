@@ -572,6 +572,7 @@ export function createWorld(canvas) {
   function setQuality(t) {
     tier = post ? t : 0;
     sun.castShadow = tier >= 1;
+    ocean.setLite(tier <= 1);
     const size = tier >= 3 ? 4096 : tier >= 2 ? 2048 : 1024;
     if (sun.shadow.mapSize.x !== size) {
       sun.shadow.mapSize.set(size, size);
@@ -1351,7 +1352,10 @@ export function createWorld(canvas) {
     const k = Math.min(1, dt * 3);
     // Hạ cánh: cúi nhìn qua mũi máy bay xuống đường băng / boong tàu (đích nằm ngay dưới mũi).
     const down = g.landing && g.landing.phase !== 'done' ? -0.13 : 0;
-    lookPitch += (down - lookPitch) * k;
+    // Màn hình rộng mà thấp (điện thoại cầm ngang ~2,2:1): ngẩng nhìn lên vài độ, như phi công nhìn hơi cao hơn mũi,
+    // để táp-lô không chiếm nửa màn hình. Tâm ngắm, kính HUD và cảnh cùng dịch theo nên vẫn khớp nhau.
+    const up = THREE.MathUtils.degToRad(Math.min(7, Math.max(0, (camera.aspect - 1.5) * 8)));
+    lookPitch += (down + up - lookPitch) * k;
     headE.set(lookPitch, 0, 0);
     head.setFromEuler(headE);
     camera.quaternion.copy(playerModel.quaternion).multiply(head);

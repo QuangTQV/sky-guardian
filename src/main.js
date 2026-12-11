@@ -174,7 +174,8 @@ function resize() {
   W = window.innerWidth;
   H = window.innerHeight;
   world.resize(W, H);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  // HUD vẽ lại mỗi khung: điện thoại 2x đã đủ nét chữ, đỡ một lớp toàn màn hình rất lớn phải vẽ và ghép
+  const dpr = Math.min(window.devicePixelRatio || 1, touchDevice ? 2 : 2.5);
   hudCanvas.width = Math.round(W * dpr);
   hudCanvas.height = Math.round(H * dpr);
   hud.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -399,7 +400,14 @@ function applyGfx() {
   if (gfx === 'ultra') set(3, 1.5, 1.5);
   else if (gfx === 'high') set(2, 1, 1);
   else if (gfx === 'low') set(1, 0.8, 0.8);
-  else if (coarse) set(1, 1, 1);
+  else if (coarse) {
+    // Điện thoại: giữ khoảng 1 triệu điểm ảnh (màn 2400×1080 ở mật độ 2x là 1,4 triệu). Mắt khó thấy khác trên màn
+    // nhỏ mật độ cao (bộ làm nét bù lại), nhưng GPU bớt ~30% việc, đỡ nóng máy và hao pin khi chơi lâu.
+    // theo kích thước màn hình (không đổi khi xoay, không phụ thuộc thanh địa chỉ đang hiện hay ẩn)
+    const px = Math.min(screen.width * screen.height, innerWidth * innerHeight * 1.3) * Math.min(devicePixelRatio || 1, 2) ** 2;
+    const s = Math.min(1, Math.max(0.7, Math.sqrt(1.0e6 / px)));
+    set(1, s, s);
+  }
   else set(3, 1.25, 1.5);
   if (res !== 'auto') set(world.tier, Number(res), Number(res));
 }
@@ -430,7 +438,7 @@ function tuneQuality(raw) {
     const s = world.stats();
     fpsBox.textContent = fpsDev
       ? `${Math.round(1000 / ms)} FPS (mục tiêu ${Math.round(pacer.target())}, màn hình ${pacer.hz} Hz) · tier ${s.tier} · ${Math.round(s.scale * 100)}% · ${s.calls} draw calls · ${Math.round(s.triangles / 1000)}k tris`
-      : `${Math.round(1000 / ms)} FPS · ${t(TIER_NAME[s.tier])} · ${Math.round(s.scale * 100)}%`;
+      : `${Math.round(1000 / ms)} FPS · ${t('màn hình {hz} Hz', { hz: pacer.hz })} · ${t(TIER_NAME[s.tier])} · ${Math.round(s.scale * 100)}%`;
   }
   quality.frames = 0;
   quality.time = 0;
@@ -598,12 +606,21 @@ installBtn.addEventListener('click', async () => {
 });
 
 let settleUntil = 0;
+let menuNextAt = 0;
 const warmMsg = $('warmMsg');
 function loop(now) {
   // Giới hạn FPS khi mức chọn thấp hơn tần số quét: bỏ qua khung này, đợi lượt sau.
   if (!pacer.tick(now, !document.hidden)) {
     requestAnimationFrame(loop);
     return;
+  }
+  // Điện thoại ở màn chọn máy bay / tạm dừng: 30 khung mỗi giây là đủ (cảnh quay chậm), đỡ nóng máy lúc ngồi chọn.
+  if (touchDevice && (!game || paused)) {
+    if (now < menuNextAt) {
+      requestAnimationFrame(loop);
+      return;
+    }
+    menuNextAt = Math.max(menuNextAt + 1000 / 30, now - 1000 / 30);
   }
   const raw = (now - last) / 1000;
   const dtReal = Math.min(raw, 0.05);
@@ -612,7 +629,8 @@ function loop(now) {
   // kẻo vừa vào trận đã bị hạ độ phân giải
   if (world.warming) settleUntil = now + 1500;
   warmMsg.classList.toggle('hidden', !(game && world.warming));
-  if (now >= settleUntil) tuneQuality(raw);
+  // chỉ đo khi đang bay (menu trên điện thoại cố ý chạy 30 khung)
+  if (now >= settleUntil && game && !paused) tuneQuality(raw);
   // Chậm thời gian một chút sau cú hạ đẹp (tên lửa, át chủ bài, chiếc cuối đợt).
   const dt = now < slowUntil ? dtReal * 0.35 : dtReal;
   // trận vừa tạo, shader còn đang biên dịch: chưa chạy đồng hồ trận
@@ -945,6 +963,12 @@ function syncSettings() {
   for (const b of document.querySelectorAll('[data-res]')) b.setAttribute('aria-pressed', String(b.dataset.res === res));
   for (const b of document.querySelectorAll('[data-fpsv]')) b.setAttribute('aria-pressed', String(b.dataset.fpsv === fpsPick));
   $('gfxNote').textContent = t(GFX_NOTE[gfx]);
+  // Trình duyệt chỉ gọi vẽ theo tần số quét hệ điều hành cấp cho nó; nhiều điện thoại (máy chơi game 144-185 Hz cũng
+  // vậy) chỉ cho trình duyệt 60 Hz, trang web không xin thêm được. Báo rõ để người chơi khỏi tưởng game giới hạn.
+  const want = fpsPick === 'auto' ? 0 : Number(fpsPick);
+  $('fpsNote').textContent = want > 60 && pacer.hz && pacer.hz < want - 5
+    ? t('Trình duyệt đang chỉ cho {hz} Hz nên game chạy tối đa {hz} FPS. Điện thoại thường giới hạn trình duyệt ở 60 Hz: đặt tần số quét màn hình cố định ở mức cao nhất (không để Tự động / Thích ứng), tắt Tiết kiệm pin; máy chơi game (ROG, RedMagic…) thì thêm Chrome vào ứng dụng chơi game và chọn tần số quét cao.', { hz: pacer.hz })
+    : '';
   for (const b of document.querySelectorAll('[data-showfps]')) {
     b.setAttribute('aria-pressed', String(showFps));
     b.textContent = t('Hiện FPS: {v}', { v: t(showFps ? 'Bật' : 'Tắt') });
@@ -1053,7 +1077,7 @@ for (const b of document.querySelectorAll('[data-gyro]')) {
     syncSettings();
   });
 }
-$('settingsBtn').addEventListener('click', () => show('settings'));
+$('settingsBtn').addEventListener('click', () => (syncSettings(), show('settings')));
 $('settingsBack').addEventListener('click', () => (renderCard(), show('start')));
 $('tutorialBtn').addEventListener('click', () => {
   localStorage.removeItem(TUTORIAL_KEY);

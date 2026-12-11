@@ -62,3 +62,21 @@ test('màn hình xoay sau khi lấy tư thế giữa: lấy lại tư thế gi�
     globalThis.screen = prev.screen;
   }
 });
+
+test('xoay vô lăng không làm đổi góc lên xuống, và góc rẽ đúng bằng góc xoay', () => {
+  // cầm ngang (màn hình xoay 90°), ngửa 45°; tìm beta/gamma cho từng góc xoay vô lăng bằng cách quét
+  const find = (phi) => {
+    let best = null;
+    for (let b = -60; b <= 60; b += 0.25) for (let g = -89; g <= -1; g += 0.25) {
+      const s = screenGravity(b, g, 90);
+      const th = Math.PI / 4, p = (phi * Math.PI) / 180;
+      const e = Math.hypot(s.x - Math.sin(p) * Math.cos(th), s.y + Math.cos(p) * Math.cos(th), s.z + Math.sin(th));
+      if (!best || e < best.e) best = { b, g, e };
+    }
+    return tiltAngles(best.b, best.g, 90);
+  };
+  const straight = find(0);
+  const turned = find(40);
+  assert.ok(Math.abs(turned.pitch - straight.pitch) < 1.5, `${turned.pitch} vs ${straight.pitch}`);
+  assert.ok(Math.abs(turned.roll - 40) < 1.5, String(turned.roll));
+});

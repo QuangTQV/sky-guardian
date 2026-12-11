@@ -26,12 +26,21 @@ export function screenGravity(beta, gamma, screenAngle) {
   return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a), z };
 }
 
-/** Góc lái (độ): roll như xoay vô lăng, pitch như kéo tay cầm về phía mình. */
+/**
+ * Góc lái (độ), hai trục tách hẳn nhau:
+ * - roll: xoay máy như vô lăng = quay quanh trục vuông góc màn hình = góc của trọng lực trong mặt phẳng màn hình.
+ * - pitch: ngả màn hình ra sau / dựng lên = góc giữa trọng lực và mặt phẳng màn hình. Xoay vô lăng không đổi góc này.
+ * (Trước đây pitch = atan2(-z, -y): đang rẽ 45° thì tự đọc thành chúi mũi ~10°, đúng lúc cần kéo lên để vòng;
+ * roll = asin(x) thì chỉ được ~2/3 góc xoay thật khi cầm ngửa 45°.)
+ */
 export function tiltAngles(beta, gamma, screenAngle) {
   const s = screenGravity(beta, gamma, screenAngle);
+  const inPlane = Math.hypot(s.x, s.y);
   return {
-    roll: Math.asin(Math.max(-1, Math.min(1, s.x))) * r2d,
-    pitch: Math.atan2(-s.z, -s.y) * r2d,
+    roll: Math.atan2(s.x, -s.y) * r2d,
+    pitch: Math.atan2(-s.z, inPlane) * r2d,
+    // gần nằm phẳng (màn hình ngửa lên trời) thì hướng trọng lực trong mặt màn hình không còn đáng tin
+    rollSure: Math.min(1, inPlane / 0.35),
   };
 }
 
@@ -55,10 +64,13 @@ export function createInput() {
   const keys = new Set();
   const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
 
-  const shape = (deg) => {
-    const m = Math.max(0, Math.abs(deg) - DEADZONE);
-    return Math.max(-1, Math.min(1, (Math.sign(deg) * m) / (maxDeg - DEADZONE)));
+  // Sau vùng chết: đường cong mềm ở giữa (nghiêng nhẹ để chỉnh tinh, như cần lái thật có độ "expo"), mạnh dần ra mép.
+  const shape = (deg, range = maxDeg) => {
+    const m = Math.min(1, Math.max(0, Math.abs(deg) - DEADZONE) / (range - DEADZONE));
+    return Math.sign(deg) * m * (0.55 + 0.45 * m);
   };
+  // Cổ tay gập lên xuống được ít hơn xoay vô lăng: trục lên xuống đạt hết cần ở góc nhỏ hơn.
+  const PITCH_RANGE = 0.8;
 
   window.addEventListener('deviceorientation', (e) => {
     if (e.beta == null || e.gamma == null) return;
@@ -82,11 +94,14 @@ export function createInput() {
       if (recent.length < 4) return;
       calibrate();
     }
-    filt.roll += (a.roll - base.roll - filt.roll) * 0.5;
+    let dr = a.roll - base.roll;
+    if (dr > 180) dr -= 360;
+    else if (dr < -180) dr += 360;
+    filt.roll += (dr * a.rollSure - filt.roll) * 0.5;
     filt.pitch += (a.pitch - base.pitch - filt.pitch) * 0.5;
     tilt.x = shape(filt.roll);
     // Mặc định: nghiêng mép trên về phía mình (kéo tay cầm) thì ngóc mũi lên.
-    tilt.y = shape(-filt.pitch) * (invert ? -1 : 1);
+    tilt.y = shape(-filt.pitch, maxDeg * PITCH_RANGE) * (invert ? -1 : 1);
   });
 
   window.addEventListener('keydown', (e) => {
