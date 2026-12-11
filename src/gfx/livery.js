@@ -26,8 +26,9 @@ export const LIVERY = {
   su35: { pattern: 1, c: ['#91a3b1', '#617587'], under: '#b6c3cc', scale: 3, rough: 0.5 },
   // Rafale: xám xanh sẫm một màu
   rafale: { pattern: 0, c: ['#6d757c'], under: '#7a8288', rough: 0.5 },
-  // F-22: hai tông xám mờ kiểu "ghost", sơn có ánh kim nhẹ
-  f22: { pattern: 1, c: ['#7d8489', '#686f74'], under: '#7d8489', scale: 3.2, metal: 0.2, rough: 0.48, soft: 1 },
+  // F-22: hai tông xám sẫm kiểu "ghost", mép mềm; lớp phủ có ánh bạc kim loại dưới nắng, loang nhẹ, đường mép tấm
+  // trét vật liệu hấp thụ radar sáng hơn (mảnh hơn F-35)
+  f22: { pattern: 1, c: ['#6a7176', '#575d62'], under: '#666c71', scale: 3.2, metal: 0.38, rough: 0.52, soft: 1, ram: 0.55, tape: 0.5 },
   // F-35: xám sẫm một màu (FS 36170), lớp phủ hấp thụ radar
   // lớp phủ có hạt kim loại: rất mờ nhưng hơi ánh kim dưới nắng (không bóng kiểu nhựa); băng che mép tấm răng cưa
   f35: { pattern: 0, c: ['#5a6064'], under: '#5f6468', rough: 0.6, metal: 0.3, ram: 1, tape: 1 },
