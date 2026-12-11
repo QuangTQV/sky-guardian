@@ -184,6 +184,22 @@ export function createWorld(canvas) {
     }
     islandInfo.push({ x: isl.x, z: isl.z, r: isl.R });
   }
+  // Mặt đất nhận bóng (đảo, căn cứ): bóng đổ chỉ phủ ô ±16 m quanh máy bay người chơi, nên chỉ bật nhận bóng cho
+  // khối nào chạm ô đó; khối ở xa khỏi phải lấy mẫu bản đồ bóng trên từng điểm ảnh mà hình ảnh y hệt.
+  const shadowGround = [];
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => o.isMesh && o.receiveShadow && shadowGround.push(o));
+  const groundSpheres = shadowGround.map((o) => {
+    o.geometry.computeBoundingSphere();
+    return o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);
+  });
+  const shSphere = new THREE.Sphere();
+  function shadowReceivers(focus) {
+    // ô bóng 32 × 32 m, sâu 200 m theo hướng nắng: một quả cầu bao ngoài là đủ để xét chạm
+    shSphere.center.copy(focus).addScaledVector(U.uSunDir.value, -60);
+    shSphere.radius = 110;
+    for (let i = 0; i < shadowGround.length; i++) shadowGround[i].receiveShadow = groundSpheres[i].intersectsSphere(shSphere);
+  }
   const trees = forest(treeSites, { count: 6000 });
   scene.add(trees);
   // thành phố cảng của địch (hư cấu) và hiệu ứng vụ nổ hạt nhân của nhiệm vụ "Mặt trời thứ hai"
@@ -1340,6 +1356,7 @@ export function createWorld(canvas) {
     // bóng đổ chỉ cần quanh máy bay người chơi
     const focus = playerModel ? playerModel.position : camera.position;
     sun.target.position.copy(focus);
+    shadowReceivers(focus);
     sun.position.copy(focus).addScaledVector(U.uSunDir.value, 100);
     for (const t of trails) t.update(camera, smoke.uLight.value);
     trees.userData.lod(camera.position);
@@ -1502,5 +1519,7 @@ export function createWorld(canvas) {
     /** Độ chói của chớp sáng hạt nhân 0..1 (main.js vẽ lớp trắng phủ màn hình). */
     get flash() { return nuke.flash; },
     islands,
+    /** Chỉ để đo đạc (?debug): truy cập các thành phần cảnh. */
+    get dbg() { return { scene, post, clouds, renderer, camera, trees, ocean, sky, city, rain, objects, playerModel, smoke, fire, U, TU: TERRAIN_U }; },
   };
 }

@@ -226,15 +226,21 @@ void main() {
   if (uSpeed > 0.01) {
     vec2 dir = (vUv - 0.5);
     float edge = smoothstep(0.12, 0.5, length(dir * vec2(uAspect, 1.0)) / uAspect * 1.2);
-    vec3 acc = c;
-    for (int i = 1; i <= 6; i++) acc += texture2D(tScene, vUv - dir * float(i) * 0.012 * uSpeed).rgb;
-    c = mix(c, acc / 7.0, edge * uSpeed);
+    // giữa màn hình không nhoè: bỏ qua 6 lần lấy mẫu (kết quả như nhau)
+    if (edge * uSpeed > 0.002) {
+      vec3 acc = c;
+      for (int i = 1; i <= 6; i++) acc += texture2D(tScene, vUv - dir * float(i) * 0.012 * uSpeed).rgb;
+      c = mix(c, acc / 7.0, edge * uSpeed);
+    }
   }
   // Lệch màu ống kính rất nhẹ ở góc màn hình.
   vec2 cq = vUv - 0.5;
   float ca = dot(cq, cq) * 0.012;
-  c.r = mix(c.r, texture2D(tScene, vUv - cq * ca).r, 0.6);
-  c.b = mix(c.b, texture2D(tScene, vUv + cq * ca).b, 0.6);
+  // độ lệch dưới 1/4 điểm ảnh (gần hết vùng giữa màn hình) thì không thấy được: bỏ qua 2 lần lấy mẫu
+  if (length(cq * ca / uTexel) > 0.25) {
+    c.r = mix(c.r, texture2D(tScene, vUv - cq * ca).r, 0.6);
+    c.b = mix(c.b, texture2D(tScene, vUv + cq * ca).b, 0.6);
+  }
   if (uRays > 0.001) c += texture2D(tRays, vUv).rgb * uRays;
   vec3 b = texture2D(tB0, vUv).rgb * 0.45 + texture2D(tB1, vUv).rgb * 0.7 + texture2D(tB2, vUv).rgb * 1.0;
   c += b * uBloom;

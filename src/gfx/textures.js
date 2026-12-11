@@ -79,7 +79,8 @@ let normalCache = null;
 export function panelNormal() {
   if (normalCache) return normalCache;
   const hc = canvas(SIZE * RES);
-  const x = hc.getContext('2d');
+  // đọc lại điểm ảnh ngay sau khi vẽ (heightToNormal): giữ canvas trên CPU để không bắt GPU dừng chờ
+  const x = hc.getContext('2d', { willReadFrequently: true });
   x.scale(RES, RES);
   x.fillStyle = '#fff';
   x.fillRect(0, 0, SIZE, SIZE);
