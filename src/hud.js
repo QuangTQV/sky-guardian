@@ -6,6 +6,7 @@ import { add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
 import { t } from './i18n.js';
 import { guidance } from './landing.js';
+import { clockTo, objectives } from './objectives.js';
 
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
@@ -96,6 +97,9 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   ctx.textAlign = 'left';
   ctx.fillText(`${Math.round(p.pos.y)} m`, aim.x + 46 * k, aim.y);
 
+  // Nhiệm vụ của đợt: việc cần làm, thứ cần bảo vệ, mục tiêu chính.
+  const obj = objectives(g);
+  const pulse = 0.5 + 0.5 * Math.sin(g.t * 6);
   // Đánh dấu địch.
   const v = fwdOf(p);
   for (const e of g.enemies) {
@@ -105,10 +109,27 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
     const lockT = p.lock.target === e;
     const col = enemyColor(e);
     if (!on) {
-      edgeArrow(ctx, s, w, h, col, k);
+      // mục tiêu chính vẽ riêng (mũi tên lớn có khoảng cách) ở cuối
+      if (e !== obj.primary) edgeArrow(ctx, s, w, h, col, k);
       continue;
     }
     const r = Math.max(10 * k, Math.min((e.ship ? 70 : 40) * k, (MARK[e.kind] ?? 9000) / d));
+    if (e === obj.primary) {
+      // mục tiêu chính: vòng vàng nhấp nháy và nhãn MỤC TIÊU phía trên
+      ctx.strokeStyle = GOLD;
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.5 + 0.5 * pulse;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r + (10 + pulse * 6) * k, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (!(lockT && p.lock.locked) && !e.man) {
+        ctx.fillStyle = GOLD;
+        ctx.font = `900 ${11 * k}px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(t('▼ MỤC TIÊU'), s.x, s.y - r - 22 * k);
+      }
+    }
     ctx.strokeStyle = col;
     ctx.lineWidth = 1.8;
     bracket(ctx, s.x, s.y, r);
@@ -145,6 +166,29 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
         ctx.stroke();
       }
     }
+  }
+  // Thứ cần bảo vệ (căn cứ, đầu cầu quân ta): thoi xanh có thanh máu; ngoài màn hình thì mũi tên xanh kèm khoảng cách.
+  for (const pr of obj.protect) {
+    const s = project(pr.pos, w, h);
+    const d = Math.hypot(pr.pos.x - p.pos.x, pr.pos.z - p.pos.z);
+    const off = s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h;
+    if (off) {
+      const at = edgeArrow(ctx, s, w, h, '#38bdf8', k, true);
+      edgeLabel(ctx, at, w, h, k, '#7dd3fc', `🛡 ${(d / 1000).toFixed(1)} km`);
+      continue;
+    }
+    if (pr.label === 'QUÂN TA') continue; // đầu cầu đã có dấu riêng bên dưới
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    diamond(ctx, s.x, s.y, 11 * k);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.fillRect(s.x - 22 * k, s.y + 16 * k, 44 * k, 3.5 * k);
+    ctx.fillStyle = pr.f > 0.5 ? '#38bdf8' : pr.f > 0.25 ? '#facc15' : '#ef4444';
+    ctx.fillRect(s.x - 22 * k, s.y + 16 * k, 44 * k * pr.f, 3.5 * k);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = `700 ${10 * k}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`🛡 ${t(pr.label)} ${(d / 1000).toFixed(1)} km`, s.x, s.y + 30 * k);
   }
   // Khu mục tiêu của nhiệm vụ (đảo địch): hình thoi và khoảng cách, chỉ hướng ở mép màn hình.
   if (g.op && !(g.op.kind === 'escort' && g.op.bombed)) {
@@ -262,7 +306,23 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   }
 
   drawTopBar(ctx, g, w, k);
-  drawRadar(ctx, g, w - 62 * k, 108 * k, 50 * k);
+  drawObjectives(ctx, g, obj, k);
+  drawRadar(ctx, g, w - 62 * k, 108 * k, 50 * k, obj);
+
+  // Mục tiêu chính ngoài màn hình (vẽ sau bảng để không bị che): mũi tên vàng lớn nhấp nháy kèm tên, hướng đồng hồ và khoảng cách.
+  const pe = obj.primary;
+  if (pe) {
+    const s = project(pe.pos, w, h);
+    if (s.behind || s.x < 0 || s.x > w || s.y < 0 || s.y > h) {
+      // tên và hướng đồng hồ đã có trong bảng nhiệm vụ: cạnh mũi tên chỉ ghi khoảng cách cho gọn
+      const d = Math.hypot(pe.pos.x - p.pos.x, pe.pos.z - p.pos.z);
+      ctx.globalAlpha = 0.65 + 0.35 * pulse;
+      const at = edgeArrow(ctx, s, w, h, GOLD, k * 1.5, true);
+      ctx.globalAlpha = 1;
+      edgeLabel(ctx, at, w, h, k, GOLD, `★ ${(d / 1000).toFixed(1)} km`);
+    }
+  }
+
 
   // Cảnh báo.
   const blink = Math.floor(g.t * 4) % 2 === 0;
@@ -521,7 +581,85 @@ function drawTopBar(ctx, g, w, k) {
 }
 
 /** Radar xoay theo hướng bay: mũi máy bay luôn chỉ lên trên. */
-function drawRadar(ctx, g, cx, cy, r) {
+/**
+ * Bảng nhiệm vụ góc trên bên trái (dưới ô máu): ⚔ việc cần đánh, 🛡 thứ cần bảo vệ (✓ khi xong), mẹo ngắn,
+ * dòng cuối chỉ hướng mục tiêu chính theo mặt đồng hồ.
+ */
+function drawObjectives(ctx, g, obj, k) {
+  const p = g.player;
+  const rows = obj.lines.map((l) => {
+    const icon = l.done ? '✓' : l.kind === 'attack' ? '⚔' : l.kind === 'protect' ? '🛡' : '💡';
+    const col = l.done ? '#4ade80' : l.kind === 'attack' ? '#fde68a' : l.kind === 'protect' ? '#7dd3fc' : '#cbd5e1';
+    return { txt: `${icon} ${t(l.text, l.params ?? undefined)}`, col, tip: l.kind === 'tip', done: l.done };
+  });
+  if (obj.primary) {
+    const { clock, d } = clockTo(p, obj.primary.pos);
+    rows.push({ txt: t('➤ {name}: hướng {c} giờ · {dist} km', { name: enemyLabel(obj.primary), c: clock, dist: (d / 1000).toFixed(1) }), col: GOLD, bold: true });
+  }
+  if (!rows.length) return;
+  // dòng dài (thường là mẹo) xuống dòng thay vì bị cắt, giữ trong 284 đơn vị
+  const maxW = 284 * k;
+  const fontOf = (r) => `${r.bold ? 800 : r.tip ? 500 : 700} ${(r.tip ? 9.5 : 10.5) * k}px ${FONT}`;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    ctx.font = fontOf(r);
+    if (ctx.measureText(r.txt).width <= maxW) continue;
+    const words = r.txt.split(' ');
+    let line = '';
+    let j = 0;
+    while (j < words.length && ctx.measureText(`${line} ${words[j]}`.trim()).width <= maxW) line = `${line} ${words[j++]}`.trim();
+    if (!line || j >= words.length) continue;
+    rows.splice(i + 1, 0, { ...r, txt: `   ${words.slice(j).join(' ')}` });
+    r.txt = line;
+  }
+  const x = 12;
+  // ngay dưới dòng cuối của ô máu (dòng lộ radar, biểu tượng nâng cấp, pháo quá tải có thể có hoặc không)
+  const icons = Object.values(g.perks).some((l) => l > 0);
+  const over = g.t < p.overUntil;
+  let last = p.stealth && p.bayUntil > g.t ? 42 : 28;
+  if (icons) last = 52;
+  if (over) last = icons ? 68 : 52;
+  const y0 = 18 + (last + 22) * k;
+  const lh = 15 * k;
+  ctx.textAlign = 'left';
+  let wMax = 0;
+  for (const r of rows) {
+    ctx.font = fontOf(r);
+    wMax = Math.max(wMax, ctx.measureText(r.txt).width);
+  }
+  ctx.fillStyle = 'rgba(10,15,30,0.55)';
+  ctx.beginPath();
+  ctx.roundRect(x, y0 - 10 * k, Math.min(wMax + 16 * k, 300 * k), rows.length * lh + 8 * k, 8);
+  ctx.fill();
+  rows.forEach((r, i) => {
+    ctx.font = fontOf(r);
+    ctx.fillStyle = r.col;
+    ctx.globalAlpha = r.done ? 0.75 : 1;
+    let txt = r.txt;
+    // cắt bớt dòng quá dài trên màn hình hẹp
+    while (ctx.measureText(txt).width > 284 * k && txt.length > 8) txt = txt.slice(0, -2);
+    if (txt !== r.txt) txt = `${txt.trimEnd()}…`;
+    ctx.fillText(txt, x + 8 * k, y0 + i * lh);
+    ctx.globalAlpha = 1;
+  });
+}
+
+/** Nhãn cạnh mũi tên mép màn hình, đẩy vào trong để không tràn khỏi màn hình. */
+function edgeLabel(ctx, at, w, h, k, col, txt) {
+  ctx.font = `800 ${10.5 * k}px ${FONT}`;
+  const tw = ctx.measureText(txt).width;
+  const x = Math.max(8 + tw / 2, Math.min(w - 8 - tw / 2, at.x - Math.cos(at.a) * 28 * k));
+  const y = Math.max(14 * k, Math.min(h - 14 * k, at.y - Math.sin(at.a) * 24 * k));
+  ctx.fillStyle = 'rgba(10,15,30,0.6)';
+  ctx.beginPath();
+  ctx.roundRect(x - tw / 2 - 6, y - 9 * k, tw + 12, 18 * k, 6);
+  ctx.fill();
+  ctx.fillStyle = col;
+  ctx.textAlign = 'center';
+  ctx.fillText(txt, x, y);
+}
+
+function drawRadar(ctx, g, cx, cy, r, obj) {
   const p = g.player;
   const range = 5000;
   ctx.fillStyle = 'rgba(10,25,20,0.6)';
@@ -580,6 +718,8 @@ function drawRadar(ctx, g, cx, cy, r) {
   for (const a of g.allies) dot(a.pos.x, a.pos.z, ALLY, a.kind === 'escortee' ? 8 : 5);
   if (g.op?.kind === 'cas' && !g.op.over) dot(g.op.fx, g.op.fz, ALLY, 8);
   for (const it of g.pickups) dot(it.pos.x, it.pos.z, PICK[it.kind][0], 4);
+  // mục tiêu chính: chấm vàng lớn nhấp nháy (vẫn hiện ở mép khi ngoài tầm radar)
+  if (obj?.primary && Math.floor(g.t * 3) % 2 === 0) dot(obj.primary.pos.x, obj.primary.pos.z, GOLD, 10);
   ctx.fillStyle = GREEN;
   ctx.beginPath();
   ctx.moveTo(cx, cy - 6);
@@ -615,13 +755,15 @@ function edgeArrow(ctx, s, w, h, col, k, big = false) {
   const cy = h / 2;
   let dx = s.x - cx;
   let dy = s.y - cy;
-  if (s.behind && Math.hypot(dx, dy) < 1) dy = 1;
+  // Ở sau lưng: mũi tên nằm nửa dưới đúng bên trái/phải, không chạy lên góc trên (chỗ bảng nhiệm vụ).
+  if (s.behind) dy = Math.abs(dy) + h * 0.25;
   const a = Math.atan2(dy, dx);
   const rx = w / 2 - 30 * k;
   const ry = h / 2 - 30 * k;
   const t = 1 / Math.max(Math.abs(Math.cos(a)) / rx, Math.abs(Math.sin(a)) / ry);
   const x = cx + Math.cos(a) * t;
-  const y = cy + Math.sin(a) * t;
+  // Mép dưới có hộp radio và nút bấm: không để mũi tên đè lên chữ.
+  const y = Math.min(cy + Math.sin(a) * t, h - 84 * k);
   const size = (big ? 13 : 9) * k;
   ctx.save();
   ctx.translate(x, y);
@@ -633,6 +775,7 @@ function edgeArrow(ctx, s, w, h, col, k, big = false) {
   ctx.lineTo(-size * 0.7, -size * 0.7);
   ctx.fill();
   ctx.restore();
+  return { x, y, a };
 }
 
 

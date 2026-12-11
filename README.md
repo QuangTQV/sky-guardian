@@ -24,6 +24,8 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 | Thả mồi nhiệt | Nút MỒI NHIỆT | Nút MỒI NHIỆT | F |
 | Tạm dừng | Nút ❚❚ | Nút ❚❚ | Esc hoặc P |
 
+- **Bảng nhiệm vụ** (góc trên trái) luôn ghi việc cần làm (⚔), thứ cần bảo vệ (🛡), mẹo cho đợt đó (💡) và mục tiêu chính kèm hướng đồng hồ, khoảng cách (➤ "hướng 9 giờ · 3.9 km" nghĩa là ở bên trái).
+- **Mục tiêu chính** có vòng vàng nhấp nháy và chữ "▼ MỤC TIÊU". Khi nó ra ngoài màn hình thì có mũi tên vàng lớn ở mép kèm khoảng cách, còn trên radar thì là chấm vàng nhấp nháy. Thứ cần bảo vệ (căn cứ, máy bay hộ tống, AWACS, bãi đổ bộ) có hình thoi xanh kèm thanh máu.
 - **Pháo tự bắn** khi máy bay địch lọt vào vòng ngắm, vì trên điện thoại không đủ tay để vừa lái vừa giữ cò.
 - **Tên lửa** chỉ dẫn đường khi đã **KHOÁ**: giữ địch trong tầm nhìn phía trước khoảng 1 giây. Phóng khi chưa khoá thì tên lửa bay thẳng.
 - **Mồi nhiệt** không giới hạn số lượng (nghỉ 0,8 giây giữa hai lần thả), đánh lừa tên lửa địch đang bám (còi báo kêu dồn dập, màn hình hiện "TÊN LỬA ĐANG BÁM"). Rẽ gắt cũng giúp né.
