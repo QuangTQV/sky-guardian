@@ -82,6 +82,7 @@ Có 11 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chốn
 - **Tên lửa** chỉ dẫn đường khi đã **KHOÁ**: giữ địch trong tầm nhìn phía trước khoảng 1 giây. Phóng khi chưa khoá thì tên lửa bay thẳng.
 - **Mồi nhiệt** không giới hạn số lượng (nghỉ 0,8 giây giữa hai lần thả), đánh lừa tên lửa địch đang bám (còi báo kêu dồn dập, màn hình hiện "TÊN LỬA ĐANG BÁM"). Rẽ gắt cũng giúp né.
 - Thả cần thì mũi máy bay tự về ngang. Bay ra ngoài vùng tác chiến thì máy bay tự vòng về.
+- **Mô hình bay có quán tính và năng lượng:** máy bay lăn và ngóc tăng tốc dần như có khối lượng thật. Rẽ gắt nhất ở quanh tốc độ góc (khoảng 1,1 lần tốc độ hành trình): chậm hơn thì cánh thiếu lực nâng, nhanh hơn thì vòng rẽ rộng ra vì giới hạn G. Giữ vòng rẽ gắt thì tốc độ tụt dần (khoảng 15%), bật tăng tốc để giữ năng lượng; leo lên đổi tốc độ lấy độ cao, chúi xuống thì lấy lại tốc độ.
 - **Các đợt** lặp theo vòng 9 màn, mỗi vòng đông và khó hơn:
   1. *Không chiến* (đợt 1, 2): UAV và tiêm kích địch.
   2. *Đánh chặn tổ bay* (đợt 3, 12…): oanh tạc cơ hư cấu của Liên minh Thép bay đội hình, tiêm kích hộ tống kèm hai bên và phía trên. Hộ tống giữ đội hình cho tới khi bạn tới gần (khoảng 2,6 km) hoặc nổ súng, rồi tách ra lao vào bạn. Mỗi oanh tạc cơ lọt tới căn cứ làm căn cứ mất 34% máu; căn cứ hết máu là thua. Oanh tạc cơ có xạ thủ đuôi.

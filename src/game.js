@@ -397,18 +397,34 @@ export function step(g, input, dtRaw) {
 
 // ---------- người chơi ----------
 
-/** Mô hình bay arcade: nghiêng cánh để rẽ, kéo cần để lên xuống, máy bay luôn "ngoan". */
+/**
+ * Mô hình bay: nghiêng cánh để rẽ, kéo cần để lên xuống, máy bay luôn "ngoan" nhưng có quán tính và năng lượng như thật:
+ * - lăn và ngóc có quán tính: tốc độ quay tăng dần (~0,1 giây) chứ không bật ngay, máy bay có "khối lượng".
+ * - tốc độ góc (corner speed): rẽ gắt nhất quanh 1,1 lần tốc độ hành trình. Chậm hơn thì cánh không đủ lực nâng,
+ *   nhanh hơn thì bị giới hạn G của khung (vòng rẽ rộng ra) - phải giữ năng lượng, không phải cứ bật tăng tốc là rẽ gắt.
+ * - rẽ gắt tốn năng lượng: lực cản cảm ứng tăng theo bình phương tải, giữ vòng rẽ gắt thì tốc độ tụt dần;
+ *   động cơ kéo lại về tốc độ hành trình / tối đa. Leo lên đổi tốc độ lấy độ cao, chúi xuống thì ngược lại (g = 9,81).
+ */
+const CORNER = 1.1;
 function fly(o, stats, stickX, stickY, boost, dt) {
   const targetBank = clamp(stickX, -1, 1) * MAX_BANK;
-  o.bank += clamp(targetBank - o.bank, -stats.roll * DEG * dt, stats.roll * DEG * dt);
-  const speedK = clamp(o.speed / stats.cruise, 0.7, 1.15);
-  o.yaw = wrapAngle(o.yaw + (stats.turn * DEG * Math.sin(o.bank)) / Math.sin(MAX_BANK) * speedK * dt);
+  const rollMax = stats.roll * DEG;
+  const wantP = clamp((targetBank - o.bank) * 7, -rollMax, rollMax);
+  o.rollRate = (o.rollRate ?? 0) + (wantP - (o.rollRate ?? 0)) * Math.min(1, dt * 9);
+  o.bank = clamp(o.bank + o.rollRate * dt, -MAX_BANK * 1.05, MAX_BANK * 1.05);
+  const r = o.speed / stats.cruise;
+  const speedK = r < CORNER ? clamp(r, 0.6, CORNER) : CORNER * (CORNER / r) ** 0.8;
+  const yawK = Math.sin(o.bank) / Math.sin(MAX_BANK);
+  o.yaw = wrapAngle(o.yaw + stats.turn * DEG * yawK * speedK * dt);
   const sy = clamp(stickY, -1, 1);
   // Thả cần thì mũi tự về ngang từ từ, người mới chơi không bị chúi xuống biển.
-  if (Math.abs(sy) < 0.05) o.pitch -= o.pitch * Math.min(1, 0.6 * dt);
-  o.pitch = clamp(o.pitch + sy * stats.turn * 0.9 * DEG * dt, -MAX_PITCH, MAX_PITCH);
+  const wantQ = Math.abs(sy) < 0.05 ? -o.pitch * 0.6 : sy * stats.turn * 0.9 * DEG * Math.min(1, speedK + 0.15);
+  o.pitchRate = (o.pitchRate ?? 0) + (wantQ - (o.pitchRate ?? 0)) * Math.min(1, dt * 7);
+  o.pitch = clamp(o.pitch + o.pitchRate * dt, -MAX_PITCH, MAX_PITCH);
+  // tải tương đối (0 bay thẳng, ~1 rẽ / kéo hết cần): lực cản cảm ứng theo bình phương
+  const load = Math.min(1.4, Math.hypot(yawK * speedK, (o.pitchRate / (Math.max(stats.turn, 1) * DEG)) * 1.1));
   const target = boost ? stats.max : stats.cruise;
-  o.speed += (target - o.speed) * 0.7 * dt - Math.sin(o.pitch) * 12 * dt;
+  o.speed += ((target - o.speed) * 0.7 - load * load * 24 - Math.sin(o.pitch) * 9.81) * dt;
   o.speed = clamp(o.speed, stats.cruise * 0.55, stats.max * 1.08);
   o.pos = add(o.pos, scale(fwdOf(o), o.speed * dt));
 }

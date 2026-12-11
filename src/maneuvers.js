@@ -130,6 +130,9 @@ export function startManeuver(o, id, side = 1) {
  * có thể khác hướng bay như khi mũi dựng đứng). Trả về true khi đã xong (o.man bị xoá).
  */
 export function stepManeuver(o, dt) {
+  // thao diễn tự đặt góc trực tiếp: xoá quán tính lăn / ngóc của mô hình bay để lúc trả lại cần lái không bị giật
+  o.rollRate = 0;
+  o.pitchRate = 0;
   const m = o.man;
   const M = MANEUVERS[m.id];
   m.t += dt;

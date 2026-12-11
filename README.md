@@ -107,6 +107,7 @@ There are 11 story missions set in the fictional Lam Hai Archipelago, fighting t
 - **Missiles** only guide once you have a **LOCK**: keep the enemy in your forward view for about 1 second. A missile fired without a lock flies straight.
 - **Flares** are unlimited, with 0.8 s between drops. They decoy enemy missiles that are tracking you: a rapid warning tone sounds and "MISSILE TRACKING" appears on screen. Hard turns help you evade too.
 - Let go of the stick and the nose returns to level on its own. Fly out of the combat zone and the aircraft turns back automatically.
+- **Flight model with inertia and energy:** roll and pitch build up gradually, as if the aircraft had real mass. You turn tightest around corner speed (about 1.1× cruise speed): slower and the wing lacks lift, faster and the turn widens because of the G limit. Holding a hard turn bleeds speed (about 15%), so use boost to keep your energy. Climbing trades speed for altitude, and diving gets it back.
 
 ### Waves
 
