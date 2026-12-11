@@ -374,27 +374,48 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
     ctx.fill();
   }
 
+  // Hướng dẫn từng bước (lần chơi đầu): hiện sau 1,2 giây bay cho người chơi kịp nhìn cảnh, giữ tới khi làm được.
   const ht = g.t - g.playT;
-  if (hint && ht < 6) {
-    ctx.globalAlpha = Math.min(1, (6 - ht) / 1.5);
-    // Khung rộng theo câu dài nhất (tiếng Anh dài hơn), không quá bề ngang màn hình.
-    const a = t(hint[0]);
-    const b = t(hint[1]);
+  if (hint && ht > 1.2 && !g.cine) {
+    ctx.globalAlpha = Math.min(1, (ht - 1.2) * 3);
+    const [a, b] = hint.lines.map((x) => (x ? t(x) : ''));
+    const tag = hint.ok ? '✓' : hint.total ? t('Hướng dẫn {i}/{n}', { i: hint.step, n: hint.total }) : '';
     ctx.font = `700 ${14 * k}px ${FONT}`;
     const wa = ctx.measureText(a).width;
     ctx.font = `${12 * k}px ${FONT}`;
-    const bw = Math.min(w - 28, Math.max(380 * k, wa + 40 * k, ctx.measureText(b).width + 40 * k));
-    ctx.fillStyle = 'rgba(15,23,42,0.8)';
+    const bw = Math.min(w - 28, Math.max(300 * k, wa + 40 * k, ctx.measureText(b).width + 40 * k));
+    const bh = (b ? 62 : 44) * k;
+    const x0 = w / 2 - bw / 2;
+    // thấp dưới tâm (không che mục tiêu ở giữa), ngay trên khung bộ đàm
+    const y0 = Math.min(h * 0.66, h - 74 * k - bh);
+    const warn = hint.lines[0] === 'Tên lửa địch đang bám!';
+    ctx.fillStyle = 'rgba(15,23,42,0.82)';
+    ctx.strokeStyle = hint.ok ? '#4ade80' : warn ? '#f87171' : 'rgba(250,204,21,0.7)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(w / 2 - bw / 2, h * 0.62, bw, 58 * k, 12 * k);
+    ctx.roundRect(x0, y0, bw, bh, 12 * k);
     ctx.fill();
+    ctx.stroke();
+    if (tag) {
+      ctx.font = `800 ${10 * k}px ${FONT}`;
+      const tw = ctx.measureText(tag).width + 14 * k;
+      ctx.fillStyle = hint.ok ? '#4ade80' : '#facc15';
+      ctx.beginPath();
+      ctx.roundRect(w / 2 - tw / 2, y0 - 9 * k, tw, 17 * k, 8 * k);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.fillText(tag, w / 2, y0 + 3.5 * k);
+    }
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.font = `700 ${14 * k}px ${FONT}`;
-    ctx.fillText(a, w / 2, h * 0.62 + 20 * k, bw - 20 * k);
-    ctx.font = `${12 * k}px ${FONT}`;
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(b, w / 2, h * 0.62 + 40 * k, bw - 20 * k);
+    ctx.fillText(a, w / 2, y0 + (b ? 26 : 27) * k, bw - 20 * k);
+    if (b) {
+      ctx.font = `${12 * k}px ${FONT}`;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(b, w / 2, y0 + 46 * k, bw - 20 * k);
+    }
     ctx.globalAlpha = 1;
   }
 }

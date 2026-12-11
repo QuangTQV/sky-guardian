@@ -1,6 +1,6 @@
 # Sky Guardian – Bảo vệ bầu trời
 
-Game không chiến 3D chạy trên trình duyệt điện thoại. Cầm ngang máy như tay cầm chơi game, nghiêng để lái 9 tiêm kích có thật, từ MiG-21, F-5E đến F-22, Su-57 và bảo vệ bầu trời trước các đợt tấn công của **Liên minh Thép**, một phe hư cấu không gắn với quốc gia nào.
+Game không chiến 3D chạy trên trình duyệt điện thoại. Bấm **BAY** là vào trận ngay: lái bằng cần lái ảo, hoặc bật con quay hồi chuyển để nghiêng máy, chọn trong 26 máy bay có thật từ MiG-21, F-5E đến F-22, Su-57, và bảo vệ bầu trời trước các đợt tấn công của **Liên minh Thép**, một phe hư cấu không gắn với quốc gia nào.
 
 Không cần cài đặt: HTML, CSS, JavaScript thuần và Three.js để sẵn trong `vendor/`.
 
@@ -11,11 +11,15 @@ npm run dev     # http://localhost:5190, in thêm địa chỉ LAN để mở tr
 npm test        # test logic bằng node --test
 ```
 
-Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử trên điện thoại qua mạng LAN, dùng chế độ cần lái ảo, hoặc đăng lên GitHub Pages (xem bên dưới).
+Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử trên điện thoại qua mạng LAN, để tắt con quay (cần lái ảo vẫn chạy), hoặc đăng lên GitHub Pages (xem bên dưới).
 
 ## Cách chơi
 
-| Thao tác | Nghiêng máy | Cần lái ảo | Bàn phím |
+- **Màn hình đầu** chỉ có tên game, quân hàm (kèm thanh tiến độ), thẻ máy bay, một nút **BAY** to, thử thách hôm nay, luyện hạ cánh và nhiệm vụ hôm nay. Mọi cài đặt nằm trong nút ⚙.
+- **Con quay hồi chuyển** (⚙ hoặc màn tạm dừng) hoạt động như trong game bắn súng trên điện thoại: bật lên thì độ nghiêng máy được **cộng** vào cần lái ảo, cần lái ảo và các nút vẫn dùng như thường. Tư thế lúc bấm BAY được lấy làm tư thế giữa, không cần đếm ngược. iPhone sẽ hỏi quyền cảm biến khi bật.
+- **Lần chơi đầu có hướng dẫn từng bước** ngay trong đợt 1: lái thử, đưa địch vào vòng ngắm (pháo tự bắn), giữ tới khi KHOÁ rồi phóng tên lửa. Bước sau chỉ hiện khi đã làm được bước trước. Bước mồi nhiệt chen vào lúc tên lửa địch bám lần đầu. Có thể xem lại bằng ⚙ → "Xem lại hướng dẫn ở ván sau".
+
+| Thao tác | Con quay (bật thêm) | Cần lái ảo | Bàn phím |
 |---|---|---|---|
 | Lượn trái / phải | Xoay máy như vô lăng | Kéo nửa trái màn hình sang trái / phải | ← → hoặc A D |
 | Ngóc lên / chúi xuống | Kéo mép trên màn hình về phía mình / đẩy ra | Kéo lên / xuống | ↑ ↓ hoặc W S |
@@ -170,7 +174,9 @@ src/models.js           Mô hình 3D dựng bằng code theo kích thước th�
 src/world.js            Dựng cảnh 3D từ trạng thái game, camera bám đuôi, hiệu ứng, chất lượng tự điều chỉnh
 src/gfx/                Trời, biển, mây, hệ hạt, hậu kỳ bloom, hoạ tiết sinh bằng code, thư viện dựng hình (shapes.js)
 src/hud.js              Tâm ngắm, khung đánh dấu địch, radar, cảnh báo (canvas 2D)
-src/input.js            Nghiêng máy khi cầm ngang, cần lái ảo, bàn phím
+src/input.js            Cần lái ảo, bàn phím, con quay hồi chuyển cộng thêm
+src/tutorial.js         Hướng dẫn từng bước lần chơi đầu
+src/pacing.js           Đo tần số quét, giới hạn FPS
 src/audio.js            Âm thanh tổng hợp bằng WebAudio
 src/main.js             Vòng lặp, màn hình, lưu điểm cao
 src/i18n.js             Hàm t() dịch chữ hiển thị; bản tiếng Anh ở src/lang/en.js

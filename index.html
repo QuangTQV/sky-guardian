@@ -44,8 +44,17 @@
 
     <section id="start" class="screen start">
       <div class="panel">
-        <h1>Sky Guardian</h1>
-        <p class="tagline">Bảo vệ bầu trời trước phe Liên minh Thép</p>
+        <header class="brand">
+          <div>
+            <h1>Sky Guardian</h1>
+            <p class="tagline">Bảo vệ bầu trời trước phe Liên minh Thép</p>
+          </div>
+          <button id="settingsBtn" class="icon-btn" aria-label="Cài đặt">⚙</button>
+        </header>
+        <div class="rank-row">
+          <p id="rankStart" data-dyn class="rank"></p>
+          <div class="bar"><i id="rankBar"></i></div>
+        </div>
         <div class="hangar">
           <button id="prevPlane" class="arrow" aria-label="Máy bay trước">‹</button>
           <div class="card">
@@ -56,27 +65,13 @@
           </div>
           <button id="nextPlane" class="arrow" aria-label="Máy bay sau">›</button>
         </div>
-        <div class="actions">
-          <button id="playTilt" class="btn primary">Bay bằng nghiêng máy</button>
-          <button id="playTouch" data-dyn class="btn"></button>
+        <button id="playBtn" class="btn primary play">BAY</button>
+        <div class="actions row mini">
           <button id="dailyBtn" data-dyn class="toggle daily" aria-pressed="false"></button>
           <button id="landBtn" class="toggle daily">🛬 Luyện hạ cánh</button>
-          <p id="dailyInfo" data-dyn class="daily-info"></p>
         </div>
-        <div class="settings">
-          <div class="sens" id="sensStart" role="group" aria-label="Độ nhạy nghiêng máy">
-            <span>Độ nhạy</span>
-            <button data-sens="low">Thấp</button><button data-sens="mid">Vừa</button><button data-sens="high">Cao</button>
-          </div>
-          <button class="toggle" data-invert data-dyn aria-pressed="false"></button>
-          <button class="toggle" data-sound data-dyn aria-pressed="true"></button>
-          <button class="toggle" data-gfx data-dyn></button>
-          <button class="toggle" data-fps data-dyn></button>
-          <button class="toggle" data-lang data-dyn aria-label="Ngôn ngữ / Language"></button>
-        </div>
-        <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt, V đổi góc nhìn, H xem bảng phím</p>
+        <p id="dailyInfo" data-dyn class="daily-info"></p>
         <p id="bestStart" data-dyn class="best"></p>
-        <p id="rankStart" data-dyn class="rank"></p>
         <div class="contracts-box">
           <h3>Nhiệm vụ hôm nay</h3>
           <ul id="contracts" data-dyn class="contracts"></ul>
@@ -84,21 +79,40 @@
       </div>
     </section>
 
-    <section id="calibrate" class="screen hidden">
-      <h2>Cầm ngang máy như tay cầm chơi game</h2>
-      <p>Giữ máy ở tư thế thoải mái và yên tay. Xoay như vô lăng để nghiêng cánh, kéo mép trên về phía mình để ngóc mũi lên.</p>
-      <div id="countdown" data-dyn class="countdown">3</div>
+    <section id="settings" class="screen hidden">
+      <h2>Cài đặt</h2>
+      <div class="set-list">
+        <div class="set-item touch-only">
+          <button class="toggle" data-gyro data-dyn aria-pressed="false"></button>
+          <small>Bật thì nghiêng máy để lái, vẫn dùng cần lái ảo và các nút như thường.</small>
+        </div>
+        <div class="sens gyro-only" role="group" aria-label="Độ nhạy con quay">
+          <span>Độ nhạy con quay</span>
+          <button data-sens="low">Thấp</button><button data-sens="mid">Vừa</button><button data-sens="high">Cao</button>
+        </div>
+        <div class="set-row">
+          <button class="toggle" data-invert data-dyn aria-pressed="false"></button>
+          <button class="toggle" data-sound data-dyn aria-pressed="true"></button>
+          <button class="toggle" data-gfx data-dyn></button>
+          <button class="toggle" data-fps data-dyn></button>
+          <button class="toggle" data-lang data-dyn aria-label="Ngôn ngữ / Language"></button>
+        </div>
+        <button id="tutorialBtn" class="toggle">🎓 Xem lại hướng dẫn ở ván sau</button>
+      </div>
+      <p class="keys">Máy tính: ← → ↑ ↓ (hoặc WASD) lái, Shift tăng tốc, Space phóng tên lửa, F thả mồi nhiệt, V đổi góc nhìn, H xem bảng phím</p>
+      <button id="settingsBack" class="btn primary">Xong</button>
     </section>
 
     <section id="pause" class="screen hidden">
       <h2>Tạm dừng</h2>
-      <div class="sens" id="sensPause" role="group" aria-label="Độ nhạy nghiêng máy">
-        <span>Độ nhạy</span>
+      <div class="sens gyro-only" id="sensPause" role="group" aria-label="Độ nhạy con quay">
+        <span>Độ nhạy con quay</span>
         <button data-sens="low">Thấp</button><button data-sens="mid">Vừa</button><button data-sens="high">Cao</button>
       </div>
       <div class="actions">
         <button id="resumeBtn" class="btn primary">Bay tiếp</button>
-        <button id="recenterBtn" data-dyn class="btn"></button>
+        <button class="btn touch-only" data-gyro data-dyn aria-pressed="false"></button>
+        <button id="recenterBtn" data-dyn class="btn gyro-only"></button>
         <button class="btn" data-invert data-dyn aria-pressed="false"></button>
         <button class="btn" data-sound data-dyn aria-pressed="true"></button>
         <button class="btn" data-gfx data-dyn></button>

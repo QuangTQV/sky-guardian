@@ -1,6 +1,7 @@
 // Ghép logic, hiển thị, điều khiển, âm thanh và các màn hình.
 
 import { createPacer } from './pacing.js';
+import { TUTORIAL_KEY, createTutorial, tutorialHint, updateTutorial } from './tutorial.js';
 import { MODS, PERKS, choosePerk, createGame, step } from './game.js';
 import { EMPTY_CAREER, addRun, rankOf } from './career.js';
 import { REWARD, applyRun, contractsFor, freshState } from './contracts.js';
@@ -87,7 +88,9 @@ const getContracts = () => {
 };
 const $ = (id) => document.getElementById(id);
 const touchDevice = matchMedia('(pointer: coarse)').matches;
-const simpleStart = !('DeviceOrientationEvent' in window) || !touchDevice;
+// Có cảm biến nghiêng thì mới hiện công tắc con quay hồi chuyển.
+const hasGyro = touchDevice && 'DeviceOrientationEvent' in window;
+document.body.classList.toggle('touch', hasGyro);
 
 const world = createWorld($('game'));
 const hudCanvas = $('hud');
@@ -102,8 +105,8 @@ function toggleView() {
   localStorage.setItem(VIEW_KEY, world.view);
   syncView();
 }
-// Bảng phím (máy tính): hiện khi đang bay, H để ẩn/hiện, nhớ lựa chọn.
-let keysOpen = localStorage.getItem(KEYS_KEY) !== '0';
+// Bảng phím đóng sẵn (hướng dẫn từng bước đã dạy phím, góc màn hình có nhắc "H: xem phím"); mở bằng H.
+let keysOpen = localStorage.getItem(KEYS_KEY) === '1';
 function syncKeys() {
   const flying = running && !paused && !perkShown;
   $('keyHelp').classList.toggle('hidden', !flying || !keysOpen);
@@ -124,6 +127,7 @@ window.addEventListener('keydown', () => audio.unlock(), { capture: true });
 
 let game = null;
 let mode = 'touch';
+let tutorial = createTutorial(true);
 let running = false;
 let paused = false;
 let last = performance.now();
@@ -212,6 +216,7 @@ function renderCard() {
     ? t('{name}: {desc} · cùng một trận cho mọi người trong ngày', { name: MODS[ds.mod].name, desc: MODS[ds.mod].desc }) + (db.best ? t(' · điểm cao hôm nay {n}', { n: db.best }) : '')
     : '';
   $('rankStart').textContent = rankLine(r, c.xp) + (c.games ? t(' · {games} ván, hạ {kills} máy bay', { games: c.games, kills: c.kills }) : '');
+  $('rankBar').style.width = `${Math.round(r.progress * 100)}%`;
 }
 renderCard();
 setInterval(() => {
@@ -228,10 +233,13 @@ $('nextPlane').addEventListener('click', () => {
 });
 
 // ---------- ván chơi ----------
-function start(selected) {
+function start(selected = 'touch') {
   mode = selected;
   input.setMode(mode);
   input.reset();
+  if (input.getGyro()) input.calibrate();
+  // Lần đầu chơi (hoặc bấm "xem lại hướng dẫn"): hướng dẫn từng bước ngay trong đợt 1.
+  tutorial = createTutorial(trainLevel != null || localStorage.getItem(TUTORIAL_KEY) === '1');
   const ds = dailySpec();
   if (trainLevel != null) {
     // Màn tàu sân bay cần máy bay hải quân: tự đổi sang F/A-18E nếu máy bay đang chọn không hạ được trên tàu.
@@ -249,11 +257,6 @@ function start(selected) {
   last = performance.now();
 }
 
-const HINTS = {
-  tilt: ['Xoay máy như vô lăng để lượn, kéo mép trên về phía mình để ngóc lên', 'Pháo tự bắn khi địch vào vòng ngắm. Đợi KHOÁ rồi bấm TÊN LỬA'],
-  touch: ['Kéo nửa trái màn hình để lái', 'Pháo tự bắn khi địch vào vòng ngắm. Đợi KHOÁ rồi bấm TÊN LỬA'],
-  keys: ['Mũi tên hoặc WASD để lái, giữ Shift tăng tốc', 'Pháo tự bắn khi địch vào vòng ngắm. Đợi KHOÁ rồi bấm Space'],
-};
 
 // Giữ khung hình mượt: đo mỗi giây; chậm thì giảm độ phân giải trước, hết mức mới tắt bớt hiệu ứng.
 // Không bao giờ tăng lại đúng mức vừa phải bỏ, để khỏi dao động lên xuống.
@@ -353,8 +356,7 @@ function showLandSel() {
       b.textContent = `${i + 1}. ${t(L.name)}` + (L.kind === 'carrier' && !own ? ` (${navyName})` : '');
       b.addEventListener('click', () => {
         trainLevel = i;
-        if (mode === 'tilt' && !simpleStart) playTilt();
-        else start('touch');
+        play();
       });
       return b;
     }),
@@ -435,6 +437,10 @@ function loop(now) {
   if (running && !paused) {
     input.poll(dtReal);
     step(game, input.state, dt);
+    if (!tutorial.finished || tutorial.flare === 'show') {
+      const p = game.player;
+      if (updateTutorial(tutorial, { stickX: input.state.stickX, events: game.events, warn: !!game.warn.missile, locked: !!p.lock?.locked, t: game.t, dt })) localStorage.setItem(TUTORIAL_KEY, '1');
+    }
     input.consume();
     syncLandButtons();
     handleEvents();
@@ -451,7 +457,7 @@ function loop(now) {
     hangarT += dtReal;
     world.renderHangar(planeId(), hangarT);
   }
-  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: HINTS[touchDevice ? mode : 'keys'], keys: !touchDevice, view: world.killCamOn ? 'chase' : world.view, scene: world.sceneKind });
+  drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: game ? tutorialHint(tutorial, !touchDevice ? 'keys' : input.getGyro() ? 'gyro' : 'touch', game.t) : null, keys: !touchDevice, view: world.killCamOn ? 'chase' : world.view, scene: world.sceneKind });
   audio.update(running && !paused ? game : null, dtReal, { view: world.killCamOn ? 'chase' : world.view });
   syncKeys();
   requestAnimationFrame(loop);
@@ -589,21 +595,13 @@ const LAND_TIPS = [
   'Bốn đèn PAPI: 2 trắng 2 đỏ là đúng góc trượt; toàn đỏ là quá thấp, toàn trắng là quá cao.',
 ];
 
-async function playTilt() {
-  const ok = await requestTiltPermission();
-  if (!ok) return fallbackToTouch();
-  show('calibrate');
-  for (let n = 3; n > 0; n--) {
-    $('countdown').textContent = n;
-    await new Promise((r) => setTimeout(r, 800));
+/** Nút BAY: bật con quay thì xin quyền cảm biến (iPhone cần bấm cho phép), không được thì tắt con quay và bay tiếp. */
+async function play() {
+  if (hasGyro && input.getGyro() && !(await requestTiltPermission())) {
+    input.setGyro(false);
+    syncSettings();
+    alert(t('Không đọc được con quay hồi chuyển (chưa cho phép hoặc trang không chạy HTTPS). Đã tắt, bạn lái bằng cần lái ảo.'));
   }
-  if (!input.hasTiltData()) return fallbackToTouch();
-  input.calibrate();
-  start('tilt');
-}
-
-function fallbackToTouch() {
-  alert(t('Không đọc được cảm biến nghiêng (máy không hỗ trợ, chưa cho phép, hoặc trang không chạy HTTPS). Chuyển sang cần lái ảo.'));
   start('touch');
 }
 
@@ -612,8 +610,6 @@ function pause() {
   paused = true;
   input.reset();
   audio.pause();
-  $('sensPause').classList.toggle('hidden', mode !== 'tilt');
-  $('recenterBtn').classList.toggle('hidden', mode !== 'tilt');
   show('pause');
 }
 
@@ -649,7 +645,11 @@ function syncSettings() {
   for (const b of document.querySelectorAll('[data-fps]')) b.textContent = t('FPS: {v}', { v: fpsPick === 'auto' ? t('Tự động') : fpsPick });
   for (const b of document.querySelectorAll('[data-lang]')) b.textContent = `🌐 ${LANGS[getLang()]}`;
   $('recenterBtn').textContent = t('Đặt lại tư thế giữa');
-  $('playTouch').textContent = t(simpleStart ? 'Bắt đầu bay' : 'Bay bằng cần lái ảo');
+  for (const b of document.querySelectorAll('[data-gyro]')) {
+    b.setAttribute('aria-pressed', String(input.getGyro()));
+    b.textContent = t('🎯 Con quay hồi chuyển: {v}', { v: input.getGyro() ? 'Bật' : 'Tắt' });
+  }
+  document.body.classList.toggle('gyro', hasGyro && input.getGyro());
   for (const b of document.querySelectorAll('[data-sound]')) {
     b.setAttribute('aria-pressed', String(!audio.muted));
     b.textContent = t('Âm thanh: {v}', { v: audio.muted ? 'Tắt' : 'Bật' });
@@ -695,24 +695,38 @@ $('recenterBtn').addEventListener('click', () => {
   $('recenterBtn').textContent = t('Đã lấy tư thế hiện tại làm giữa');
   setTimeout(() => ($('recenterBtn').textContent = t('Đặt lại tư thế giữa')), 1500);
 });
-$('playTilt').addEventListener('click', () => {
-  trainLevel = null;
-  playTilt();
+for (const b of document.querySelectorAll('[data-gyro]')) {
+  b.addEventListener('click', async () => {
+    const on = !input.getGyro();
+    // iPhone chỉ cho xin quyền cảm biến trong lúc người dùng bấm
+    if (on && !(await requestTiltPermission())) {
+      alert(t('Không đọc được con quay hồi chuyển (chưa cho phép hoặc trang không chạy HTTPS). Đã tắt, bạn lái bằng cần lái ảo.'));
+      return;
+    }
+    input.setGyro(on);
+    syncSettings();
+  });
+}
+$('settingsBtn').addEventListener('click', () => show('settings'));
+$('settingsBack').addEventListener('click', () => (renderCard(), show('start')));
+$('tutorialBtn').addEventListener('click', () => {
+  localStorage.removeItem(TUTORIAL_KEY);
+  $('tutorialBtn').textContent = t('✅ Ván sau sẽ có hướng dẫn');
 });
 $('dailyBtn').addEventListener('click', () => {
   daily = !daily;
   renderCard();
 });
-$('playTouch').addEventListener('click', () => {
+$('playBtn').addEventListener('click', () => {
   trainLevel = null;
-  start('touch');
+  play();
 });
 $('landBtn').addEventListener('click', showLandSel);
 $('landBack').addEventListener('click', () => show('start'));
 $('pauseBtn').addEventListener('click', pause);
 $('resumeBtn').addEventListener('click', resume);
 $('quitBtn').addEventListener('click', home);
-$('againBtn').addEventListener('click', () => (mode === 'tilt' ? playTilt() : start('touch')));
+$('againBtn').addEventListener('click', play);
 $('homeBtn').addEventListener('click', home);
 document.addEventListener('visibilitychange', () => document.hidden && pause());
 window.addEventListener('keydown', (e) => {
@@ -726,12 +740,7 @@ window.addEventListener('keydown', (e) => {
   if (!running && !game && e.code === 'ArrowLeft') $('prevPlane').click();
 });
 
-// Máy tính: ẩn nút nghiêng máy và các nút chạm.
-if (simpleStart) {
-  $('playTilt').classList.add('hidden');
-  $('playTouch').classList.add('primary');
-  $('sensStart').classList.add('hidden');
-}
+// Máy tính: ẩn các nút chạm.
 if (!touchDevice) $('controls').style.display = 'none';
 
 // ?debug: cho script kiểm thử truy cập trạng thái game.

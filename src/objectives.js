@@ -25,6 +25,12 @@ export function objectives(g) {
   const baseF = Math.max(0, g.base.hp / g.base.max);
   const op = g.op;
   let primary = null;
+  // Giữa hai đợt (địch chưa tới): đừng báo "còn 0" như thể đã xong việc.
+  if (g.nextWaveAt != null && !live.length) {
+    tip('Đợt mới sắp tới · bay thử cho quen tay');
+    if (baseF < 0.999) protect.push({ pos: BASE_POS, label: 'CĂN CỨ', f: baseF });
+    return { lines, primary, protect };
+  }
 
   switch (g.mission) {
     case 'intercept': {

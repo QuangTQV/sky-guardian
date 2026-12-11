@@ -1,10 +1,12 @@
-// Điều khiển: nghiêng máy (cầm ngang như tay cầm), cần lái ảo trên màn hình chạm, và bàn phím.
+// Điều khiển: cần lái ảo trên màn hình chạm và bàn phím luôn dùng được. Con quay hồi chuyển (nghiêng máy) là công tắc
+// bật thêm: độ nghiêng được CỘNG vào cần lái / phím (như PUBG), không thay thế, nên vẫn kéo cần để rẽ gắt được.
 // main.js đọc state mỗi khung hình: { stickX, stickY, boost, fire, flare }.
 // Màn hạ cánh dùng thêm: down (giữ nút mồi nhiệt / F / Ctrl để giảm ga) và gear (phím G thả/thu càng).
 
 export const SENSITIVITY = { low: 35, mid: 25, high: 17 };
 const SENS_KEY = 'sky-guardian:sensitivity';
 const INVERT_KEY = 'sky-guardian:invert';
+const GYRO_KEY = 'sky-guardian:gyro';
 const DEADZONE = 2;
 const STICK_PX = 60;
 const r2d = 180 / Math.PI;
@@ -43,6 +45,12 @@ export function createInput() {
   const recent = [];
   let maxDeg = SENSITIVITY[localStorage.getItem(SENS_KEY)] ?? SENSITIVITY.mid;
   let invert = localStorage.getItem(INVERT_KEY) === '1';
+  let gyro = localStorage.getItem(GYRO_KEY) === '1';
+  // lấy tư thế giữa ngay khi có số liệu cảm biến đầu tiên của ván (không cần đếm ngược)
+  let pendingCal = false;
+  /** phần lái do nghiêng máy và phần lái do cần ảo / phím (đã làm mượt), cộng lại thành stick */
+  const tilt = { x: 0, y: 0 };
+  const man = { x: 0, y: 0 };
   const keys = new Set();
   const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
 
@@ -57,12 +65,13 @@ export function createInput() {
     hasData = true;
     recent.push(a);
     if (recent.length > 12) recent.shift();
-    if (state.mode !== 'tilt') return;
+    if (!gyro) return;
+    if (pendingCal && recent.length >= 4) calibrate();
     filt.roll += (a.roll - base.roll - filt.roll) * 0.5;
     filt.pitch += (a.pitch - base.pitch - filt.pitch) * 0.5;
-    state.stickX = shape(filt.roll);
+    tilt.x = shape(filt.roll);
     // Mặc định: nghiêng mép trên về phía mình (kéo tay cầm) thì ngóc mũi lên.
-    state.stickY = shape(-filt.pitch) * (invert ? -1 : 1);
+    tilt.y = shape(-filt.pitch) * (invert ? -1 : 1);
   });
 
   window.addEventListener('keydown', (e) => {
@@ -86,26 +95,36 @@ export function createInput() {
     return { x: (r ? 1 : 0) - (l ? 1 : 0), y: ((u ? 1 : 0) - (d ? 1 : 0)) * (invert ? -1 : 1), boost: keys.has('ShiftLeft') || keys.has('ShiftRight'), down };
   }
 
+  function calibrate() {
+    if (!recent.length) return;
+    base = {
+      roll: recent.reduce((s, a) => s + a.roll, 0) / recent.length,
+      pitch: recent.reduce((s, a) => s + a.pitch, 0) / recent.length,
+    };
+    filt = { roll: 0, pitch: 0 };
+    tilt.x = tilt.y = 0;
+    pendingCal = false;
+  }
+  const clamp1 = (v) => Math.max(-1, Math.min(1, v));
+
   return {
     state,
-    /** Gọi mỗi khung hình trước khi đọc state: gộp bàn phím, cần lái ảo. */
+    /** Gọi mỗi khung hình trước khi đọc state: gộp bàn phím, cần lái ảo và con quay (nếu bật). */
     poll(dt) {
       const k = keyStick();
-      if (state.mode === 'touch') {
-        let tx = k.x;
-        let ty = k.y;
-        if (stick.id != null) {
-          tx = Math.max(-1, Math.min(1, (stick.x - stick.x0) / STICK_PX));
-          ty = Math.max(-1, Math.min(1, -(stick.y - stick.y0) / STICK_PX)) * (invert ? -1 : 1);
-        }
-        // Phím bấm thì tăng dần cho mượt, cần lái ảo thì bám ngay.
-        const kk = stick.id != null ? 1 : 1 - Math.exp(-dt * 8);
-        state.stickX += (tx - state.stickX) * kk;
-        state.stickY += (ty - state.stickY) * kk;
-      } else if (k.x || k.y) {
-        state.stickX = k.x;
-        state.stickY = k.y;
+      let tx = k.x;
+      let ty = k.y;
+      if (stick.id != null) {
+        tx = clamp1((stick.x - stick.x0) / STICK_PX);
+        ty = clamp1(-(stick.y - stick.y0) / STICK_PX) * (invert ? -1 : 1);
       }
+      // Phím bấm thì tăng dần cho mượt, cần lái ảo thì bám ngay.
+      const kk = stick.id != null ? 1 : 1 - Math.exp(-dt * 8);
+      man.x += (tx - man.x) * kk;
+      man.y += (ty - man.y) * kk;
+      const g = gyro ? tilt : { x: 0, y: 0 };
+      state.stickX = clamp1(man.x + g.x);
+      state.stickY = clamp1(man.y + g.y);
       if (k.boost) state.boost = true;
       state.down = k.down || downHeld.size > 0;
     },
@@ -117,14 +136,17 @@ export function createInput() {
       state.gear = false;
       if (!keyStick().boost && !boostHeld.size) state.boost = false;
     },
+    /** Lấy tư thế hiện tại làm giữa; chưa có số liệu cảm biến thì làm ngay khi có. */
     calibrate() {
-      if (!recent.length) return;
-      base = {
-        roll: recent.reduce((s, a) => s + a.roll, 0) / recent.length,
-        pitch: recent.reduce((s, a) => s + a.pitch, 0) / recent.length,
-      };
-      filt = { roll: 0, pitch: 0 };
-      state.stickX = state.stickY = 0;
+      if (recent.length >= 4) calibrate();
+      else pendingCal = true;
+    },
+    getGyro: () => gyro,
+    setGyro(v) {
+      gyro = v;
+      tilt.x = tilt.y = 0;
+      localStorage.setItem(GYRO_KEY, v ? '1' : '0');
+      if (v) pendingCal = true;
     },
     hasTiltData: () => hasData,
     getSensitivity: () => Object.keys(SENSITIVITY).find((k) => SENSITIVITY[k] === maxDeg) ?? 'mid',
@@ -143,6 +165,7 @@ export function createInput() {
     },
     reset() {
       Object.assign(state, { stickX: 0, stickY: 0, boost: false, fire: false, flare: false, down: false, gear: false });
+      man.x = man.y = 0;
       stick.id = null;
       boostHeld.clear();
       downHeld.clear();
@@ -157,13 +180,12 @@ const downHeld = new Set();
 
 /**
  * Gắn thao tác chạm. Nửa trái màn hình: cần lái ảo (chạm đâu, tâm cần ở đó). Bên phải: các nút.
- * Chế độ nghiêng máy không dùng cần lái ảo.
  */
 export function bindTouch(surface, buttons, input) {
   const s = input.state;
   const st = input.stick;
   surface.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button') || s.mode !== 'touch') return;
+    if (e.target.closest('button')) return;
     const rect = surface.getBoundingClientRect();
     if (e.clientX > rect.left + rect.width * 0.55 || st.id != null) return;
     e.preventDefault();

@@ -313,3 +313,53 @@ kbd {
   .perk-cards.four .perk-card { width: 138px; }
   .perk-card .icon { font-size: 24px; }
 }
+
+/* Màn chính gọn: tên game + ⚙, quân hàm, thẻ máy bay, một nút BAY to. */
+.screen.start { justify-content: flex-start; }
+.screen.start .panel { margin: auto 0; }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; }
+.icon-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 22px;
+  cursor: pointer;
+}
+.rank-row { width: 100%; text-align: left; }
+.rank-row .rank { margin: 0 0 3px; }
+.rank-row .bar { height: 5px; }
+.rank-row .bar i { background: linear-gradient(90deg, #60a5fa, #a5f3fc); }
+.btn.play {
+  width: 100%;
+  min-height: 56px;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  box-shadow: 0 6px 22px rgba(250, 204, 21, 0.35);
+  animation: play-pulse 2.2s ease-in-out infinite;
+}
+@keyframes play-pulse { 50% { box-shadow: 0 6px 30px rgba(250, 204, 21, 0.65); } }
+.actions.row.mini { max-width: none; gap: 6px; }
+.actions.row.mini .toggle { flex: 1; }
+.contracts-box { width: 100%; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); margin-top: 2px; }
+
+/* Màn cài đặt */
+.set-list { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 520px; }
+.set-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.set-item small { font-size: 12px; color: #9fb7cc; }
+.set-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+/* chỉ tô vàng nút dạng công tắc; trong màn tạm dừng vàng là nút Bay tiếp */
+.toggle[data-gyro][aria-pressed='true'] { background: #facc15; border-color: #facc15; color: #0f172a; }
+body:not(.touch) .touch-only, body:not(.gyro) .gyro-only { display: none !important; }
+
+@media (max-height: 480px) {
+  .btn.play { min-height: 44px; font-size: 18px; }
+  .icon-btn { width: 36px; height: 36px; font-size: 18px; }
+  .contracts-box { padding: 5px 10px; }
+  .contracts-box h3 { font-size: 12px; margin: 0; }
+  .contracts { font-size: 11.5px; margin: 2px 0; }
+}
