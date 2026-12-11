@@ -2293,6 +2293,7 @@ export function groundModel(type, wrecked = false, friendly = false) {
   const P = { olive: [], dark: [], tire: [], can: [], concrete: [], tank: [], sand: [], glass: [] };
   const T = { olive: [], dark: [], can: [] };
   let spinGeo = null;
+  let erector = null;
   if (type === 'sam') {
     truck(P, 10);
     // bệ phóng 4 ống chứa tên lửa nghiêng lên, xoay theo hướng ngắm
@@ -2312,6 +2313,24 @@ export function groundModel(type, wrecked = false, friendly = false) {
     tracked(P, 7.6, 3.4);
     T.olive.push(box(3, 1.9, 3.8, 0, 2.75, 1.2));
     T.dark.push(new THREE.CylinderGeometry(0.13, 0.17, 7, 10).rotateX(-(Math.PI / 2 - 0.55)).translate(0, 4.9, -3.8), box(0.9, 0.9, 0.8, 0, 3.1, -0.8));
+  } else if (type === 'truck') {
+    // xe tải tiếp tế: cabin, thùng hàng phủ bạt khung vòm
+    truck(P, 9);
+    P.can.push(box(2.5, 2.2, 5.6, 0, 3.3, 1.4));
+    for (const z of [-1.2, 0.6, 2.4, 4.0]) P.dark.push(box(2.6, 0.12, 0.12, 0, 4.45, z));
+  } else if (type === 'tel') {
+    // Bệ phóng di động tên lửa đạn đạo (hư cấu, kiểu xe 8 bánh tải nặng): cabin rộng phía trước, giá dựng ở sau,
+    // tên lửa nằm ngang khi chạy, dựng đứng trước khi phóng (userData.erector xoay quanh trục ngang ở đuôi xe).
+    const L = 14;
+    const W = 3.1;
+    P.olive.push(box(W, 1.0, L, 0, 1.5, 0), box(W, 2.0, 2.6, 0, 2.2, -L / 2 + 1.3));
+    P.glass.push(box(W * 0.9, 0.7, 0.05, 0, 2.7, -L / 2 - 0.02));
+    for (let i = 0; i < 4; i++) {
+      const z = -L / 2 + 1.6 + i * 2.1 + (i > 1 ? 2.2 : 0);
+      for (const sx of [-1, 1]) P.tire.push(new THREE.CylinderGeometry(0.72, 0.72, 0.55, 14).rotateZ(Math.PI / 2).translate(sx * (W / 2 - 0.12), 0.72, z));
+    }
+    P.dark.push(box(0.5, 0.9, 0.9, -1.1, 2.4, L / 2 - 0.5), box(0.5, 0.9, 0.9, 1.1, 2.4, L / 2 - 0.5)); // chân chống thuỷ lực
+    erector = { pivotZ: L / 2 - 0.6, pivotY: 2.4, len: 11.5 };
   } else if (type === 'radar') {
     P.olive.push(box(3, 2.6, 7, 0, 1.3, 0));
     P.dark.push(new THREE.CylinderGeometry(0.35, 0.45, 6, 10).translate(0, 5.6, 0));
@@ -2367,6 +2386,28 @@ export function groundModel(type, wrecked = false, friendly = false) {
     add([spinGeo], M.dark, spin);
     g.add(spin);
     g.userData.spin = spin;
+  }
+  if (erector && !wrecked) {
+    // giá dựng + tên lửa: gốc ở trục xoay đuôi xe, nằm ngang hướng về mũi xe (−z); xoay x âm là dựng lên
+    const pivot = new THREE.Group();
+    pivot.position.set(0, erector.pivotY, erector.pivotZ);
+    const frame = new THREE.Mesh(mergeGeos([box(0.25, 0.3, erector.len, -0.75, 0, -erector.len / 2), box(0.25, 0.3, erector.len, 0.75, 0, -erector.len / 2)]), M.dark);
+    pivot.add(frame);
+    const missile = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, erector.len - 1.6, 16).rotateX(Math.PI / 2).translate(0, 0.75, -erector.len / 2 + 0.3), mat('#d6d8d2', { roughness: 0.5, metalness: 0.2 }));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.9, 16).rotateX(-Math.PI / 2).translate(0, 0.75, -erector.len - 0.15), mat('#3b3f3a', { roughness: 0.6 }));
+    for (const m of [body, nose]) m.castShadow = true;
+    missile.add(body, nose);
+    for (let i = 0; i < 4; i++) {
+      const fin = new THREE.Mesh(box(0.08, 0.9, 1.1, 0, 0, 0), M.dark);
+      fin.position.set(Math.sin((i * Math.PI) / 2) * 0.75, 0.75 + Math.cos((i * Math.PI) / 2) * 0.75, -0.6);
+      fin.rotation.z = (i * Math.PI) / 2;
+      missile.add(fin);
+    }
+    pivot.add(missile);
+    g.add(pivot);
+    g.userData.erector = pivot;
+    g.userData.missile = missile;
   }
   // xác: sập thấp, nghiêng lệch
   if (wrecked) {

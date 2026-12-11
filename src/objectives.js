@@ -4,6 +4,8 @@
 /** Căn cứ phe ta (đảo ở gốc toạ độ). */
 export const BASE_POS = { x: 0, y: 40, z: 0 };
 
+import { HUNT, dashEta } from './ops.js';
+
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 const nearest = (list, from) => list.reduce((b, e) => (!b || dist2(e.pos, from) < dist2(b.pos, from) ? e : b), null);
 
@@ -15,13 +17,14 @@ const nearest = (list, from) => list.reduce((b, e) => (!b || dist2(e.pos, from) 
  */
 export function objectives(g) {
   const p = g.player;
-  const live = g.enemies.filter((e) => e.hp > 0 && !e.gone);
+  const live = g.enemies.filter((e) => e.hp > 0 && !e.gone && !e.hidden);
+  const all = g.enemies.filter((e) => e.hp > 0 && !e.gone);
   const of = (...kinds) => live.filter((e) => kinds.includes(e.kind));
   const lines = [];
   const protect = [];
   const attack = (text, params, done = false) => lines.push({ kind: 'attack', text, params, done });
   const guard = (text, params) => lines.push({ kind: 'protect', text, params });
-  const tip = (text) => lines.push({ kind: 'tip', text });
+  const tip = (text, params) => lines.push({ kind: 'tip', text, params });
   const baseF = Math.max(0, g.base.hp / g.base.max);
   const op = g.op;
   let primary = null;
@@ -104,6 +107,58 @@ export function objectives(g) {
       primary = cv[0] ?? nearest(dd, p.pos) ?? nearest(live, p.pos);
       break;
     }
+    case 'salvo': {
+      const cm = of('cruise');
+      attack('Bắn hạ tên lửa hành trình · đang bay {n} · còn {k} loạt', { n: cm.length, k: Math.max(0, op?.left ?? 0) }, !cm.length && !(op?.left > 0));
+      guard('Bảo vệ căn cứ · {p}%', { p: Math.round(baseF * 100) });
+      tip('Tên lửa bay sát mặt sóng: hạ thấp, dùng pháo cho nhanh, chặn quả gần căn cứ nhất trước');
+      primary = nearest(cm, BASE_POS) ?? nearest(live, p.pos);
+      break;
+    }
+    case 'dash': {
+      const r = live.find((e) => e.dash);
+      attack('Hạ máy bay trinh sát trước khi nó thoát · còn {n} chiếc', { n: (op?.left ?? 0) + (r ? 1 : 0) }, !r && !(op?.left > 0));
+      if (r) tip('Nó nhanh hơn bạn: bay chặn đầu, phóng trực diện · thoát sau {s} giây', { s: dashEta(r) });
+      else tip('Chiếc tiếp theo sắp vượt biên giới: lấy độ cao, chờ ở giữa vùng trời');
+      primary = r ?? nearest(live, p.pos);
+      break;
+    }
+    case 'holdout': {
+      const left = op?.kind === 'holdout' ? Math.max(0, Math.ceil(op.end - g.t)) : 0;
+      guard('Trụ vững thêm {s} giây', { s: left });
+      attack('Hạ máy bay địch · đang có {n}', { n: live.length }, false);
+      tip('Ưu tiên oanh tạc cơ: chúng nhắm thẳng vào căn cứ');
+      primary = nearest(of('bomber'), BASE_POS) ?? nearest(live, p.pos);
+      break;
+    }
+    case 'duel': {
+      const ace = live.find((e) => e.ace);
+      attack('Hạ "{name}" chỉ bằng pháo', { name: ace?.callsign ?? '' }, !ace);
+      tip('Không ai có tên lửa: giữ tốc độ quanh tốc độ rẽ tốt nhất, đừng để hắn vào sau đuôi');
+      primary = ace ?? nearest(live, p.pos);
+      break;
+    }
+    case 'convoy': {
+      const cv = of('truck', 'tank').filter((e) => e.convoy);
+      attack('Diệt đoàn xe trước khi tới cảng · còn {n} xe', { n: cv.length }, !cv.length);
+      if (op?.kind === 'convoy') guard('Xe lọt tới cảng: {n}/{a} (quá {a} là thất bại)', { n: op.escaped, a: op.allow });
+      tip('Khung MỤC TIÊU là xe gần cảng nhất · pháo đủ xuyên xe tải');
+      // xe gần cảng nhất (đi xa nhất trên tuyến) là mối nguy lớn nhất
+      const dest = op?.dest ?? p.pos;
+      primary = cv.reduce((b, e) => (!b || e.wp > b.wp || (e.wp === b.wp && dist2(e.pos, dest) < dist2(b.pos, dest)) ? e : b), null) ?? nearest(live, p.pos);
+      break;
+    }
+    case 'hunt': {
+      const tels = all.filter((e) => e.kind === 'tel');
+      const seen = tels.filter((e) => !e.hidden);
+      attack('Săn bệ phóng tên lửa đạn đạo · còn {n} (đang lộ {m})', { n: tels.length, m: seen.length }, !tels.length);
+      guard('Bảo vệ căn cứ · {p}%', { p: Math.round(baseF * 100) });
+      const inbound = op?.kind === 'hunt' ? op.inbound : [];
+      if (inbound.length) tip('Tên lửa đạn đạo đang bay tới: trúng căn cứ sau {s} giây', { s: Math.max(0, Math.ceil(inbound[0] - g.t)) });
+      else tip('Bệ phóng ẩn mình, chỉ lộ khi dựng tên lửa. Bay dưới {h} m quét các đảo để tìm sớm', { h: HUNT.spotAgl });
+      primary = nearest(seen.filter((e) => e.phase === 'erect'), p.pos) ?? nearest(seen, p.pos) ?? nearest(live, p.pos);
+      break;
+    }
     default: {
       attack('Bắn hạ máy bay địch · còn {n}', { n: live.length }, !live.length);
       tip('Giữ địch trong vòng ngắm: pháo tự bắn, đợi KHOÁ rồi phóng tên lửa');
@@ -111,8 +166,8 @@ export function objectives(g) {
     }
   }
   // Căn cứ luôn cần bảo vệ khi đang bị đánh (tên lửa hành trình, oanh tạc cơ lọt lưới).
-  if (g.mission === 'intercept' || baseF < 1) {
-    if (g.mission !== 'intercept') guard('Bảo vệ căn cứ · {p}%', { p: Math.round(baseF * 100) });
+  if (['intercept', 'salvo', 'hunt'].includes(g.mission) || baseF < 1) {
+    if (!['intercept', 'salvo', 'hunt'].includes(g.mission)) guard('Bảo vệ căn cứ · {p}%', { p: Math.round(baseF * 100) });
     protect.push({ pos: BASE_POS, label: 'CĂN CỨ', f: baseF });
   }
   return { lines, primary, protect };

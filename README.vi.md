@@ -32,7 +32,7 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 
 ### Chiến dịch "Bầu trời Lam Hải" và "Cát đỏ, băng trắng"
 
-Có 20 nhiệm vụ cốt truyện chia hai chương, chống phe Liên minh Thép (hư cấu). Chương 1 (11 nhiệm vụ) ở quần đảo hư cấu Lam Hải, phản diện xuyên suốt là át chủ bài "Bão Thép". Chương 2 (9 nhiệm vụ) chuyển sang vịnh sa mạc Xích Sa và núi tuyết Băng Nguyên, đối đầu hai át chủ bài mới: "Bọ Cạp Đỏ" lái Su-30 và "Sói Tuyết" lái Su-47, rồi Su-57. Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
+Có 28 nhiệm vụ cốt truyện chia ba chương, chống phe Liên minh Thép (hư cấu). Chương 1 (11 nhiệm vụ) ở quần đảo hư cấu Lam Hải, phản diện xuyên suốt là át chủ bài "Bão Thép". Chương 2 (9 nhiệm vụ) chuyển sang vịnh sa mạc Xích Sa và núi tuyết Băng Nguyên, đối đầu hai át chủ bài mới: "Bọ Cạp Đỏ" lái Su-30 và "Sói Tuyết" lái Su-47, rồi Su-57. Chương 3 (8 nhiệm vụ) là lúc lệnh ngừng bắn gãy đổ: phe ly khai do phi công trinh sát "Bóng Ma" cầm đầu, đánh bằng sáu kiểu nhiệm vụ mới không có ở đâu khác trong game. Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
 
 | # | Nhiệm vụ | Loại | Sao thử thách |
 |---|---|---|---|
@@ -56,6 +56,22 @@ Có 20 nhiệm vụ cốt truyện chia hai chương, chống phe Liên minh Th�
 | 18 | Đường bay phương bắc | Băng Nguyên: hộ tống B-1B qua núi tuyết | không mất oanh tạc cơ · ≥ 3 hạ bằng pháo |
 | 19 | Sói Tuyết | Băng Nguyên: át chủ bài lái Su-47 cánh xuôi ngược | né ≥ 3 tên lửa · còn ≥ 50% máu |
 | 20 | Pháo đài băng | Băng Nguyên: tấn công, đánh chặn, át chủ bài cuối lái Su-57 (3 đợt) | còn ≥ 40% máu · ≥ 6 hạ bằng tên lửa |
+| 21 | Bóng ma tầng cao | Chặn 2 MiG-31 trinh sát nhanh hơn mọi tiêm kích: phải bay chặn đầu (được lọt 1 chiếc) | ≥ 2 hạ bằng tên lửa · còn ≥ 90% máu |
+| 22 | Mưa thép | Từng loạt tên lửa hành trình từ mọi hướng, bay sát mặt sóng (2 đợt) | căn cứ ≥ 70% · ≥ 8 hạ bằng pháo |
+| 23 | Đường dầu đỏ | Xích Sa: chặn đoàn 7 xe trước khi tới cảng (được lọt 1 xe) | phá ≥ 8 mục tiêu · ≤ 210 giây |
+| 24 | Một trăm giây | Giông bão: giữ trời 100 giây trước dòng địch không ngớt và oanh tạc cơ | căn cứ ≥ 60% · còn ≥ 50% máu |
+| 25 | Bóng trong tuyết | Băng Nguyên: săn 3 bệ phóng tên lửa đạn đạo di động đang ẩn nấp | căn cứ ≥ 70% · ≥ 2 hạ khi bay dưới 200 m |
+| 26 | Dao găm | Xích Sa: đấu tay đôi chỉ bằng pháo với át chủ bài "Cắt Đen" lái MiG-29 | còn ≥ 60% máu · bắn trúng ≥ 30% |
+| 27 | Gọng kìm | Săn bệ phóng, chặn trinh sát, mưa tên lửa hành trình (3 đợt) | căn cứ ≥ 60% · ≤ 420 giây |
+| 28 | Hồi kết của Bóng Ma | Trụ vững, loạt tên lửa cuối, đấu pháo với "Bóng Ma" lái Su-47 (3 đợt) | căn cứ ≥ 50% · còn ≥ 40% máu |
+
+- **Sáu kiểu nhiệm vụ của chương 3** (src/ops.js):
+  - *Mưa tên lửa:* mỗi 15–20 giây một loạt 4–6 tên lửa hành trình phóng từ một hướng ngẫu nhiên ở rìa vùng tác chiến, bay cách mặt nước khoảng 35 m về căn cứ. Thông báo ghi hướng theo mặt đồng hồ của từng loạt. Mỗi quả lọt qua làm căn cứ mất 12%.
+  - *Bóng ma tầng cao:* MiG-31 trinh sát (MiG-31 thật đạt khoảng Mach 2,8) bay ngang vùng trời ở độ cao 3 km, thẳng qua căn cứ, nhanh hơn mọi máy bay bạn lái được. Đuổi theo là vô ích: phải bay ra đón trước mặt và phóng trực diện, một quả là đủ. Bảng nhiệm vụ đếm ngược tới lúc nó thoát.
+  - *Trụ vững:* sống sót tới hết giờ trong lúc tiêm kích và UAV đổ vào liên tục, càng về cuối càng dày, cứ 34 giây có một oanh tạc cơ. Hết giờ thì địch rút lui.
+  - *Đấu dao găm:* cả bạn lẫn át chủ bài đều không có tên lửa. Tiếp tế tên lửa tắt, HUD ghi "Chỉ dùng pháo". Máy bay không có pháo (F-117, J-20) thì vẫn được dùng tên lửa.
+  - *Chặn đoàn xe:* xe tải và xe tăng chạy theo tuyến đường xuyên qua một đảo địch về cảng, pháo phòng không canh dọc đường, tên lửa phòng không ở cảng. Mỗi xe tới được cảng bị tính; lọt quá số cho phép là thất bại.
+  - *Săn bệ phóng:* bệ phóng tên lửa đạn đạo di động ẩn dưới lưới nguỵ trang. Không khoá được, không hiện trên radar cho tới khi nó dựng tên lửa (báo trước 7 giây rồi phóng), hoặc khi bạn bay trong vòng 650 m ở độ cao dưới 600 m. Phóng xong nó đứng lộ một lúc, rồi chạy sang chỗ khác và ẩn tiếp. Tên lửa không chặn được, trúng căn cứ sau 24 giây, có vệt lửa và cột khói bốc thẳng lên trời.
 
 - **Nhiệm vụ "Mặt trời thứ hai":**
   - Hộ tống tới thành phố cảng thì B-2 dẫn đầu thả bom. Camera bám theo quả bom có dù hãm đang rơi (B-2 có thể mang bom hạt nhân rơi tự do B61 / B83).

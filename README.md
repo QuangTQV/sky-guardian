@@ -32,7 +32,7 @@ The tilt sensor only works over HTTPS (or on localhost). To try the game on a ph
 
 ### Campaign: "Skies of Lam Hai" and "Red Sand, White Ice"
 
-There are 20 story missions in two chapters, fighting the fictional Steel Alliance. Chapter 1 (11 missions) is set in the fictional Lam Hai Archipelago, with the ace "Steel Storm" as the recurring villain. Chapter 2 (9 missions) moves to the desert bay of Red Sands and the snowy peaks of Frost Reach, against two new aces: "Red Scorpion" in an Su-30 and "Snow Wolf" in an Su-47, then an Su-57. Start the campaign with the **🎖️ Campaign** button on the home screen. Every mission is unlocked. A gold border marks the one to play next.
+There are 28 story missions in three chapters, fighting the fictional Steel Alliance. Chapter 1 (11 missions) is set in the fictional Lam Hai Archipelago, with the ace "Steel Storm" as the recurring villain. Chapter 2 (9 missions) moves to the desert bay of Red Sands and the snowy peaks of Frost Reach, against two new aces: "Red Scorpion" in an Su-30 and "Snow Wolf" in an Su-47, then an Su-57. Chapter 3 (8 missions) breaks the ceasefire: a breakaway faction led by the recon pilot "Phantom" fights with six new kinds of mission that appear nowhere else in the game. Start the campaign with the **🎖️ Campaign** button on the home screen. Every mission is unlocked. A gold border marks the one to play next.
 
 | # | Mission | Type | Challenge stars |
 |---|---|---|---|
@@ -56,6 +56,22 @@ There are 20 story missions in two chapters, fighting the fictional Steel Allian
 | 18 | Northern Route | Frost Reach: escort B-1Bs through the mountains | lose no bomber · ≥ 3 gun kills |
 | 19 | Snow Wolf | Frost Reach: ace in a forward-swept Su-47 | dodge ≥ 3 missiles · ≥ 50% health left |
 | 20 | Ice Fortress | Frost Reach: strike, interception, final ace in an Su-57 (3 waves) | ≥ 40% health left · ≥ 6 missile kills |
+| 21 | High-Altitude Phantom | Intercept 2 MiG-31 recon jets faster than any fighter: cut them off (1 may escape) | ≥ 2 missile kills · ≥ 90% health left |
+| 22 | Steel Rain | Cruise missile salvos from every direction, skimming the waves (2 waves) | base ≥ 70% · ≥ 8 gun kills |
+| 23 | Red Oil Road | Red Sands: stop a 7-vehicle convoy before it reaches the port (1 may get through) | destroy ≥ 8 targets · ≤ 210 s |
+| 24 | One Hundred Seconds | Storm: hold the sky for 100 s against nonstop attackers and bombers | base ≥ 60% · ≥ 50% health left |
+| 25 | Shadows in the Snow | Frost Reach: hunt 3 hidden mobile ballistic missile launchers | base ≥ 70% · ≥ 2 kills below 200 m |
+| 26 | Knife Fight | Red Sands: guns-only duel with the ace "Black Kestrel" in a MiG-29 | ≥ 60% health left · ≥ 30% hit rate |
+| 27 | Pincer | Launcher hunt, recon intercept, cruise missile rain (3 waves) | base ≥ 60% · ≤ 420 s |
+| 28 | The Phantom's End | Hold out, last missile salvo, guns-only duel with "Phantom" in an Su-47 (3 waves) | base ≥ 50% · ≥ 40% health left |
+
+- **Chapter 3 mission types** (src/ops.js):
+  - *Missile rain:* cruise missile salvos of 4–6 launch every 15–20 s from a random bearing at the arena edge and fly about 35 m above the water toward the base. A toast gives the clock direction of each salvo. Every missile that gets through costs the base 12%.
+  - *High-altitude phantom:* a MiG-31 recon jet (the real MiG-31 tops out around Mach 2.8) crosses the airspace at 3 km, straight over the base, faster than any aircraft you can fly. Chasing it is useless. Get in front of it and fire head-on; one missile is enough. The objectives panel counts down to its escape.
+  - *Hold out:* survive a timer while fighters and drones keep coming, faster toward the end, with a bomber every 34 s. When time runs out the enemy withdraws.
+  - *Knife fight:* nobody has missiles, you or the ace. Missile resupply is off and the HUD shows "Guns only". Aircraft with no gun (F-117, J-20) are allowed missiles.
+  - *Stop the convoy:* trucks and tanks drive along a route across an enemy island to its port, with AA guns along the road and a SAM at the port. Each vehicle that reaches the port counts. Too many, and the mission fails.
+  - *Launcher hunt:* mobile ballistic missile launchers hide under camouflage. You can't lock them or see them on radar until they raise their missile (7 s warning, then launch) or until you fly within 650 m below 600 m altitude. After launching they stay exposed briefly, then drive somewhere else and hide again. The missile can't be intercepted and hits the base 24 s later, with a visible rocket trail climbing into the sky.
 
 - **The "Second Sun" mission:**
   - Once the escort reaches the port city, the lead B-2 releases its bomb. The camera follows the parachute-retarded bomb as it falls. (The B-2 can carry B61 and B83 free-fall nuclear bombs.)

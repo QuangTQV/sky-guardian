@@ -52,6 +52,7 @@ const FILES = [
   "src/tutorial.js",
   "src/vtol.js",
   "src/war.js",
+  "src/ops.js",
   "src/weather.js",
   "src/world.js",
 ];

@@ -564,6 +564,24 @@ export function createWorld(canvas) {
   const RED_SMOKE = [0.78, 0.14, 0.09];
   // Rung camera: biên độ (m) tắt dần, cộng dồn khi trúng đạn hay có vụ nổ gần.
   let shake = 0;
+  // Tên lửa đạn đạo vừa rời bệ: bốc thẳng đứng, tăng tốc, nghiêng dần về phía căn cứ (quay theo trọng lực),
+  // kéo vệt lửa sáng và cột khói trắng dày. Chỉ là hình ảnh; trúng căn cứ do ops.js tính giờ.
+  const rockets = [];
+  function rocketFx(dt) {
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      r.t += dt;
+      r.vy += 55 * dt;
+      const tilt = Math.min(0.5, Math.max(0, r.t - 3) * 0.08);
+      const h = Math.hypot(r.x, r.z) || 1;
+      r.x -= (r.x / h) * r.vy * tilt * dt;
+      r.z -= (r.z / h) * r.vy * tilt * dt;
+      r.y += r.vy * dt;
+      fire.emit({ x: r.x, y: r.y - 4, z: r.z, vy: -r.vy * 0.3, life: 0.25, size: 7, grow: 10, fire: true, heat: 1.8 });
+      if (rnd() < 0.8) smoke.emit({ x: r.x + (rnd() - 0.5) * 2, y: r.y - 8, z: r.z + (rnd() - 0.5) * 2, vx: (rnd() - 0.5) * 3, vy: 1, vz: (rnd() - 0.5) * 3, drag: 0.4, life: 14, size: 12, grow: 9, color: SMOKE, alpha: 0.85 });
+      if (r.t > 10) rockets.splice(i, 1);
+    }
+  }
   // Sự kiện hẹn giờ (chuỗi nổ của loạt bom): { at, e }
   const delayed = [];
   function fx(e) {
@@ -620,6 +638,17 @@ export function createWorld(canvas) {
       const k = e.big ? 1.5 : 1;
       fire.emit({ x, y, z, life: 0.22, size: 40 * k, grow: 80 * k, fire: true, heat: 1.6 });
       for (let i = 0; i < 4; i++) smoke.emit({ x: x + (rnd() - 0.5) * 20, y, z: z + (rnd() - 0.5) * 20, vx: (rnd() - 0.5) * 6, vy: 6 + rnd() * 6, vz: (rnd() - 0.5) * 6, drag: 0.5, life: 7 + rnd() * 3, size: 22 * k, grow: 18, color: rnd() < 0.5 ? DARK_SMOKE : DIRT, alpha: 0.6 });
+      return;
+    }
+    if (e.type === 'ballistic') {
+      rockets.push({ x: e.pos.x, y: e.pos.y, z: e.pos.z, vy: 8, t: 0 });
+      for (let i = 0; i < 40; i++) {
+        const a = rnd() * Math.PI * 2;
+        const sp = 14 + rnd() * 22;
+        smoke.emit({ x: e.pos.x, y: e.pos.y - 10, z: e.pos.z, vx: Math.sin(a) * sp, vy: 2 + rnd() * 6, vz: Math.cos(a) * sp, drag: 0.7, life: 9 + rnd() * 5, size: 14, grow: 14, color: SMOKE, alpha: 0.75 });
+      }
+      fire.emit({ x: e.pos.x, y: e.pos.y - 6, z: e.pos.z, life: 0.5, size: 40, grow: 60, fire: true, heat: 1.6 });
+      shake = Math.min(2.5, shake + Math.max(0, 1.6 - camPos.distanceTo(tmp.set(e.pos.x, e.pos.y, e.pos.z)) / 900));
       return;
     }
     if (e.type === 'launch') {
@@ -939,6 +968,11 @@ export function createWorld(canvas) {
       tu.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.pow(0.9, frameDt * 60));
     }
     if (o.userData.spin) o.userData.spin.rotation.y = t * 1.4;
+    // bệ phóng đạn đạo: dựng tên lửa gần thẳng đứng (~85°), sau khi phóng giá trống cho tới khi nạp tên lửa mới
+    if (o.userData.erector) {
+      o.userData.erector.rotation.x = -(e.erect ?? 0) * 1.48;
+      o.userData.missile.visible = e.loaded !== false;
+    }
   }
 
   /**
@@ -1151,6 +1185,7 @@ export function createWorld(canvas) {
       fire.clear();
       delayed.length = 0;
       for (const t of trails) t.clear();
+      rockets.length = 0;
       // trận ở bản đồ khác bản đồ đang dựng: dựng lại đất liền trước
       if (g.map && g.map !== landMap) setMap(g.map);
       city.reset();
@@ -1200,6 +1235,7 @@ export function createWorld(canvas) {
     builds = 0;
     sync(g.enemies, makeEnemy, (o, e) => (e.ground ? placeGround(o, e, g.t) : e.ship ? floatShip(o, e, 0) : placePlane(o, e, g.t)), alive);
     shipFx(g, dt);
+    rocketFx(dt);
     battleFx(g, dt);
     // Đồng đội: sơn phe ta, có lửa động cơ.
     sync(g.allies, (a) => {

@@ -16,6 +16,7 @@ import {
   ESCORTEES, GROUND, GROUND_ARMOR, SAM, WAR_LINES, escorteeDown, groundDestroyed, groundUnit, guideSam, opBusy, updateNuke,
   startCas, startEscort, startSead, startStrike, updateCasOp, updateEscortOp, updateEscortee, updateFront, updateGround,
 } from './war.js';
+import { duelAce, startConvoy, startDash, startDuel, startHoldout, startHunt, startSalvo, updateDash, updateOps } from './ops.js';
 
 /** Bán kính vùng tác chiến tính từ căn cứ (gốc toạ độ). */
 export const ARENA_R = 4500;
@@ -339,7 +340,7 @@ function updateCine(g, dt) {
 }
 
 /** Các hàm nội bộ cho war.js dùng (tránh xuất từng hàm lẻ). */
-export const warApi = () => ({ toast, radio, damagePlayer, steerToward, terrainSafe, formationFly });
+export const warApi = () => ({ toast, radio, damagePlayer, steerToward, terrainSafe, formationFly, hitBase });
 
 const rand = (g, lo, hi) => lo + g.rng() * (hi - lo);
 const pick = (g, arr) => arr[Math.floor(g.rng() * arr.length)];
@@ -380,6 +381,7 @@ export function step(g, input, dtRaw) {
   updateEscortOp(g);
   updateNuke(g);
   updateCasOp(g, dt);
+  updateOps(g, dt);
   updateFront(g);
   const wasLocked = g.warn.locked;
   g.warn.locked = g.enemies.some((e) => e.target === g.player && (e.lockT ?? 0) > ENEMY_LOCK.warn);
@@ -588,6 +590,8 @@ function bestTarget(g, from, dir, cone, range, radar = false) {
   let best = null;
   let bestAng = cone;
   for (const e of g.enemies) {
+    // bệ phóng đang ẩn nấp dưới lưới nguỵ trang: không khoá, không ngắm được cho tới khi lộ diện
+    if (e.hidden) continue;
     const to = sub(e.pos, from);
     const d = len(to);
     // Khoá radar: địch tàng hình chỉ khoá được ở cự ly gần hơn.
@@ -650,6 +654,11 @@ function updateGun(g, dt) {
 
 function fireMissile(g) {
   const p = g.player;
+  if (g.gunsOnly) {
+    if (p.missileCd <= g.t) toast(g, 'Đấu dao găm: chỉ được dùng pháo', 'info');
+    p.missileCd = g.t + 1.5;
+    return;
+  }
   if (p.missiles <= 0 || p.missileCd > g.t) {
     if (p.missiles <= 0) toast(g, 'Hết tên lửa', 'info');
     return;
@@ -1280,6 +1289,7 @@ function updateEnemy(g, e, dt) {
   if (e.ship) return updateShip(g, e, dt);
   if (e.kind === 'awacs') return updateAwacs(g, e, dt);
   if (e.kind === 'cruise') return updateCruise(g, e, dt);
+  if (e.dash) return updateDash(g, e, dt);
   if (e.ground) return updateGround(g, e, dt);
   if (e.state === 'escort' && !escortBreaks(g, e)) return formationFly(e, e.lead, dt);
   if (e.kind === 'drone') {
@@ -1474,6 +1484,10 @@ function revealTarget(g, w, ace) {
     strike: () => [find('command'), 50, 'SỞ CHỈ HUY ĐỊCH', ['Cùng kho nhiên liệu và nhà chứa máy bay', {}]],
     cas: () => [find('tank'), 16, 'ĐOÀN THIẾT GIÁP ĐỊCH', ['{t} xe tăng · {a} pháo tự hành', { t: w.tanks, a: w.arty }]],
     escort: () => [g.allies.find((a) => a.kind === 'escortee'), 40, 'HỘ TỐNG {name}', ['Đưa cả hai chiếc tới mục tiêu và về nhà', {}]],
+    salvo: () => [find('cruise'), 10, 'MƯA TÊN LỬA HÀNH TRÌNH', ['{s} loạt · mỗi loạt {n} quả, bay sát mặt sóng', { s: w.salvos ?? 3, n: w.per ?? 4 }]],
+    dash: () => [g.enemies.find((e) => e.dash), 22, 'BÓNG MA TẦNG CAO', ['Trinh sát tốc độ Mach 2,8 · không đuổi kịp, phải chặn đầu', {}]],
+    duel: () => [ace, 20, 'ĐẤU DAO GĂM: "{c}"', ['Không tên lửa · chỉ pháo · một chọi một', {}]],
+    convoy: () => [find('truck'), 16, 'ĐOÀN XE TIẾP TẾ ĐỊCH', ['{n} xe đang chạy về cảng', { n: g.enemies.filter((e) => e.convoy).length }]],
   }[w.type]?.();
   if (!R?.[0]) return;
   const [target, size, title, sub] = R;
@@ -1542,7 +1556,14 @@ function updateWaves(g) {
     for (let i = 0; i < Math.round(w.fighters * more); i++) spawnEnemy(g, 'fighter');
     g.escortBroke = false;
     g.op = null;
+    g.gunsOnly = false;
     if (w.escort) startEscort(g, w);
+    if (w.type === 'salvo') startSalvo(g, w);
+    if (w.type === 'dash') startDash(g, w);
+    if (w.type === 'holdout') startHoldout(g, w);
+    if (w.type === 'duel') startDuel(g, w);
+    if (w.type === 'convoy') startConvoy(g, w);
+    if (w.type === 'hunt') startHunt(g, w);
     if (w.type === 'sead') startSead(g, w);
     if (w.type === 'strike') startStrike(g, w);
     if (w.type === 'cas') startCas(g, w);
@@ -1551,6 +1572,7 @@ function updateWaves(g) {
     if (w.carrier) spawnCarrierGroup(g, w.destroyers);
     let ace = null;
     if (w.ace) ace = spawnAce(g, w);
+    if (w.type === 'duel') duelAce(g, ace);
     if (w.type === 'intercept') toast(g, 'Đợt {wave} – ĐÁNH CHẶN: tổ bay {bombers} oanh tạc cơ, {escorts} tiêm kích hộ tống đang tới căn cứ!', 'warn', { wave: g.wave, bombers: w.bombers, escorts: w.escorts });
     else if (w.type === 'awacs') toast(g, 'Đợt {wave} – SĂN MÁY BAY CẢNH BÁO SỚM: hạ nó trước khi nó tháo chạy!', 'warn', { wave: g.wave });
     else if (w.type === 'carrier') toast(g, 'Đợt {wave} – SĂN TÀU SÂN BAY: đánh chìm cụm tàu địch. Bay sát mặt biển để tránh pháo!', 'warn', { wave: g.wave });
@@ -1559,6 +1581,12 @@ function updateWaves(g) {
     else if (w.type === 'sead') toast(g, 'Đợt {wave} – CHẾ ÁP PHÒNG KHÔNG: phá radar và {n} bệ tên lửa trên đảo địch!', 'warn', { wave: g.wave, n: w.sams });
     else if (w.type === 'strike') toast(g, 'Đợt {wave} – TẤN CÔNG MẶT ĐẤT: phá sở chỉ huy, kho nhiên liệu và nhà chứa máy bay!', 'warn', { wave: g.wave });
     else if (w.type === 'cas') toast(g, 'Đợt {wave} – YỂM TRỢ MẶT ĐẤT: diệt {n} xe tăng và pháo địch trước khi chúng tràn qua đầu cầu quân ta!', 'warn', { wave: g.wave, n: w.tanks });
+    else if (w.type === 'salvo') toast(g, 'Đợt {wave} – MƯA TÊN LỬA: {s} loạt tên lửa hành trình nhắm vào căn cứ!', 'warn', { wave: g.wave, s: w.salvos ?? 3 });
+    else if (w.type === 'dash') toast(g, 'Đợt {wave} – BÓNG MA TẦNG CAO: hạ máy bay trinh sát trước khi nó thoát!', 'warn', { wave: g.wave });
+    else if (w.type === 'holdout') toast(g, 'Đợt {wave} – TRỤ VỮNG {s} GIÂY: giữ trời cho tới khi hết giờ!', 'warn', { wave: g.wave, s: w.hold ?? 90 });
+    else if (w.type === 'duel') toast(g, 'Đợt {wave} – ĐẤU DAO GĂM: chỉ dùng pháo!', 'warn', { wave: g.wave });
+    else if (w.type === 'convoy') toast(g, 'Đợt {wave} – CHẶN ĐOÀN XE: diệt đoàn xe tiếp tế trước khi tới cảng!', 'warn', { wave: g.wave });
+    else if (w.type === 'hunt') toast(g, 'Đợt {wave} – SĂN BỆ PHÓNG: tìm và diệt bệ phóng tên lửa đạn đạo!', 'warn', { wave: g.wave });
     // chiến dịch: thoại theo cốt truyện thay cho câu ngẫu nhiên
     if (w.radio) for (const [who, text, d] of w.radio) g.radioQ.push({ at: g.t + d, who, text });
     else radio(g, CMD, pick(g, LINES[w.type] ?? WAR_LINES[w.type]));
@@ -1822,7 +1850,7 @@ function updatePickups(g, dt) {
  */
 function updateResupply(g) {
   const p = g.player;
-  if (g.over || !p.maxMissiles || p.missiles > RESUPPLY.low || g.pickups.some((it) => it.supply)) {
+  if (g.over || g.gunsOnly || !p.maxMissiles || p.missiles > RESUPPLY.low || g.pickups.some((it) => it.supply)) {
     g.supplyAt = null;
     return;
   }

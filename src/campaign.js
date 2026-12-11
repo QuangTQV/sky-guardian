@@ -1,5 +1,7 @@
-// Chiến dịch hai chương, mỗi nhiệm vụ 1–3 đợt thiết kế sẵn. Chương 1 "Bầu trời Lam Hải" (11 nhiệm vụ),
-// chương 2 "Cát đỏ, băng trắng" (9 nhiệm vụ trên bản đồ Xích Sa và Băng Nguyên, hai át chủ bài mới).
+// Chiến dịch ba chương, mỗi nhiệm vụ 1–3 đợt thiết kế sẵn. Chương 1 "Bầu trời Lam Hải" (11 nhiệm vụ),
+// chương 2 "Cát đỏ, băng trắng" (9 nhiệm vụ trên bản đồ Xích Sa và Băng Nguyên, hai át chủ bài mới),
+// chương 3 "Ngừng bắn gãy đổ" (8 nhiệm vụ, sáu lối chơi mới trong ops.js: mưa tên lửa, trinh sát tốc độ cao,
+// trụ vững, đấu dao găm chỉ dùng pháo, chặn đoàn xe, săn bệ phóng đạn đạo).
 // Bối cảnh hư cấu: quần đảo Lam Hải (không có thật) bị phe Liên minh Thép (hư cấu) tấn công. Phản diện xuyên suốt là
 // át chủ bài "Bão Thép". Mỗi nhiệm vụ có 3 sao: sao 1 là hoàn thành, sao 2 và 3 là thử thách riêng.
 // Đợt dùng cùng khung với chế độ đánh vô tận (waveSpec trong game.js); trường nào không ghi thì bằng 0.
@@ -9,6 +11,10 @@ export const NEMESIS = 'Bão Thép';
 /** Át chủ bài chương 2: Bọ Cạp Đỏ (sa mạc Xích Sa) và Sói Tuyết (Băng Nguyên, phản diện cuối). */
 export const SCORPION = 'Bọ Cạp Đỏ';
 export const WOLF = 'Sói Tuyết';
+/** Phản diện chương 3: phi công trinh sát trở thành chỉ huy phe ly khai, biệt danh "Bóng Ma" (hư cấu). */
+export const PHANTOM = 'Bóng Ma';
+/** Át chủ bài đấu dao găm chương 3 (hư cấu): chỉ tin vào khẩu pháo. */
+export const KESTREL = 'Cắt Đen';
 /** Thời lượng cảnh mở màn nhiệm vụ (giây game): camera lượn quanh máy bay, thẻ tên nhiệm vụ. */
 export const INTRO_S = 4.5;
 
@@ -309,7 +315,124 @@ export const MISSIONS = [
       },
     ],
     stars: [{ kind: 'hp', n: 40 }, { kind: 'missile', n: 6 }],
-    epilogue: 'Sói Tuyết đã rơi giữa trời tuyết. Liên minh Thép ký lệnh ngừng bắn. Từ Lam Hải tới Xích Sa và Băng Nguyên, bầu trời lại yên bình, nhờ có bạn.',
+    epilogue: 'Sói Tuyết đã rơi giữa trời tuyết. Liên minh Thép ký lệnh ngừng bắn. Từ Lam Hải tới Xích Sa và Băng Nguyên, bầu trời lại yên bình... ít nhất là trong lúc này.',
+  },
+  // ---------- Chương 3: Ngừng bắn gãy đổ ----------
+  {
+    id: 'm20',
+    chapter: 'Chương 3 · Ngừng bắn gãy đổ',
+    name: 'Bóng ma tầng cao',
+    place: 'Giữa trưa · trên căn cứ Lam Hải, độ cao 3.000 m',
+    preset: 'noon',
+    brief: 'Ba tuần sau ngừng bắn. Radar bắt được một vệt sáng lao ngang quần đảo nhanh gấp rưỡi tiêm kích của ta: MiG-31 trinh sát, không cờ hiệu. Một nhóm ly khai trong Liên minh Thép không chấp nhận ngừng bắn, và chúng đang chụp ảnh từng hầm chứa của ta. Đuổi theo là vô ích. Phải chặn đầu.',
+    goals: ['Hạ máy bay trinh sát trước khi chúng thoát (để lọt tối đa 1 chiếc)'],
+    waves: [
+      { type: 'dash', dash: 2, allow: 1, radio: [[CMD, 'Nó bay Mach 2,8. Đừng đuổi theo đuôi, hãy bay ra đón trước mặt và phóng trực diện.', 0.5], [CMD, 'Một quả tên lửa trúng là đủ. Nó không vòng lại đâu.', 7]] },
+    ],
+    stars: [{ kind: 'missile', n: 2 }, { kind: 'hp', n: 90 }],
+  },
+  {
+    id: 'm21',
+    name: 'Mưa thép',
+    place: 'Hoàng hôn · bờ biển phía tây Lam Hải',
+    preset: 'sunset',
+    brief: 'Ảnh trinh sát đã tới tay chúng. Đêm nay phe ly khai trả lời bằng tên lửa hành trình: từng loạt bay sát mặt sóng từ nhiều hướng, dưới tầm radar mặt đất. Bạn là lá chắn duy nhất còn trên trời.',
+    goals: ['Bắn rơi mọi loạt tên lửa hành trình', 'Giữ căn cứ đứng vững'],
+    waves: [
+      { type: 'salvo', salvos: 3, per: 4, every: 16, radio: [[CMD, 'Loạt đầu tiên đang tới. Chúng bay chỉ ba chục mét trên mặt nước.', 0.5]] },
+      { type: 'salvo', salvos: 2, per: 6, every: 20, fighters: 2, radio: [[CMD, 'Lần này có tiêm kích dọn đường. Bỏ mặc chúng, tên lửa là ưu tiên số một!', 0.5]] },
+    ],
+    stars: [{ kind: 'base', n: 70 }, { kind: 'gun', n: 8 }],
+  },
+  {
+    id: 'm22',
+    name: 'Đường dầu đỏ',
+    place: 'Giữa trưa · cao nguyên đỏ, vịnh Xích Sa',
+    preset: 'noon',
+    map: 'xichsa',
+    brief: 'Phe ly khai không có nhiên liệu để kéo dài cuộc chơi. Một đoàn xe bồn và xe hàng đang băng qua cao nguyên đỏ về cảng, nơi tàu chở dầu của chúng đang chờ. Nếu quá một xe lọt được tới cảng, chúng có đủ nhiên liệu cho cả tháng.',
+    goals: ['Diệt đoàn xe trước khi tới cảng (lọt tối đa 1 xe)'],
+    waves: [
+      { type: 'convoy', trucks: 5, tanks: 2, aaa: 2, sams: 1, allow: 1, radio: [[CMD, 'Đoàn xe đang chạy dọc đảo. Xe tăng đi đầu, pháo phòng không canh giữa đường.', 0.5], [CMD, 'Xe tải chỉ cần vài loạt pháo. Đừng phí tên lửa.', 9]] },
+    ],
+    stars: [{ kind: 'ground', n: 8 }, { kind: 'time', n: 210 }],
+  },
+  {
+    id: 'm23',
+    name: 'Một trăm giây',
+    place: 'Hoàng hôn giông bão · cảng Lam Hải',
+    preset: 'sunset',
+    weather: 'storm',
+    brief: 'Thành phố cảng đang sơ tán trong giông bão. Đoàn tàu cần một trăm giây để ra khỏi vịnh, và phe ly khai biết điều đó. Chúng sẽ ném vào mọi thứ chúng có. Bạn không cần thắng, chỉ cần không để bầu trời thất thủ.',
+    goals: ['Trụ vững 100 giây', 'Không để oanh tạc cơ phá căn cứ'],
+    waves: [
+      { type: 'holdout', hold: 100, bombers: 1, radio: [[CMD, 'Đồng hồ bắt đầu chạy. Một trăm giây, Hộ Không. Giữ lấy bầu trời.', 0.5], [CMD, 'Oanh tạc cơ sẽ tới. Thấy là hạ ngay.', 12]] },
+    ],
+    stars: [{ kind: 'base', n: 60 }, { kind: 'hp', n: 50 }],
+  },
+  {
+    id: 'm24',
+    name: 'Bóng trong tuyết',
+    place: 'Rạng sáng nhiều mây · thung lũng Băng Nguyên',
+    preset: 'dawn',
+    weather: 'cloudy',
+    map: 'bangnguyen',
+    brief: 'Phe ly khai giấu ba bệ phóng tên lửa đạn đạo trong thung lũng tuyết. Chúng ẩn dưới lưới nguỵ trang, chỉ lộ diện vài giây để dựng tên lửa, phóng, rồi chạy đi chỗ khác. Mỗi quả đánh trúng căn cứ là một vết thương. Đi săn.',
+    goals: ['Tìm và diệt 3 bệ phóng tên lửa đạn đạo'],
+    waves: [
+      { type: 'hunt', launchers: 3, sams: 2, radio: [[CMD, 'Bay thấp quét từng đảo. Ở dưới 600 mét, mắt thường thấy được bệ phóng dưới lưới nguỵ trang.', 0.5], [CMD, 'Bệ dựng tên lửa là lộ diện. Lúc đó lao vào ngay, bạn có bảy giây.', 10]] },
+    ],
+    stars: [{ kind: 'base', n: 70 }, { kind: 'low', n: 2 }],
+  },
+  {
+    id: 'm25',
+    name: 'Dao găm',
+    place: 'Hoàng hôn · trên vịnh Xích Sa',
+    preset: 'sunset',
+    map: 'xichsa',
+    brief: '"Cắt Đen", át chủ bài của phe ly khai, gửi lời thách qua tần số mở: một chọi một, không tên lửa, chỉ pháo, như những phi công thời xưa. Hắn bay MiG-29, cỗ máy sinh ra để cận chiến. Chỉ huy không ra lệnh. Quyết định là của bạn.',
+    goals: ['Dọn tiêm kích canh trận', 'Hạ "Cắt Đen" chỉ bằng pháo'],
+    waves: [
+      { fighters: 2, radio: [[CMD, 'Hai tiêm kích đang dọn sân cho trận đấu. Hạ chúng trước đã.', 0.5]] },
+      {
+        type: 'duel', ace: 1, aceType: 'mig29', callsign: KESTREL,
+        radio: [[KESTREL, 'Tắt radar tên lửa đi. Ta muốn thấy ngươi bay, không phải thấy máy tính của ngươi bắn.', 0.5], [CMD, 'Đừng chạy thẳng quá lâu. Rẽ gắt, giữ năng lượng, chờ hắn quá đà.', 6]],
+      },
+    ],
+    stars: [{ kind: 'hp', n: 60 }, { kind: 'acc', n: 30 }],
+  },
+  {
+    id: 'm26',
+    name: 'Gọng kìm',
+    place: 'Giữa trưa nhiều mây · khắp quần đảo Lam Hải',
+    preset: 'noon',
+    weather: 'cloudy',
+    brief: 'Phe ly khai tung đòn gọng kìm: bệ phóng di động trên các đảo phía bắc, máy bay trinh sát dẫn đường, rồi một trận mưa tên lửa hành trình phủ lên căn cứ. Mỗi mũi một lối đánh. Bạn phải bẻ gãy cả ba.',
+    goals: ['Diệt bệ phóng đạn đạo', 'Hạ máy bay trinh sát dẫn đường', 'Chặn mưa tên lửa hành trình'],
+    waves: [
+      { type: 'hunt', launchers: 2, sams: 1, radio: [[CMD, 'Mũi thứ nhất: hai bệ phóng trên các đảo phía bắc. Tìm chúng trước khi chúng tìm ra căn cứ.', 0.5]] },
+      { type: 'dash', dash: 1, radio: [[CMD, 'Mũi thứ hai: trinh sát đang dẫn toạ độ cho loạt tên lửa sắp tới. Hạ nó!', 0.5]] },
+      { type: 'salvo', salvos: 2, per: 5, every: 18, radio: [[CMD, 'Mũi cuối cùng. Mười tên lửa hành trình. Không quả nào được lọt.', 0.5]] },
+    ],
+    stars: [{ kind: 'base', n: 60 }, { kind: 'time', n: 420 }],
+  },
+  {
+    id: 'm27',
+    name: 'Hồi kết của Bóng Ma',
+    place: 'Rạng sáng · bầu trời quê nhà Lam Hải',
+    preset: 'dawn',
+    brief: 'Bóng Ma, kẻ cầm đầu phe ly khai, chính là phi công MiG-31 trinh sát trong những ngày đầu. Hắn dồn toàn bộ lực lượng cuối cùng vào một đợt tấn công tổng lực lên Lam Hải, rồi tự mình lên trời. Hắn đã bắn hết tên lửa. Bạn cũng thế. Kết thúc ở khoảng cách súng pháo.',
+    goals: ['Trụ vững trước đợt tấn công tổng lực', 'Chặn loạt tên lửa cuối', 'Hạ "Bóng Ma" chỉ bằng pháo'],
+    waves: [
+      { type: 'holdout', hold: 75, bombers: 1, radio: [[PHANTOM, 'Các ngươi ký ngừng bắn. Ta thì không. Hôm nay Lam Hải sẽ nhớ tên ta.', 0.5], [CMD, 'Bảy mươi lăm giây. Giữ trời!', 5]] },
+      { type: 'salvo', salvos: 2, per: 5, every: 15, radio: [[CMD, 'Hắn phóng hết số tên lửa hành trình còn lại! Chặn lại!', 0.5]] },
+      {
+        type: 'duel', ace: 1, aceType: 'su47', callsign: PHANTOM,
+        radio: [[PHANTOM, 'Hết tên lửa rồi. Chỉ còn ngươi, ta, và khẩu pháo. Công bằng chứ?', 0.5], [CMD, 'Đây là trận cuối cùng của cuộc chiến này. Mang hắn xuống.', 6]],
+      },
+    ],
+    stars: [{ kind: 'base', n: 50 }, { kind: 'hp', n: 40 }],
+    epilogue: 'Bóng Ma rơi xuống biển lúc mặt trời vừa lên. Phe ly khai tan rã trong một tuần. Lần này, lệnh ngừng bắn được giữ trọn. Và trên bầu trời Lam Hải, người ta vẫn kể về phi công đã giữ trời trong một trăm giây giông bão.',
   },
 ];
 

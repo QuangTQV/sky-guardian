@@ -19,7 +19,7 @@ const enemyColor = (e) => (e.boss ? GOLD : e.kind === 'drone' || e.kind === 'cru
 const LABEL = {
   drone: 'UAV', bomber: 'OANH TẠC', awacs: '★ CẢNH BÁO SỚM', carrier: '★ TÀU SÂN BAY', destroyer: 'KHU TRỤC', cruise: 'TL HÀNH TRÌNH',
   sam: 'TL PHÒNG KHÔNG', radar: 'RADAR', aaa: 'PHÁO PK', depot: 'KHO NHIÊN LIỆU', hangar: 'NHÀ CHỨA MB', command: '★ SỞ CHỈ HUY',
-  tank: 'XE TĂNG', arty: 'PHÁO TỰ HÀNH',
+  tank: 'XE TĂNG', arty: 'PHÁO TỰ HÀNH', truck: 'XE TẢI', tel: '★ BỆ PHÓNG',
 };
 const enemyLabel = (e) => (e.ace ? `★ ${t(e.callsign)}` : LABEL[e.kind] ? t(LABEL[e.kind]) : e.name.split(' ')[0]);
 /** Độ lớn khung đánh dấu theo cỡ mục tiêu. */
@@ -125,7 +125,8 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   // Nhãn chồng nhau (cụm mục tiêu mặt đất) thì chỉ giữ nhãn quan trọng nhất: mục tiêu chính, đang khoá, rồi gần trước.
   const dist2 = (e) => (e.pos.x - p.pos.x) ** 2 + (e.pos.z - p.pos.z) ** 2;
   const rank = (e) => (e === obj.primary ? 0 : e === p.lock.target ? 1 : 2);
-  const order = [...g.enemies].sort((a, b) => rank(a) - rank(b) || dist2(a) - dist2(b));
+  // bệ phóng đang ẩn nấp: chưa ai thấy nên không có khung đánh dấu
+  const order = g.enemies.filter((e) => !e.hidden).sort((a, b) => rank(a) - rank(b) || dist2(a) - dist2(b));
   const taken = [];
   const free = (x, y, wd, ht) => {
     if (taken.some((r) => x < r[0] + r[2] && x + wd > r[0] && y < r[1] + r[3] && y + ht > r[1])) return false;
@@ -542,7 +543,7 @@ function drawTopBar(ctx, g, w, k) {
   ctx.font = `700 ${11 * k}px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e2e8f0';
-  ctx.fillText(t('Tên lửa {n}   Mồi nhiệt ∞', { n: p.missiles }), 20, 18 + 28 * k);
+  ctx.fillText(g.gunsOnly ? t('Chỉ dùng pháo   Mồi nhiệt ∞') : t('Tên lửa {n}   Mồi nhiệt ∞', { n: p.missiles }), 20, 18 + 28 * k);
   // Máy bay tàng hình vừa mở khoang vũ khí: đang lộ trên radar địch.
   if (p.stealth && p.bayUntil > g.t) {
     ctx.fillStyle = '#fb923c';
@@ -566,13 +567,15 @@ function drawTopBar(ctx, g, w, k) {
   ctx.fillText(String(g.score), w / 2, 22 * k);
   ctx.font = `600 ${11 * k}px ${FONT}`;
   ctx.fillStyle = '#cbd5e1';
-  const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến', awacs: 'Săn cảnh báo sớm', carrier: 'Săn tàu sân bay', escort: 'Hộ tống', sead: 'Chế áp phòng không', strike: 'Tấn công mặt đất', cas: 'Yểm trợ mặt đất' };
+  const MISSION = { intercept: 'Đánh chặn', ace: 'Át chủ bài', dogfight: 'Không chiến', awacs: 'Săn cảnh báo sớm', carrier: 'Săn tàu sân bay', escort: 'Hộ tống', sead: 'Chế áp phòng không', strike: 'Tấn công mặt đất', cas: 'Yểm trợ mặt đất', salvo: 'Mưa tên lửa', dash: 'Bóng ma tầng cao', holdout: 'Trụ vững', duel: 'Đấu dao găm', convoy: 'Chặn đoàn xe', hunt: 'Săn bệ phóng' };
   const op = g.op;
   const extra = op?.kind === 'escort'
     ? t(' · Oanh tạc cơ {n}/{total}', { n: op.total - op.lost, total: op.total }) + (op.bombed ? t(' · ĐÃ THẢ BOM, VỀ CĂN CỨ') : '')
     : op?.kind === 'cas' && !op.over
       ? t(' · Quân ta trụ vững {n}%', { n: Math.round(op.hold) })
-      : '';
+      : op?.kind === 'holdout' && !op.over
+        ? t(' · Còn {s} giây', { s: Math.max(0, Math.ceil(op.end - g.t)) })
+        : '';
   ctx.fillText(t('Đợt {wave} · {mission} · Còn {n} địch', { wave: g.wave || 1, mission: MISSION[g.mission] ?? '', n: g.enemies.length }) + extra + (g.mod ? t(' · Thử thách ngày: {name}', { name: MODS[g.mod].name }) : ''), w / 2, 42 * k);
   // Thử thách phụ của đợt: tiến độ, đạt (xanh), hỏng (xám).
   const b = g.bonus;
@@ -624,7 +627,7 @@ function drawTopBar(ctx, g, w, k) {
     barY += 26 * k;
   }
   // Thanh máu mục tiêu chính: tàu sân bay, máy bay cảnh báo sớm, át chủ bài.
-  const boss = g.enemies.find((e) => e.boss);
+  const boss = g.enemies.find((e) => e.boss && !e.hidden);
   if (boss) {
     const bx = w / 2 - 80 * k;
     const f = Math.max(0, boss.hp / boss.maxHp);
@@ -784,7 +787,7 @@ function drawRadar(ctx, g, cx, cy, r, obj) {
   const DOT = { bomber: 8, awacs: 8, carrier: 11, destroyer: 8, cruise: 4, command: 8, hangar: 7, depot: 7 };
   // Địch tàng hình chỉ hiện khi đã vào tầm radar (F-22 phải tới rất gần).
   for (const e of g.enemies) {
-    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > radarRange(e, g)) continue;
+    if (e.hidden || Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > radarRange(e, g)) continue;
     dot(e.pos.x, e.pos.z, enemyColor(e), e.ace ? 8 : DOT[e.kind] ?? 5);
   }
   for (const m of g.missiles) if (m.enemy) dot(m.pos.x, m.pos.z, '#fff', 3);

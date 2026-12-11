@@ -10,6 +10,7 @@
 import { DEG, add, clamp, dist, len, makeRng, norm, scale, sub, v3, yawPitchOf } from './math.js';
 import { CITY, ISLANDS, groundHeight } from './islands.js';
 import { ARENA_R, STEALTH, fwdOf, spawnEnemy, stealthOf, warApi } from './game.js';
+import { opsBusy, updateConvoyUnit, updateTel } from './ops.js';
 
 /**
  * Oanh tạc cơ phe ta được hộ tống (số liệu thật lấy từ thông tin công khai của Không quân Mỹ, làm tròn):
@@ -35,6 +36,8 @@ export const GROUND = {
   command: { name: 'Sở chỉ huy', hp: 260, score: 1500, size: 20, aim: 6, boss: true },
   tank: { name: 'Xe tăng', hp: 75, score: 450, size: 7, aim: 2 },
   arty: { name: 'Pháo tự hành', hp: 65, score: 500, size: 8, aim: 2 },
+  truck: { name: 'Xe tải tiếp tế', hp: 40, score: 350, size: 7, aim: 2 },
+  tel: { name: 'Bệ phóng tên lửa đạn đạo', hp: 90, score: 1200, size: 9, aim: 2.5, boss: true },
 };
 /** Vỏ bê tông, thép: pháo kém hiệu quả, tên lửa (không đối đất) gây sát thương lớn. */
 export const GROUND_ARMOR = { gun: 0.6, missile: 2.5 };
@@ -178,7 +181,7 @@ export function startStrike(g, w) {
 }
 
 /** Điểm trên đất liền theo hướng a (rad, 0 = bắc/−z) từ tâm đảo, cách tâm frac·R, lùi vào trong nếu gặp nước. */
-function landPoint(isl, a, frac) {
+export function landPoint(isl, a, frac) {
   for (let r = isl.R * frac; r > 0; r -= 15) {
     const x = isl.x + Math.sin(a) * r;
     const z = isl.z - Math.cos(a) * r;
@@ -189,7 +192,7 @@ function landPoint(isl, a, frac) {
 }
 
 /** n điểm trên đất liền quanh P trong bán kính spread, cách nhau ít nhất gap. */
-function landNear(g, P, n, spread, gap = 22) {
+export function landNear(g, P, n, spread, gap = 22) {
   const out = [];
   for (let i = 0; i < n * 40 && out.length < n; i++) {
     const x = P.x + rand(g, -spread, spread);
@@ -552,11 +555,14 @@ export function updateEscortOp(g) {
 /** Đợt có đang chờ việc khác ngoài việc hạ hết địch không (hộ tống: oanh tạc cơ chưa về). */
 export function opBusy(g) {
   // yểm trợ mặt đất: còn tốp tăng viện chưa tới thì đợt chưa xong dù đã diệt hết xe tăng đầu tiên
-  return !!(g.op && !g.op.over && (g.op.kind === 'escort' || (g.op.kind === 'cas' && g.op.reinfN > 0)));
+  return !!(g.op && !g.op.over && (g.op.kind === 'escort' || (g.op.kind === 'cas' && g.op.reinfN > 0))) || opsBusy(g);
 }
 
 /** Mục tiêu mặt đất: radar quay, pháo phòng không bắn chặn, bệ tên lửa khoá và phóng. */
 export function updateGround(g, e, dt) {
+  if (e.convoy) return updateConvoyUnit(g, e, dt);
+  if (e.kind === 'tel') return updateTel(g, e, dt);
+  if (e.kind === 'truck') return;
   if (e.kind === 'tank') return updateTank(g, e, dt);
   if (e.kind === 'arty') return updateArty(g, e, dt);
   const p = g.player;
