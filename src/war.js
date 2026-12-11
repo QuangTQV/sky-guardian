@@ -8,7 +8,7 @@
 // Phòng không địch thuộc "Liên minh Thép" hư cấu, không mô phỏng hệ thống có thật.
 
 import { DEG, add, clamp, dist, len, makeRng, norm, scale, sub, v3, yawPitchOf } from './math.js';
-import { ISLANDS, groundHeight } from './islands.js';
+import { CITY, ISLANDS, groundHeight } from './islands.js';
 import { ARENA_R, STEALTH, fwdOf, spawnEnemy, stealthOf, warApi } from './game.js';
 
 /**
@@ -106,7 +106,7 @@ export function lineOfSight(a, b) {
 
 /** Đảo của địch (không phải đảo căn cứ), đủ xa căn cứ và nằm gọn trong vùng tác chiến. */
 export function enemyIslands() {
-  return ISLANDS.filter((i) => !i.base && Math.hypot(i.x, i.z) > 1800 && Math.hypot(i.x, i.z) + i.R < ARENA_R - 200 && i.R >= 300);
+  return ISLANDS.filter((i) => !i.base && !i.city && Math.hypot(i.x, i.z) > 1800 && Math.hypot(i.x, i.z) + i.R < ARENA_R - 200 && i.R >= 300);
 }
 
 /**
@@ -378,7 +378,8 @@ export function updateFront(g) {
  * Địch có tiêm kích chờ sẵn và gọi thêm từng đợt nhắm vào oanh tạc cơ.
  */
 export function startEscort(g, w) {
-  const isl = opIsland(g);
+  // nhiệm vụ bom hạt nhân: mục tiêu luôn là thành phố cảng của địch
+  const isl = w.nuke ? CITY : opIsland(g);
   const S = ESCORTEES[w.escort];
   const p = g.player;
   const to = v3(isl.x - p.pos.x, 0, isl.z - p.pos.z);
@@ -398,7 +399,7 @@ export function startEscort(g, w) {
     list.push(a);
     g.allies.push(a);
   });
-  g.op = { kind: 'escort', x: isl.x, z: isl.z, R: isl.R, total: list.length, lost: 0, bombed: false, over: false, failed: false, raids: 0, maxRaids: 1 + w.round, raidAt: g.t + ESCORT.raidEvery };
+  g.op = { kind: 'escort', nuke: !!w.nuke, x: isl.x, z: isl.z, R: isl.R, total: list.length, lost: 0, bombed: false, over: false, failed: false, raids: 0, maxRaids: 1 + w.round, raidAt: g.t + ESCORT.raidEvery };
 }
 
 // ---------- cập nhật ----------
@@ -447,6 +448,7 @@ function bombRun(g, a) {
   a.phase = 'egress';
   if (op.bombed) return;
   op.bombed = true;
+  if (op.nuke) return nukeDrop(g, a);
   for (let i = 0; i < 10; i++) {
     const r = rand(g, 0, op.R * 0.5);
     const ang = rand(g, 0, Math.PI * 2);
@@ -457,6 +459,48 @@ function bombRun(g, a) {
   g.events.push({ type: 'bombs', pos: v3(op.x, 0, op.z) });
   warApi().toast(g, 'Oanh tạc cơ đã thả bom trúng mục tiêu! Hộ tống họ về căn cứ', 'good');
   warApi().radio(g, a.name, pick(g, WAR_LINES.bombsAway), 2);
+}
+
+// ---------- bom hạt nhân (nhiệm vụ chiến dịch "Mặt trời thứ hai") ----------
+// B-2 Spirit mang được bom hạt nhân rơi tự do (B61, B83). Ở đây quả bom có dù hãm, rơi NUKE.fall giây
+// rồi nổ trên không ở độ cao NUKE.burst m. Mọi thứ trong NUKE.kill m quanh tâm nổ bị xoá sổ.
+export const NUKE = { fall: 7, burst: 450, kill: 4000 };
+
+/** Chiếc dẫn đầu thả bom: quả bom rơi chậm dần (dù hãm) về tâm thành phố. */
+function nukeDrop(g, a) {
+  const op = g.op;
+  const gy = Math.max(0, groundHeight(op.x, op.z));
+  const end = v3(op.x, gy + NUKE.burst, op.z);
+  g.nuke = { pos: { ...a.pos }, from: { ...a.pos }, to: end, t0: g.t, at: g.t + NUKE.fall, chute: false, done: false };
+  g.events.push({ type: 'nukeDrop', bomb: g.nuke });
+  warApi().toast(g, 'BOM ĐÃ THẢ! Mọi máy bay rời xa thành phố!', 'warn');
+  warApi().radio(g, a.name, 'Bom đã rời khoang. Tất cả rời khỏi khu vực, ngay!', 3);
+}
+
+/** Mỗi khung: quả bom rơi (dù bung sau 1 giây), tới giờ thì nổ. */
+export function updateNuke(g) {
+  const n = g.nuke;
+  if (!n || n.done) return;
+  const k = Math.min(1, (g.t - n.t0) / NUKE.fall);
+  // trôi ngang chậm dần theo quán tính, rơi đều khi dù đã bung
+  const e = 1 - (1 - k) * (1 - k);
+  n.pos = v3(n.from.x + (n.to.x - n.from.x) * e, n.from.y + (n.to.y - n.from.y) * k, n.from.z + (n.to.z - n.from.z) * e);
+  n.chute = g.t - n.t0 > 1;
+  if (g.t < n.at) return;
+  n.done = true;
+  const c = n.to;
+  // địch trong vùng nổ bốc hơi (không tính điểm cho người chơi), tên lửa đang bay cũng mất
+  for (const o of g.enemies) {
+    if (o.gone || o.hp <= 0) continue;
+    if (Math.hypot(o.pos.x - c.x, o.pos.z - c.z) < NUKE.kill) {
+      o.hp = 0;
+      o.gone = true;
+      g.events.push({ type: 'explode', pos: { ...o.pos }, big: true, delay: 0.4 + g.rng() * 1.5 });
+    }
+  }
+  g.missiles = g.missiles.filter((m) => !m.enemy);
+  g.events.push({ type: 'nuke', pos: { ...c } });
+  warApi().radio(g, 'Chỉ huy', 'Mục tiêu đã bị xoá sổ. Đưa oanh tạc cơ về nhà.', 3);
 }
 
 /** Tổ bay đã về (hoặc đã mất hết): kết thúc nhiệm vụ, địch còn lại rút lui. */

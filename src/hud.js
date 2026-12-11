@@ -881,7 +881,7 @@ function drawLadder(ctx, g, w, h, k, project) {
   ctx.restore();
 }
 
-const SCENE_LABEL = { nearMiss: 'NÉ SÁT NÚT!', missileCam: 'TÊN LỬA ĐANG LAO TỚI MỤC TIÊU', merge: 'GIAO ĐẦU!', kill: 'MỤC TIÊU BỊ HẠ' };
+const SCENE_LABEL = { nearMiss: 'NÉ SÁT NÚT!', missileCam: 'TÊN LỬA ĐANG LAO TỚI MỤC TIÊU', merge: 'GIAO ĐẦU!', kill: 'MỤC TIÊU BỊ HẠ', bombCam: 'BOM ĐANG RƠI', nukeCam: '' };
 
 /** Phân cảnh không chiến: viền đen điện ảnh, tên phân cảnh, thông báo và bộ đàm. */
 function drawScene(ctx, g, w, h, k, scene) {

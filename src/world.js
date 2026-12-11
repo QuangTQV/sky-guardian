@@ -16,7 +16,9 @@ import { createPost, drawOverlay } from './gfx/post.js';
 import { createCockpit } from './gfx/cockpit.js';
 import { glowTexture, puffTexture } from './gfx/textures.js';
 import { TERRAIN_U, baseIsland, forest, islandTerrain } from './gfx/terrain.js';
-import { ISLANDS, groundHeight } from './islands.js';
+import { CITY, ISLANDS, groundHeight } from './islands.js';
+import { createCity } from './gfx/city.js';
+import { createNuke } from './gfx/nuke.js';
 import { padGround } from './vtol.js';
 
 const PRESET_NAMES = Object.keys(PRESETS);
@@ -183,6 +185,49 @@ export function createWorld(canvas) {
   }
   const trees = forest(treeSites, { count: 6000 });
   scene.add(trees);
+  // thành phố cảng của địch (hư cấu) và hiệu ứng vụ nổ hạt nhân của nhiệm vụ "Mặt trời thứ hai"
+  const city = createCity(CITY, groundHeight, U);
+  scene.add(city.mesh);
+  const nuke = createNuke(scene, U);
+  // quả bom rơi có dù hãm: thân, cánh đuôi, tán dù sọc cam trắng
+  const bomb = (() => {
+    const gp = new THREE.Group();
+    const dark = new THREE.MeshStandardMaterial({ color: 0x5c6166, roughness: 0.5, metalness: 0.4 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 3.6, 16), dark);
+    gp.add(body);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), dark);
+    nose.position.y = -1.8;
+    gp.add(nose);
+    for (let i = 0; i < 4; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.6, 0.5), dark);
+      fin.position.set(Math.cos((i * Math.PI) / 2) * 0.3, 1.5, Math.sin((i * Math.PI) / 2) * 0.3);
+      fin.rotation.y = (-i * Math.PI) / 2;
+      gp.add(fin);
+    }
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 8;
+    const x = c.getContext('2d');
+    for (let i = 0; i < 16; i++) {
+      x.fillStyle = i % 2 ? '#f5f5f0' : '#ef6a1f';
+      x.fillRect(i * 16, 0, 16, 8);
+    }
+    const chute = new THREE.Mesh(new THREE.SphereGeometry(4.5, 32, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), roughness: 0.9, side: THREE.DoubleSide }));
+    chute.position.y = 11;
+    gp.add(chute);
+    const lines = new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(Array.from({ length: 16 }, (_, i) => {
+        const a = (i >> 1) * (Math.PI / 4);
+        return i % 2 ? new THREE.Vector3(Math.cos(a) * 4.2, 9.3, Math.sin(a) * 4.2) : new THREE.Vector3(0, 1.8, 0);
+      })),
+      new THREE.LineBasicMaterial({ color: 0xdddddd }),
+    );
+    gp.add(lines);
+    gp.userData.chute = [chute, lines];
+    gp.visible = false;
+    scene.add(gp);
+    return gp;
+  })();
   const ocean = createOcean(U, islandInfo);
   scene.add(ocean.mesh);
   // máy cảm ứng (thường là điện thoại) ít cụm mây hơn: mây trong suốt chồng lớp tốn nhiều điểm ảnh
@@ -304,6 +349,18 @@ export function createWorld(canvas) {
       const n = Math.min(14, 4 + Math.round(e.sink * 2));
       for (let i = 0; i < n; i++) smoke.emit({ x: e.pos.x + (rnd() - 0.5) * 4, y: e.pos.y + 0.5, z: e.pos.z + (rnd() - 0.5) * 4, vx: (rnd() - 0.5) * 6, vy: 1 + rnd() * 2, vz: (rnd() - 0.5) * 6, drag: 1.2, life: 1.6 + rnd(), size: 2.5, grow: 5, color: SMOKE, alpha: 0.55 });
       shake = Math.min(2.5, shake + Math.min(1.5, e.sink * 0.25));
+      return;
+    }
+    if (e.type === 'nukeDrop') {
+      kc = { kind: 'bombCam', ref: e.bomb, start: performance.now(), t0: time, side: Math.random() < 0.5 ? -1 : 1 };
+      return;
+    }
+    if (e.type === 'nuke') {
+      const gy = Math.max(0, groundHeight(e.pos.x, e.pos.z));
+      nuke.start(e.pos, gy, time);
+      city.blast(e.pos.x, e.pos.z, time);
+      shake = 2.5;
+      kc = { kind: 'nukeCam', pos: { ...e.pos }, gy, start: performance.now(), t0: time };
       return;
     }
     if (e.type === 'trap') shake = Math.min(2.5, shake + 0.8);
@@ -476,7 +533,7 @@ export function createWorld(canvas) {
    * missileCam (bám sau tên lửa tới lúc trúng), merge (nhìn ngang lúc giao đầu).
    */
   let kc = null;
-  const SCENE_MS = { kill: 1500, nearMiss: 1100, missileCam: 2200, merge: 1100 };
+  const SCENE_MS = { kill: 1500, nearMiss: 1100, missileCam: 2200, merge: 1100, bombCam: 7600, nukeCam: 14000 };
 
   // ---------- camera ----------
   const camPos = new THREE.Vector3(0, 900, 640);
@@ -771,6 +828,9 @@ export function createWorld(canvas) {
       fire.clear();
       delayed.length = 0;
       for (const t of trails) t.clear();
+      city.reset();
+      nuke.reset();
+      bomb.visible = false;
       current = g;
       setPreset(g.story?.m.preset ?? PRESET_NAMES[Math.floor(rnd() * PRESET_NAMES.length)]);
     }
@@ -911,6 +971,7 @@ export function createWorld(canvas) {
     tracerGeo.attributes.position.needsUpdate = true;
     tracerGeo.attributes.color.needsUpdate = true;
 
+    updateNukeFx(g, dt);
     const inside = view === 'cockpit' && !g.over;
     for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor' || m.userData.part === 'hud') m.visible = !inside || !!g.cine || !!kc;
     const wasChase = chaseOn;
@@ -927,7 +988,8 @@ export function createWorld(canvas) {
       return;
     }
     if (kc) {
-      const k = (performance.now() - kc.start) / SCENE_MS[kc.kind];
+      // cảnh bom / vụ nổ tính theo thời gian game (khớp với hiệu ứng, đúng cả khi tạm dừng hay máy chậm)
+      const k = kc.t0 != null ? ((time - kc.t0) * 1000) / SCENE_MS[kc.kind] : (performance.now() - kc.start) / SCENE_MS[kc.kind];
       if (k >= 1 || g.over || (kc.kind === 'missileCam' && kc.endAt && performance.now() > kc.endAt)) kc = null;
       else {
         if (kc.kind === 'kill') killCamera(k);
@@ -1009,6 +1071,48 @@ export function createWorld(canvas) {
     const f = new THREE.Vector3(v.x, v.y, v.z);
     side.copy(f).cross(Y).normalize();
     camera.up.set(0, 1, 0);
+    if (kc.kind === 'bombCam') {
+      // bám theo quả bom đang rơi, nhìn chếch xuống thành phố bên dưới
+      const b = kc.ref;
+      if (!b) return;
+      const c = b.to;
+      const dx = b.pos.x - b.from.x;
+      const dz = b.pos.z - b.from.z;
+      const hl = Math.hypot(dx, dz) || 1;
+      const bx = dx / hl;
+      const bz = dz / hl;
+      camera.position.set(b.pos.x - bx * 22 - bz * 12 * kc.side, b.pos.y + 9, b.pos.z - bz * 22 + bx * 12 * kc.side);
+      lookPt.set(b.pos.x, b.pos.y, b.pos.z).lerp(tmp.set(c.x, c.y - 400, c.z), 0.12);
+      camera.lookAt(lookPt);
+      camera.fov = 60;
+      return;
+    }
+    if (kc.kind === 'nukeCam') {
+      // nhìn từ xa về đám mây hình nấm, lùi và nâng dần; sóng xung kích tới thì máy quay rung
+      const c = kc.pos;
+      if (!kc.dir) {
+        const dx = p.pos.x - c.x;
+        const dz = p.pos.z - c.z;
+        const l = Math.hypot(dx, dz) || 1;
+        kc.dir = { x: dx / l, z: dz / l };
+      }
+      const a = time - kc.t0;
+      const D = 3600 + a * 80;
+      const ang = a * 0.012;
+      const ux = kc.dir.x * Math.cos(ang) - kc.dir.z * Math.sin(ang);
+      const uz = kc.dir.x * Math.sin(ang) + kc.dir.z * Math.cos(ang);
+      camera.position.set(c.x + ux * D, kc.gy + 320 + a * 25, c.z + uz * D);
+      const hit = a - 3600 / 700;
+      if (hit > 0) {
+        const s = 6 * Math.exp(-hit * 1.5);
+        camera.position.x += Math.sin(a * 41) * s;
+        camera.position.y += Math.sin(a * 53 + 1) * s;
+      }
+      lookPt.copy(nuke.center).lerp(tmp.set(c.x, kc.gy, c.z), 0.35);
+      camera.lookAt(lookPt);
+      camera.fov = 52;
+      return;
+    }
     if (kc.kind === 'nearMiss') {
       // Bên cạnh và hơi trước máy bay, nhìn về phía tên lửa đang lướt qua.
       const m = kc.ref;
@@ -1177,6 +1281,34 @@ export function createWorld(canvas) {
     finishFrame();
   }
 
+  /** Bom đang rơi, vụ nổ, thành phố sụp theo sóng xung kích, lửa âm ỉ trong đống đổ nát. */
+  function updateNukeFx(g, dt) {
+    const n = g.nuke;
+    bomb.visible = !!n && !n.done;
+    if (bomb.visible) {
+      bomb.position.set(n.pos.x, n.pos.y, n.pos.z);
+      for (const o of bomb.userData.chute) o.visible = n.chute;
+      bomb.rotation.z = Math.sin(time * 1.3) * 0.06;
+    }
+    nuke.update(time);
+    hemi.intensity = 0.4 + nuke.flash * 6;
+    const fell = city.update(time);
+    if (fell) {
+      for (const b of fell) {
+        if (rnd() < 0.5) fire.emit({ x: b.x, y: b.y + b.h * b.left, z: b.z, life: 0.8 + rnd(), size: 14 + rnd() * 10, grow: 20, fire: true, heat: 1 });
+        smoke.emit({ x: b.x, y: b.y + 10, z: b.z, vx: (rnd() - 0.5) * 30, vy: 6 + rnd() * 6, vz: (rnd() - 0.5) * 30, drag: 0.6, life: 8 + rnd() * 6, size: 25, grow: 14, color: DIRT, alpha: 0.6 });
+      }
+    }
+    // đống đổ nát cháy âm ỉ, khói đen bốc thành cột
+    if (nuke.active && dt > 0 && rnd() < dt * 18) {
+      const b = city.ruin();
+      if (b) {
+        fire.emit({ x: b.x, y: b.y + b.h * b.left + 2, z: b.z, life: 0.5 + rnd() * 0.5, size: 8 + rnd() * 6, grow: 10, fire: true, heat: 0.9 });
+        smoke.emit({ x: b.x, y: b.y + b.h * b.left + 6, z: b.z, vx: (rnd() - 0.5) * 4, vy: 10 + rnd() * 8, vz: (rnd() - 0.5) * 4, drag: 0.2, life: 10 + rnd() * 6, size: 14, grow: 9, color: DARK_SMOKE, alpha: 0.7 });
+      }
+    }
+  }
+
   /** Cảnh mở màn: góc quay từ chếch trước (60°) vòng ra sau (180°), lại gần dần và khớp đúng vị trí bám đuôi lúc kết thúc. */
   function introCamera(g, k) {
     const p = g.player;
@@ -1233,7 +1365,7 @@ export function createWorld(canvas) {
   }
   /** Bắt đầu phân cảnh: kind 'nearMiss' | 'missileCam' | 'merge', ref là tên lửa hoặc máy bay địch. */
   function startScene(kind, ref, target) {
-    if (kc && kc.kind === 'kill') return false;
+    if (kc && (kc.kind === 'kill' || kc.kind === 'bombCam' || kc.kind === 'nukeCam')) return false;
     kc = { kind, ref, target, start: performance.now(), side: Math.random() < 0.5 ? -1 : 1 };
     return true;
   }
@@ -1246,6 +1378,8 @@ export function createWorld(canvas) {
     setView(v) { view = v === 'cockpit' ? 'cockpit' : 'chase'; },
     get killCamOn() { return !!kc; },
     get sceneKind() { return kc?.kind ?? null; },
+    /** Độ chói của chớp sáng hạt nhân 0..1 (main.js vẽ lớp trắng phủ màn hình). */
+    get flash() { return nuke.flash; },
     islands,
   };
 }

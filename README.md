@@ -17,7 +17,7 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 
 ### Chiến dịch "Bầu trời Lam Hải"
 
-Có 10 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chống phe Liên minh Thép (hư cấu). Phản diện xuyên suốt là át chủ bài "Bão Thép". Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
+Có 11 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chống phe Liên minh Thép (hư cấu). Phản diện xuyên suốt là át chủ bài "Bão Thép". Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
 
 | # | Nhiệm vụ | Loại | Sao thử thách |
 |---|---|---|---|
@@ -30,13 +30,21 @@ Có 10 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chốn
 | 7 | Giữ đầu cầu | Yểm trợ mặt đất | đầu cầu ≥ 60% · phá ≥ 6 mục tiêu |
 | 8 | Bão Thép | Đấu át chủ bài (2 đợt) | né ≥ 3 tên lửa · còn ≥ 50% máu |
 | 9 | Hạm đội thép | Đánh chìm cụm tàu sân bay | ≥ 2 hạ khi bay dưới 200 m · ≤ 300 giây |
-| 10 | Bình minh Lam Hải | Tấn công mặt đất, đánh chặn, át chủ bài (3 đợt) | còn ≥ 40% máu · bắn trúng ≥ 35% |
+| 10 | Mặt trời thứ hai | Hộ tống 2 B-2 Spirit mang bom hạt nhân tới thành phố cảng của địch | không mất B-2 · còn ≥ 50% máu |
+| 11 | Bình minh Lam Hải | Tấn công mặt đất, đánh chặn, át chủ bài (3 đợt) | còn ≥ 40% máu · bắn trúng ≥ 35% |
 
+- **Nhiệm vụ "Mặt trời thứ hai":**
+  - Hộ tống tới thành phố cảng thì B-2 dẫn đầu thả bom. Camera bám theo quả bom có dù hãm đang rơi (B-2 có thể mang bom hạt nhân rơi tự do B61 / B83).
+  - Bom nổ trên không, kèm chớp sáng trắng xoá màn hình, cầu lửa trắng chuyển cam rồi đỏ, vỏ mây ngưng tụ và vòng sóng xung kích chạy trên mặt đất, mặt biển.
+  - Các toà nhà sụp đổ theo vòng sóng lan ra rồi cháy âm ỉ. Lớp bụi cuộn sát mặt đất, đám mây hình nấm (thân, mũ cuộn hắt lửa đỏ) bốc lên và nguội dần trong khoảng một phút rưỡi.
+  - Camera đặt ở xa, rung khi sóng xung kích tới nơi. Tiếng nổ tới trễ theo khoảng cách rồi rền vọng lại, nhạc tắt hẳn rồi chuyển sang hợp âm trầm.
+  - Địch trong bán kính 4 km bị xoá sổ. Nhiệm vụ còn phải đưa B-2 về căn cứ.
+  - Thành phố (hư cấu) nằm trên một hòn đảo phía nam, có ở mọi chế độ chơi, cửa sổ sáng đèn khi trời tối.
 - **Màn giao nhiệm vụ:** bối cảnh, mục tiêu, ba điều kiện sao.
 - **Mở màn kiểu điện ảnh:** viền đen trên dưới, camera lượn từ trước mũi ra sau đuôi, thẻ tên nhiệm vụ. Bầu trời theo thời điểm của nhiệm vụ.
 - **Bộ đàm theo cốt truyện**, có lời thách đấu của Bão Thép.
 - **Ba sao:** hoàn thành, cộng hai thử thách. Game giữ số sao cao nhất của mỗi nhiệm vụ. Hộ tống hay giữ đầu cầu thất bại là thua nhiệm vụ.
-- **Màn tổng kết** có các sao bật ra lần lượt, từng điều kiện đạt hay trượt, và nút "Nhiệm vụ tiếp". Xong nhiệm vụ 10 có lời kết.
+- **Màn tổng kết** có các sao bật ra lần lượt, từng điều kiện đạt hay trượt, và nút "Nhiệm vụ tiếp". Xong nhiệm vụ cuối có lời kết.
 - Nút **BAY** vẫn là chế độ đánh vô tận có thẻ nâng cấp và xếp hạng S–D.
 
 
@@ -203,7 +211,9 @@ src/gfx/                Trời, biển, mây, hệ hạt, hậu kỳ bloom, ho�
 src/hud.js              Tâm ngắm, khung đánh dấu địch, radar, cảnh báo (canvas 2D)
 src/input.js            Cần lái ảo, bàn phím, con quay hồi chuyển cộng thêm
 src/tutorial.js         Hướng dẫn từng bước lần chơi đầu
-src/campaign.js         Chiến dịch 10 nhiệm vụ: cốt truyện, đợt, điều kiện sao
+src/campaign.js         Chiến dịch 11 nhiệm vụ: cốt truyện, đợt, điều kiện sao
+src/gfx/city.js         Thành phố cảng của địch, sụp đổ theo sóng xung kích
+src/gfx/nuke.js         Vụ nổ hạt nhân: cầu lửa, mây hình nấm, sóng xung kích
 src/pacing.js           Đo tần số quét, giới hạn FPS
 src/audio.js            Âm thanh tổng hợp bằng WebAudio
 src/music.js            Nhạc nền thích ứng theo độ căng của trận

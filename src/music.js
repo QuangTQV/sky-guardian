@@ -210,6 +210,7 @@ export function createMusic(ctx, out, verb) {
   let level = 0.2;
   let on = true;
   let want = layerLevels(0.2, true);
+  let hushUntil = 0;
 
   function play(s, t) {
     const menu = mode === 'menu';
@@ -247,7 +248,8 @@ export function createMusic(ctx, out, verb) {
       level += (k - level) * Math.min(1, dt * 0.8);
       want = m === 'over' ? { pad: 0.6, bass: 0, drums: 0, arp: 0 } : layerLevels(level, m === 'menu');
       const now = ctx.currentTime;
-      for (const [name, node] of Object.entries(L)) node.gain.setTargetAtTime(on ? want[name] : 0, now, 0.8);
+      const hush = now < hushUntil;
+      for (const [name, node] of Object.entries(L)) node.gain.setTargetAtTime(on && !hush ? want[name] : 0, now, hush ? 0.1 : 0.8);
       tone.frequency.setTargetAtTime(m === 'menu' ? 1400 : 1500 + level * 3500, now, 0.5);
       if (!on) return;
       if (next < now - 0.3 || next > now + 2) next = now + 0.05;
@@ -275,6 +277,15 @@ export function createMusic(ctx, out, verb) {
       } else if (kind === 'ace') {
         boom(t, stingG, 1);
         brass([45, 52, 57, 61, 64], t, 1.4, 1.1);
+      } else if (kind === 'nuke') {
+        // tắt nhạc vài giây cho tiếng nổ chiếm trọn, rồi hợp âm trầm u ám
+        for (const node of Object.values(L)) {
+          node.gain.cancelScheduledValues(t);
+          node.gain.setTargetAtTime(0, t, 0.05);
+        }
+        hushUntil = ctx.currentTime + 8;
+        brass([38, 45, 50, 53], t + 2.5, 5, 0.9);
+        brass([37, 44, 49, 52], t + 7, 5, 0.8);
       } else if (kind === 'over') {
         brass([50, 53, 57], t, 0.6, 0.8);
         brass([46, 50, 53], t + 0.55, 0.6, 0.7);

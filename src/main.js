@@ -513,6 +513,14 @@ function loop(now) {
     world.renderHangar(planeId(), hangarT);
   }
   drawHud(hud, game, { w: W, h: H, project: world.project, stick: input.stick, mode, hint: game ? tutorialHint(tutorial, !touchDevice ? 'keys' : input.getGyro() ? 'gyro' : 'touch', game.t) : null, keys: !touchDevice, view: world.killCamOn ? 'chase' : world.view, scene: world.sceneKind });
+  // chớp sáng vụ nổ hạt nhân: phủ trắng cả màn hình rồi tắt dần
+  if (game && world.flash > 0.01) {
+    hud.save();
+    hud.globalAlpha = Math.min(1, world.flash);
+    hud.fillStyle = '#fffaf0';
+    hud.fillRect(0, 0, W, H);
+    hud.restore();
+  }
   audio.update(running && !paused ? game : null, dtReal, { view: world.killCamOn ? 'chase' : world.view });
   syncKeys();
   requestAnimationFrame(loop);

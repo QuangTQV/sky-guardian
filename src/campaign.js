@@ -1,4 +1,4 @@
-// Chiến dịch "Bầu trời Lam Hải": 10 nhiệm vụ có cốt truyện, mỗi nhiệm vụ 1–3 đợt thiết kế sẵn.
+// Chiến dịch "Bầu trời Lam Hải": 11 nhiệm vụ có cốt truyện, mỗi nhiệm vụ 1–3 đợt thiết kế sẵn.
 // Bối cảnh hư cấu: quần đảo Lam Hải (không có thật) bị phe Liên minh Thép (hư cấu) tấn công. Phản diện xuyên suốt là
 // át chủ bài "Bão Thép". Mỗi nhiệm vụ có 3 sao: sao 1 là hoàn thành, sao 2 và 3 là thử thách riêng.
 // Đợt dùng cùng khung với chế độ đánh vô tận (waveSpec trong game.js); trường nào không ghi thì bằng 0.
@@ -129,6 +129,21 @@ export const MISSIONS = [
       { type: 'carrier', carrier: 1, destroyers: 2, fighters: 2, radio: [[CMD, 'Pháo trên tàu rất dày. Bay sát mặt biển, phóng từ xa rồi vòng ra.', 0.5]] },
     ],
     stars: [{ kind: 'low', n: 2 }, { kind: 'time', n: 300 }],
+  },
+  {
+    id: 'nuke',
+    name: 'Mặt trời thứ hai',
+    place: 'Rạng sáng · thành phố cảng của Liên minh Thép',
+    preset: 'dawn',
+    brief: 'Mất hạm đội, Liên minh Thép vẫn không rút quân và tập kết lực lượng cuối cùng ở thành phố cảng phía nam. Bộ chỉ huy ra quyết định nặng nề nhất của cuộc chiến: hai B-2 Spirit sẽ mang một quả bom hạt nhân tới đó. Đưa chúng tới nơi, rồi đưa chúng về.',
+    goals: ['Hộ tống hai B-2 Spirit tới thành phố cảng', 'Bom thả rồi thì rời xa thành phố', 'Đưa B-2 về căn cứ'],
+    waves: [
+      {
+        type: 'escort', escort: 'b2', nuke: true, fighters: 3,
+        radio: [[CMD, 'Hai B-2 đã cất cánh. Chúng tàng hình, nhưng tiêm kích địch vẫn sẽ tìm ra. Đừng để chúng tới gần.', 0.5]],
+      },
+    ],
+    stars: [{ kind: 'noLoss' }, { kind: 'hp', n: 50 }],
   },
   {
     id: 'm10',

@@ -328,6 +328,27 @@ export function createAudio() {
     explode(e) {
       blast(e.pos, e.big, e.delay ?? 0, e.small ? 0.5 : 1);
     },
+    // vụ nổ hạt nhân: ánh sáng tới ngay, tiếng tới trễ theo khoảng cách (tối đa 9 giây) rồi rền rất lâu
+    nuke(e) {
+      const s = spot(e.pos);
+      const d = Math.hypot(e.pos.x - L.x, e.pos.y - L.y, e.pos.z - L.z);
+      s.at = Math.min(d / SOUND, 9);
+      s.vol = 1;
+      s.lp = 9000;
+      // chuỗi riêng (out() tự ngắt sau 6 giây, quá ngắn cho tiếng rền này)
+      const to = filt('lowpass', 9000, 0.5);
+      const gn = gainN(1);
+      const send = gainN(0.6);
+      to.connect(gn).connect(bus);
+      gn.connect(send).connect(verb);
+      setTimeout(() => [to, gn, send].forEach((n) => n.disconnect()), (s.at + 18) * 1000);
+      noise({ dur: 0.25, vol: 1.6, freq: 900, type: 'highpass', at: s.at, to });
+      noise({ buf: 'brown', dur: 9, vol: 2.6, freq: 420, sweep: -340, at: s.at, attack: 0.01, to });
+      tone(34, { dur: 7, vol: 1.6, type: 'sine', slide: -16, at: s.at, attack: 0.02, to });
+      tone(52, { dur: 3, vol: 0.9, type: 'triangle', slide: -30, at: s.at, to });
+      // tiếng rền vọng lại từ núi, biển
+      for (let i = 1; i <= 4; i++) noise({ buf: 'brown', dur: 3, vol: 1.2 / i, freq: 300, sweep: -200, at: s.at + i * 1.4, attack: 0.3, to });
+    },
     // pháo xe tăng, pháo tự hành: tiếng nổ đanh đầu nòng + tiếng dội
     cannon(e) {
       const s = spot(e.pos);
@@ -626,6 +647,7 @@ export function createAudio() {
       if (e.type === 'wave') music.sting('wave');
       else if (e.type === 'kill' && e.ace) music.sting('ace');
       else if (e.type === 'over') music.sting('over');
+      else if (e.type === 'nuke') music.sting('nuke');
       SFX[e.type]?.(e);
     },
   };

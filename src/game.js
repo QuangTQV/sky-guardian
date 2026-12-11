@@ -11,7 +11,7 @@ import { groundHeight } from './islands.js';
 import { CINE, vtolPose } from './vtol.js';
 import { LEVELS, carrierCapable, startLanding, updateLanding } from './landing.js';
 import {
-  ESCORTEES, GROUND, GROUND_ARMOR, SAM, WAR_LINES, escorteeDown, groundDestroyed, groundUnit, guideSam, opBusy,
+  ESCORTEES, GROUND, GROUND_ARMOR, SAM, WAR_LINES, escorteeDown, groundDestroyed, groundUnit, guideSam, opBusy, updateNuke,
   startCas, startEscort, startSead, startStrike, updateCasOp, updateEscortOp, updateEscortee, updateFront, updateGround,
 } from './war.js';
 
@@ -366,6 +366,7 @@ export function step(g, input, dtRaw) {
   if (input.evade) playerEvade(g, true);
   for (const e of g.enemies) updateEnemy(g, e, dt);
   updateEscortOp(g);
+  updateNuke(g);
   updateCasOp(g, dt);
   updateFront(g);
   const wasLocked = g.warn.locked;

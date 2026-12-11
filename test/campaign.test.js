@@ -5,8 +5,8 @@ import { createGame, step } from '../src/game.js';
 
 const R = { time: 100, hp: 90, acc: 50, dodges: 4, base: 100, gun: 5, missile: 5, low: 3, ground: 8, lost: 0, hold: 100 };
 
-test('10 nhiệm vụ, mỗi nhiệm vụ có đợt, mục tiêu và đúng 2 điều kiện sao có chữ mô tả', () => {
-  assert.equal(MISSIONS.length, 10);
+test('11 nhiệm vụ, mỗi nhiệm vụ có đợt, mục tiêu và đúng 2 điều kiện sao có chữ mô tả', () => {
+  assert.equal(MISSIONS.length, 11);
   for (const m of MISSIONS) {
     assert.ok(m.waves.length >= 1 && m.goals.length >= 1, m.id);
     assert.equal(m.stars.length, 2, m.id);

@@ -78,6 +78,9 @@ export const ISLANDS = [
   }),
 ];
 for (const isl of ISLANDS) isl.height = makeIslandHeight(isl.seed, isl.R, isl.H, isl);
+/** Đảo có thành phố cảng của Liên minh Thép (hư cấu): thấp, khá bằng, đủ rộng cho nhà cao tầng. */
+export const CITY = ISLANDS[6];
+CITY.city = true;
 
 /** Độ cao mặt đất tại (x, z) trong thế giới; ngoài đảo trả 0 (mặt biển). */
 export function groundHeight(x, z) {
