@@ -232,6 +232,11 @@ vec2 plume(vec2 uv, vec2 A, vec2 B, inout float shim) {
     f *= 2.05;
   }
   vec2 off = (dir * g.x + vec2(-dir.y, dir.x) * g.y) * s * 0.28 * m * uHazeK;
+  // Khí nóng thật chỉ bẻ ảnh vài điểm ảnh. Camera ở sát (cảnh mở màn, góc ngắm cận) thì miệng phụt chiếm cả mảng màn
+  // hình, độ lệch tỉ lệ theo bề rộng đó lấy mẫu tận đèn hàng hải, lửa phụt cách xa -> đốm xanh đỏ lấm tấm. Chặn trên.
+  float ol = length(off);
+  float cap = 0.0032 * uHazeK;
+  if (ol > cap) off *= cap / ol;
   shim -= T * m * uHazeK * 0.04;
   return off / asp;
 }
@@ -257,6 +262,7 @@ void main() {
     }
   }
   vec3 c;
+  bool hazed = false;
   if (dot(hz, hz) > 1e-12) {
     float hm = hazeMask(vUv);
     hz *= hm * hazeMask(vUv + hz);
@@ -264,8 +270,11 @@ void main() {
     // như mắt thấy qua khí nóng (gợn đổi nhanh hơn một khung hình)
     c = texture2D(tScene, vUv + hz).rgb * 0.75 + texture2D(tScene, vUv + hz * 1.3).rgb * 0.25;
     c *= 1.0 + shim * hm;
+    hazed = dot(hz, hz) > 1e-12;
   } else c = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
-  if (uSharp > 0.001) c = sharpen(c, vUv);
+  // Không làm nét vùng khí nóng: bộ làm nét so điểm ảnh đã bị khúc xạ với các điểm quanh nó CHƯA khúc xạ, chênh lệch
+  // bị khuếch đại thành đốm nhiễu tím / xanh lốm đốm sau ống phụt.
+  if (uSharp > 0.001 && !hazed) c = sharpen(c, vUv);
   // Tăng tốc: nhoè hướng tâm ở mép màn hình, lệch màu nhẹ (cảm giác tốc độ).
   if (uSpeed > 0.01) {
     vec2 dir = (vUv - 0.5);
