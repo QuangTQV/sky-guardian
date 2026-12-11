@@ -80,3 +80,40 @@ test('xoay vô lăng không làm đổi góc lên xuống, và góc rẽ đúng 
   assert.ok(Math.abs(turned.pitch - straight.pitch) < 1.5, `${turned.pitch} vs ${straight.pitch}`);
   assert.ok(Math.abs(turned.roll - 40) < 1.5, String(turned.roll));
 });
+
+test('con quay lên xuống: đợi tay yên mới lấy tư thế giữa, đẩy ra xa thì chúi, về giữa thì bay ngang, tay trôi thì tự cân', async () => {
+  const handlers = {};
+  const prev = { window: globalThis.window, screen: globalThis.screen };
+  globalThis.window = { addEventListener: (n, f) => (handlers[n] = f) };
+  globalThis.screen = { orientation: { angle: 90 } };
+  try {
+    const { createInput } = await import('../src/input.js?pitch');
+    const input = createInput();
+    input.setGyro(true);
+    let t = 0;
+    const feed = (gamma, n = 1) => { for (let i = 0; i < n; i++) handlers.deviceorientation({ beta: 0, gamma, timeStamp: (t += 16) }); };
+    input.calibrate();
+    // tay vừa chạm nút BAY còn đang đưa máy về tư thế chơi: chưa lấy giữa
+    for (let g = -80; g <= -50; g += 5) feed(g);
+    input.poll(1 / 60);
+    assert.equal(input.state.tiltPitch, null);
+    feed(-45, 10);
+    input.poll(1 / 60);
+    assert.ok(Math.abs(input.state.tiltPitch) < 0.01, JSON.stringify(input.state));
+    // đẩy mép trên ra xa (màn hình ngửa thêm 15°) thì chúi mũi
+    feed(-30, 6);
+    input.poll(1 / 60);
+    assert.ok(input.state.tiltPitch < -0.3, JSON.stringify(input.state));
+    // kéo về phía mình thì ngóc
+    feed(-60, 6);
+    input.poll(1 / 60);
+    assert.ok(input.state.tiltPitch > 0.3, JSON.stringify(input.state));
+    // tay trôi 5° và giữ yên ~20 s: tự cân về giữa, không ngóc mãi
+    feed(-50, 1250);
+    input.poll(1 / 60);
+    assert.ok(Math.abs(input.state.tiltPitch) < 0.02, JSON.stringify(input.state));
+  } finally {
+    globalThis.window = prev.window;
+    globalThis.screen = prev.screen;
+  }
+});

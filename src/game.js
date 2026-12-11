@@ -23,6 +23,7 @@ export const ARENA_R = 4500;
 export const CRASH_Y = 12;
 export const MAX_BANK = 80 * DEG;
 const MAX_PITCH = 75 * DEG;
+const PITCH_HOLD = 55 * DEG;
 const CEILING = 4000;
 
 const GUN = { range: 900, rate: 0.07, fireCone: 6 * DEG, hitAssist: 2.2 * DEG, size: 10 };
@@ -421,6 +422,11 @@ function updatePlayer(g, input, dt) {
 
   let stickX = input.stickX ?? 0;
   let stickY = input.stickY ?? 0;
+  if (input.tiltPitch != null) {
+    // Con quay: độ nghiêng máy = góc mũi muốn giữ (tối đa ±55°), máy bay tự về góc đó; cần ảo vẫn cộng thêm để vòng gắt.
+    const want = clamp(input.tiltPitch, -1, 1) * PITCH_HOLD;
+    stickY = clamp((input.manY ?? 0) + clamp((want - p.pitch) / (18 * DEG), -1, 1), -1, 1);
+  }
   // Ra khỏi vùng tác chiến: tự lái vòng về căn cứ.
   const horiz = Math.hypot(p.pos.x, p.pos.z);
   g.warn.out = horiz > ARENA_R;

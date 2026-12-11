@@ -8,6 +8,11 @@ const SENS_KEY = 'sky-guardian:sensitivity';
 const INVERT_KEY = 'sky-guardian:invert';
 const GYRO_KEY = 'sky-guardian:gyro';
 const DEADZONE = 2;
+// Trục lên xuống: tay cầm máy tự trôi vài độ khi mải bắn, vùng chết rộng hơn để không tự ngóc / chúi.
+const PITCH_DEADZONE = 3.5;
+// Tay cầm trôi chậm khỏi tư thế giữa (mỏi tay, ngả người): khi chỉ lệch ít, tư thế giữa tự theo dần (giây).
+const TRIM_BAND = 8;
+const TRIM_TAU = 10;
 const STICK_PX = 60;
 const r2d = 180 / Math.PI;
 
@@ -58,6 +63,8 @@ export function createInput() {
   let gyro = localStorage.getItem(GYRO_KEY) === '1';
   // lấy tư thế giữa ngay khi có số liệu cảm biến đầu tiên của ván (không cần đếm ngược)
   let pendingCal = false;
+  let calSince = null;
+  let lastStamp = null;
   /** phần lái do nghiêng máy và phần lái do cần ảo / phím (đã làm mượt), cộng lại thành stick */
   const tilt = { x: 0, y: 0 };
   const man = { x: 0, y: 0 };
@@ -65,8 +72,8 @@ export function createInput() {
   const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
 
   // Sau vùng chết: đường cong mềm ở giữa (nghiêng nhẹ để chỉnh tinh, như cần lái thật có độ "expo"), mạnh dần ra mép.
-  const shape = (deg, range = maxDeg) => {
-    const m = Math.min(1, Math.max(0, Math.abs(deg) - DEADZONE) / (range - DEADZONE));
+  const shape = (deg, range = maxDeg, dz = DEADZONE) => {
+    const m = Math.min(1, Math.max(0, Math.abs(deg) - dz) / (range - dz));
     return Math.sign(deg) * m * (0.55 + 0.45 * m);
   };
   // Cổ tay gập lên xuống được ít hơn xoay vô lăng: trục lên xuống đạt hết cần ở góc nhỏ hơn.
@@ -89,19 +96,31 @@ export function createInput() {
     recent.push(a);
     if (recent.length > 12) recent.shift();
     if (!gyro) return;
+    const now = Number.isFinite(e.timeStamp) ? e.timeStamp : null;
+    const step = now != null && lastStamp != null ? Math.min(0.2, Math.max(0, (now - lastStamp) / 1000)) : 1 / 60;
+    lastStamp = now;
     if (pendingCal) {
-      // chưa đủ mẫu để lấy tư thế giữa: tạm không lái bằng nghiêng máy thay vì lái theo tư thế giữa cũ
-      if (recent.length < 4) return;
-      calibrate();
+      // Chưa lấy tư thế giữa: tạm không lái bằng nghiêng máy. Đợi tay cầm yên (vừa chạm nút BAY, vừa vào toàn
+      // màn hình thì tay còn đang đưa máy về tư thế chơi), lấy tư thế giữa lệch là máy bay ngóc / chúi suốt ván.
+      if (calSince == null) calSince = now;
+      if (recent.length < 6) return;
+      const last = recent.slice(-6);
+      const spread = (k) => Math.max(...last.map((v) => v[k])) - Math.min(...last.map((v) => v[k]));
+      const waited = now != null && calSince != null ? now - calSince : 0;
+      if (Math.max(spread('roll'), spread('pitch')) > 3 && waited < 1500) return;
+      calibrate(last);
     }
     let dr = a.roll - base.roll;
     if (dr > 180) dr -= 360;
     else if (dr < -180) dr += 360;
+    const dp = a.pitch - base.pitch;
+    // tự chỉnh cân (trim) trục lên xuống: lệch ít và lâu là do tay trôi, không phải ý muốn lái
+    if (Math.abs(dp) < TRIM_BAND) base.pitch += dp * Math.min(1, step / TRIM_TAU);
     filt.roll += (dr * a.rollSure - filt.roll) * 0.5;
-    filt.pitch += (a.pitch - base.pitch - filt.pitch) * 0.5;
+    filt.pitch += (dp - filt.pitch) * 0.5;
     tilt.x = shape(filt.roll);
-    // Mặc định: nghiêng mép trên về phía mình (kéo tay cầm) thì ngóc mũi lên.
-    tilt.y = shape(-filt.pitch, maxDeg * PITCH_RANGE) * (invert ? -1 : 1);
+    // Mặc định: nghiêng mép trên về phía mình (kéo tay cầm) thì ngóc mũi lên, đẩy mép trên ra xa thì chúi xuống.
+    tilt.y = shape(-filt.pitch, maxDeg * PITCH_RANGE, PITCH_DEADZONE) * (invert ? -1 : 1);
   });
 
   window.addEventListener('keydown', (e) => {
@@ -125,12 +144,13 @@ export function createInput() {
     return { x: (r ? 1 : 0) - (l ? 1 : 0), y: ((u ? 1 : 0) - (d ? 1 : 0)) * (invert ? -1 : 1), boost: keys.has('ShiftLeft') || keys.has('ShiftRight'), down };
   }
 
-  function calibrate() {
-    if (!recent.length) return;
+  function calibrate(samples = recent) {
+    if (!samples.length) return;
     base = {
-      roll: recent.reduce((s, a) => s + a.roll, 0) / recent.length,
-      pitch: recent.reduce((s, a) => s + a.pitch, 0) / recent.length,
+      roll: samples.reduce((s, a) => s + a.roll, 0) / samples.length,
+      pitch: samples.reduce((s, a) => s + a.pitch, 0) / samples.length,
     };
+    calSince = null;
     filt = { roll: 0, pitch: 0 };
     tilt.x = tilt.y = 0;
     pendingCal = false;
@@ -155,6 +175,10 @@ export function createInput() {
       const g = gyro ? tilt : { x: 0, y: 0 };
       state.stickX = clamp1(man.x + g.x);
       state.stickY = clamp1(man.y + g.y);
+      // Khi bay: nghiêng máy lên xuống đặt GÓC mũi (thả về tư thế giữa là bay ngang), không phải tốc độ ngóc;
+      // trước đây lệch vài độ là máy bay ngóc mãi. game.js đọc riêng hai phần này.
+      state.manY = man.y;
+      state.tiltPitch = gyro && !pendingCal ? g.y : null;
       if (k.boost) state.boost = true;
       state.down = k.down || downHeld.size > 0;
     },
@@ -171,6 +195,7 @@ export function createInput() {
       // chỉ dùng mẫu đo SAU lúc gọi: mẫu cũ có thể đo lúc màn hình còn đang xoay / đang vào toàn màn hình
       recent.length = 0;
       pendingCal = true;
+      calSince = null;
     },
     getGyro: () => gyro,
     setGyro(v) {
