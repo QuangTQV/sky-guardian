@@ -8,7 +8,7 @@ import { CAS, GROUND, frontIslands } from './war.js';
 import { AIRCRAFT } from './aircraft.js';
 import * as Mo from './models.js';
 import { createSky, PRESETS } from './gfx/sky.js';
-import { createOcean } from './gfx/ocean.js';
+import { createOcean, swellAt } from './gfx/ocean.js';
 import { DECK, RUNWAY, guidance } from './landing.js';
 import { CLOUD_SHADOW, createClouds } from './gfx/clouds.js';
 import { createParticles } from './gfx/particles.js';
@@ -901,6 +901,28 @@ export function createWorld(canvas) {
     if (o.userData.spin) o.userData.spin.rotation.y = t * 1.4;
   }
 
+  /**
+   * Tàu nổi trên sóng lừng: lấy độ cao mặt nước ở mũi, đuôi và hai mạn rồi tính độ nhô, góc chúi và góc lắc.
+   * Thân càng dài càng "san phẳng" các con sóng ngắn, nên tàu sân bay gần như đứng yên còn khu trục hạm
+   * chồm lên hạ xuống rõ hơn. Lắc ngang chậm và trễ hơn sóng một chút như quán tính thật của thân tàu.
+   */
+  function floatShip(o, e, roll0) {
+    const L = e.len ?? (e.size ?? 35) * 1.8;
+    const B = L * 0.16;
+    const fx = Math.sin(e.yaw), fz = -Math.cos(e.yaw);
+    const sx = -fz, sz = fx;
+    const bow = swellAt(e.pos.x + fx * L * 0.4, e.pos.z + fz * L * 0.4, time).h;
+    const stern = swellAt(e.pos.x - fx * L * 0.4, e.pos.z - fz * L * 0.4, time).h;
+    const port = swellAt(e.pos.x - sx * B, e.pos.z - sz * B, time - 0.6).h;
+    const star = swellAt(e.pos.x + sx * B, e.pos.z + sz * B, time - 0.6).h;
+    const mid = swellAt(e.pos.x, e.pos.z, time).h;
+    const heave = (bow + stern + port + star + mid * 2) / 6;
+    o.position.set(e.pos.x, e.pos.y + heave, e.pos.z);
+    // biên độ lắc đã giảm vì hai mạn cách nhau ít so với bước sóng; nhân thêm để thân hẹp lắc rõ hơn thân rộng
+    o.rotation.set(Math.atan2(bow - stern, L * 0.8), -e.yaw, roll0 + Math.atan2(star - port, B * 2) * 1.4, 'YXZ');
+    return heave;
+  }
+
   /** Tàu chạy: bọt trắng ở mũi và vệt sóng sau đuôi; tên lửa hành trình kéo vệt khói mỏng. */
   const FOAM = [0.93, 0.95, 0.97];
   // ---------- chiến trường ----------
@@ -973,9 +995,10 @@ export function createWorld(canvas) {
         const sx = Math.cos(e.yaw) * side;
         const sz = Math.sin(e.yaw) * side;
         // đuôi tàu: vệt rộng dần
-        smoke.emit({ x: e.pos.x - fx * L * 0.5 + sx * 4, y: 0.6, z: e.pos.z - fz * L * 0.5 + sz * 4, vx: sx * 2, vy: 0, vz: sz * 2, drag: 0.2, life: 14, size: 7, grow: 4, color: FOAM, alpha: 0.5 });
+        const wy = swellAt(e.pos.x, e.pos.z, time).h;
+        smoke.emit({ x: e.pos.x - fx * L * 0.5 + sx * 4, y: wy + 0.6, z: e.pos.z - fz * L * 0.5 + sz * 4, vx: sx * 2, vy: 0, vz: sz * 2, drag: 0.2, life: 14, size: 7, grow: 4, color: FOAM, alpha: 0.5 });
         // mũi tàu: sóng tách hai bên
-        smoke.emit({ x: e.pos.x + fx * L * 0.48 + sx * 3, y: 0.8, z: e.pos.z + fz * L * 0.48 + sz * 3, vx: sx * 6, vy: 0.5, vz: sz * 6, drag: 0.6, life: 5, size: 4, grow: 5, color: FOAM, alpha: 0.55 });
+        smoke.emit({ x: e.pos.x + fx * L * 0.48 + sx * 3, y: wy + 0.8, z: e.pos.z + fz * L * 0.48 + sz * 3, vx: sx * 6, vy: 0.5, vz: sz * 6, drag: 0.6, life: 5, size: 4, grow: 5, color: FOAM, alpha: 0.55 });
       }
     }
   }
@@ -1135,7 +1158,7 @@ export function createWorld(canvas) {
     landingScene(g);
     alive.clear();
     builds = 0;
-    sync(g.enemies, makeEnemy, (o, e) => (e.ground ? placeGround(o, e, g.t) : placePlane(o, e, g.t)), alive);
+    sync(g.enemies, makeEnemy, (o, e) => (e.ground ? placeGround(o, e, g.t) : e.ship ? floatShip(o, e, 0) : placePlane(o, e, g.t)), alive);
     shipFx(g, dt);
     battleFx(g, dt);
     // Đồng đội: sơn phe ta, có lửa động cơ.
@@ -1169,8 +1192,10 @@ export function createWorld(canvas) {
         return;
       }
       const aimY = w.type === 'carrier' ? 12 : 8;
-      o.position.set(w.pos.x, w.pos.y - Math.max(0, w.t - 1) ** 1.6 * 0.9, w.pos.z);
-      o.rotation.set(-Math.min(0.12, w.t * 0.012), -w.yaw, Math.min(0.35, w.t * 0.03), 'YXZ');
+      // xác tàu vẫn bị sóng xô trong lúc nghiêng dần và chìm
+      floatShip(o, w, Math.min(0.35, w.t * 0.03));
+      o.position.y -= Math.max(0, w.t - 1) ** 1.6 * 0.9;
+      o.rotation.x -= Math.min(0.12, w.t * 0.012);
       if (rnd() < dt * 14 && w.t < 13) {
         const f = rnd() - 0.5;
         const x = w.pos.x + Math.sin(w.yaw) * f * w.len;

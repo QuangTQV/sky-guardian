@@ -434,6 +434,8 @@ The enemy flies the same types, painted charcoal grey with red tail edges.
   - **Effects:** a HUD glass in the cockpit; afterburner flames with shock diamonds; wingtip vapour trails in hard turns.
 - **Sky and sea** use custom shaders.
   - The sea has four moving wave layers, each fading with distance so no stripes show when you look far away or at a grazing angle.
+  - On top of that runs a real swell: four long Gerstner waves (39–180 m) that physically raise and lower the surface by up to about 2 m, at deep-water speed (a 180 m swell travels about 17 m/s). The mesh is a radial grid around the camera, dense near you and coarse far away; waves too short for the local grid stay as shading only, so nothing jitters. Crests catch turquoise light and break into whitecaps where the wind is strong, and the swell calms near the shore.
+  - Ships ride the same swell: heave, pitch and roll come from the water height at bow, stern and both sides, so a destroyer pitches visibly while a carrier barely moves. Sinking wrecks keep rocking too.
   - It reflects the sky by view angle and has a sun glitter path.
   - Shallow water around the islands is turquoise, and surf leaves white foam and wet sand along the actual shoreline.
 - **Time of day:** each run gets dawn, noon or sunset at random, with high cirrus. The aircraft skin reflects that sky. Looking toward the sun gives lens flare, which turns off when clouds or islands cover the sun.
