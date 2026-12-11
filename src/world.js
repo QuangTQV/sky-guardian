@@ -671,7 +671,7 @@ export function createWorld(canvas) {
     const pair = a === b || Math.abs(a.x - b.x) < 0.3 ? [a] : [a, b];
     playerModel.updateMatrixWorld();
     // luồng khí nóng thấy rõ chỉ vài chục mét sau miệng phụt; xa hơn đã hoà vào không khí
-    const len = hazeK >= 0.8 ? 24 : 14;
+    const len = 10 + hazeK * 16;
     const out = [];
     let dist = 0;
     let w = 0;
@@ -939,8 +939,10 @@ export function createWorld(canvas) {
     playerModel.visible = !g.over;
     overlayOn = false;
     setFlames(flames, p.boosting ? 1 : 0.25 + (p.fan ?? 0) * 0.55, playerFlame);
-    // bật buồng đốt: luồng nóng hơn hẳn, rung mạnh gần gấp đôi lúc bay thường
-    hazeK = g.over ? 0 : p.boosting ? 1.0 : 0.45;
+    // bật buồng đốt: khí phụt nóng hơn hẳn (~1700°C so với ~600°C) nên rung mạnh gấp ba và luồng dài hơn;
+    // nóng lên / nguội đi trong khoảng nửa giây chứ không bật tắt đột ngột
+    const hzT = g.over ? 0 : p.boosting ? 1.15 : 0.35;
+    hazeK += (hzT - hazeK) * Math.min(1, dt * (hzT > hazeK ? 5 : 2.5));
     // Nhoè tốc độ ở mép màn hình khi tăng tốc (tắt trong cảnh dàn dựng).
     const fast = !g.cine && !g.over && p.boosting ? Math.min(1, Math.max(0, (p.speed - g.spec.stats.cruise) / (g.spec.stats.max - g.spec.stats.cruise + 1))) : 0;
     speedBlur += (fast - speedBlur) * Math.min(1, dt * 3);
