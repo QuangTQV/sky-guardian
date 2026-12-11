@@ -7,6 +7,11 @@
   <meta name="description" content="Game không chiến 3D trên điện thoại: nghiêng máy để lái các tiêm kích có thật như MiG-21, F-5E, F-16, Su-30 và bảo vệ bầu trời." />
   <title>Sky Guardian – Bảo vệ bầu trời</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sky Guardian" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -14,6 +19,10 @@
   <div id="frame">
     <canvas id="game" aria-label="Màn chơi Sky Guardian"></canvas>
     <canvas id="hud" aria-hidden="true"></canvas>
+    <div id="glLost" class="gl-lost hidden" role="alert">
+      <p>Trình duyệt đã tạm thu hồi đồ hoạ và chưa trả lại.</p>
+      <button id="glReload" class="btn">Tải lại trang</button>
+    </div>
 
     <button id="pauseBtn" class="hud-btn hidden" aria-label="Tạm dừng">❚❚</button>
     <button id="viewBtn" data-dyn class="hud-btn view hidden" aria-label="Đổi góc nhìn (phím V)">👁</button>

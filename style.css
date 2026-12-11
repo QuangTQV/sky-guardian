@@ -454,3 +454,11 @@ body:not(.touch) .touch-only, body:not(.gyro) .gyro-only { display: none !import
 .screen:not(.start) { justify-content: flex-start; }
 .screen:not(.start)::before, .screen:not(.start)::after { content: ''; flex: 1 0 0; }
 #over .actions .btn { white-space: nowrap; padding: 0 12px; }
+
+/* GPU bị trình duyệt thu hồi quá lâu: thông báo giữa màn hình, mời tải lại */
+.gl-lost {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60;
+  max-width: min(90vw, 420px); padding: 18px 20px; border-radius: 14px; text-align: center;
+  background: rgba(11, 30, 51, 0.94); color: #e8f1ff; font-size: 15px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.gl-lost p { margin: 0 0 12px; }

@@ -18,6 +18,8 @@ export const EN = {
   'Thả mồi nhiệt (tên lửa gần: tự thao diễn né)': 'Drop flares (missile close: auto evasive maneuver)',
   'Thao diễn né (lăn thùng / rắn hổ mang)': 'Evasive maneuver (barrel roll / cobra)',
   'Tự động': 'Auto',
+  'Trình duyệt đã tạm thu hồi đồ hoạ và chưa trả lại.': 'The browser has taken the graphics away and has not given them back yet.',
+  'Tải lại trang': 'Reload page',
   'Pháo bắn khi địch vào vòng ngắm': 'Gun fires when an enemy is in the reticle',
   'Đổi góc nhìn (bám đuôi / buồng lái)': 'Change view (chase / cockpit)',
   'Chọn thẻ nâng cấp': 'Pick an upgrade card',

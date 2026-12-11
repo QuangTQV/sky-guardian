@@ -137,6 +137,17 @@ void main() {
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+  // GPU bị thu hồi / trả lại: Three.js tự chặn mặc định và dựng lại tài nguyên; ở đây chỉ báo cho main.js
+  let lost = false;
+  const api = { onContextLost: null, onContextRestored: null };
+  canvas.addEventListener('webglcontextlost', () => {
+    lost = true;
+    api.onContextLost?.();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false;
+    api.onContextRestored?.();
+  });
   renderer.setPixelRatio(baseDpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1516,6 +1527,9 @@ export function createWorld(canvas) {
     get view() { return view; },
     setView(v) { view = v === 'cockpit' ? 'cockpit' : 'chase'; },
     get killCamOn() { return !!kc; },
+    get lost() { return lost; },
+    set onContextLost(f) { api.onContextLost = f; },
+    set onContextRestored(f) { api.onContextRestored = f; },
     /** Camera ở phía nào của máy bay người chơi: 1 = ngay trước mũi, -1 = ngay sau đuôi (cho âm thanh động cơ). */
     get earFront() {
       if (!playerModel || view === 'cockpit') return 0;

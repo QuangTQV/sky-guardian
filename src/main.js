@@ -356,8 +356,11 @@ applyGfx();
 const FPS_KEY = 'sky-guardian:fps';
 const FPS_OPTS = ['auto', '60', '90', '120', '144', '165', '185'];
 let fpsPick = FPS_OPTS.includes(localStorage.getItem(FPS_KEY)) ? localStorage.getItem(FPS_KEY) : 'auto';
+// Điện thoại / máy tính bảng ở Tự động: giữ 60 FPS dù màn hình quét 120 Hz. Vẽ 120 khung khiến máy nóng nhanh, chip
+// tự hạ xung rồi bộ chỉnh phải hạ đồ hoạ; 60 FPS ổn định cho hình đẹp hơn và đỡ hao pin. Muốn 90/120 thì chọn tay.
+const fpsCap = () => (fpsPick === 'auto' ? (coarse ? 60 : 0) : Number(fpsPick));
 const pacer = createPacer();
-pacer.cap = fpsPick === 'auto' ? 0 : Number(fpsPick);
+pacer.cap = fpsCap();
 
 function tuneQuality(raw) {
   if (document.hidden || raw > 0.25) return;
@@ -483,6 +486,21 @@ const skipCine = (e) => {
 };
 addEventListener('pointerdown', skipCine);
 addEventListener('keydown', skipCine);
+// Trình duyệt thu hồi GPU (điện thoại thiếu bộ nhớ, chuyển ứng dụng lâu, đổi card đồ hoạ): tạm dừng trận để không
+// bị bắn hạ khi màn hình đen; Three.js tự dựng lại mọi thứ khi GPU được trả. Quá 5 giây chưa trả thì mời tải lại.
+let glLostTimer = 0;
+world.onContextLost = () => {
+  pause();
+  clearTimeout(glLostTimer);
+  glLostTimer = setTimeout(() => $('glLost').classList.remove('hidden'), 5000);
+};
+world.onContextRestored = () => {
+  clearTimeout(glLostTimer);
+  $('glLost').classList.add('hidden');
+  applyGfx();
+};
+$('glReload').addEventListener('click', () => location.reload());
+
 function loop(now) {
   // Giới hạn FPS khi mức chọn thấp hơn tần số quét: bỏ qua khung này, đợi lượt sau.
   if (!pacer.tick(now, !document.hidden)) {
@@ -512,7 +530,9 @@ function loop(now) {
       setTimeout(gameOver, 1400);
     }
   }
-  if (game) {
+  if (world.lost) {
+    // chờ GPU được trả, không vẽ
+  } else if (game) {
     world.render(game, running && !paused ? dt : game.over ? dt : 0);
   } else {
     hangarT += dtReal;
@@ -711,8 +731,28 @@ const LAND_TIPS = [
   'Bốn đèn PAPI: 2 trắng 2 đỏ là đúng góc trượt; toàn đỏ là quá thấp, toàn trắng là quá cao.',
 ];
 
+/**
+ * Điện thoại Android, iPad: bấm BAY thì vào toàn màn hình (ẩn thanh địa chỉ, thanh điều hướng) và khoá xoay ngang.
+ * Phải gọi ngay trong sự kiện bấm. iPhone không cho trang web toàn màn hình (trừ khi cài lên màn hình chính).
+ */
+function enterFullscreen() {
+  if (!touchDevice || document.fullscreenElement || document.webkitFullscreenElement) return;
+  if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return;
+  const el = document.documentElement;
+  const req = el.requestFullscreen ? (o) => el.requestFullscreen(o) : el.webkitRequestFullscreen ? () => el.webkitRequestFullscreen() : null;
+  if (!req) return;
+  try {
+    Promise.resolve(req({ navigationUI: 'hide' }))
+      .then(() => screen.orientation?.lock?.('landscape'))
+      .catch(() => {});
+  } catch {
+    // trình duyệt từ chối: chơi tiếp trong cửa sổ thường
+  }
+}
+
 /** Nút BAY: bật con quay thì xin quyền cảm biến (iPhone cần bấm cho phép), không được thì tắt con quay và bay tiếp. */
 async function play() {
+  enterFullscreen();
   if (hasGyro && input.getGyro() && !(await requestTiltPermission())) {
     input.setGyro(false);
     syncSettings();
@@ -792,7 +832,7 @@ for (const b of document.querySelectorAll('[data-fps]')) {
   b.addEventListener('click', () => {
     fpsPick = FPS_OPTS[(FPS_OPTS.indexOf(fpsPick) + 1) % FPS_OPTS.length];
     localStorage.setItem(FPS_KEY, fpsPick);
-    pacer.cap = fpsPick === 'auto' ? 0 : Number(fpsPick);
+    pacer.cap = fpsCap();
     quality.good = 0;
     syncSettings();
   });
