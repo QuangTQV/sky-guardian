@@ -76,7 +76,7 @@ There are 11 story missions set in the fictional Lam Hai Archipelago, fighting t
   All settings live behind the ⚙ button.
 - **The gyroscope** (⚙ or the pause screen) works like it does in mobile shooters. When it's on, the phone's tilt is **added** to the virtual stick, and the stick and buttons still work as usual.
   - When the round starts, the game waits for your hands to settle and takes that pose as centre. There's no countdown.
-  - Tilting forward and back sets the aircraft's **nose angle**. Return the phone to centre and you fly level; hold a tilt and the aircraft holds that angle for as long as you do. If your grip shifts, tap "Reset centre".
+  - Tilting forward and back sets the aircraft's **nose angle**. Return the phone to centre and you fly level; hold a tilt and the aircraft holds that angle for as long as you do. If your grip shifts, tap "Recenter tilt".
   - iPhones ask for sensor permission when you turn it on.
 - **The first game has a step-by-step tutorial** built into wave 1:
   1. Try steering.
