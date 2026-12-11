@@ -1,252 +1,532 @@
-# Sky Guardian – Bảo vệ bầu trời
+<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
 
-Game không chiến 3D chạy trên trình duyệt điện thoại. Bấm **BAY** là vào trận ngay: lái bằng cần lái ảo, hoặc bật con quay hồi chuyển để nghiêng máy, chọn trong 26 máy bay có thật từ MiG-21, F-5E đến F-22, Su-57, và bảo vệ bầu trời trước các đợt tấn công của **Liên minh Thép**, một phe hư cấu không gắn với quốc gia nào.
+# Sky Guardian
 
-Không cần cài đặt: HTML, CSS, JavaScript thuần và Three.js để sẵn trong `vendor/`.
+<p align="center"><img src="docs/screenshots/su57-sunset.jpg" alt="Su-57 flying over the sea at sunset" width="100%"></p>
 
-## Chơi thử
+<p align="center"><a href="https://quangtqv.github.io/sky-guardian/"><b>▶ Play now in your browser</b></a></p>
+
+A 3D air-combat game for mobile browsers. Tap **FLY** and you're in the fight straight away. Steer with the virtual stick, or turn on the gyroscope and tilt the phone. Pick one of 26 real aircraft, from the MiG-21 and F-5E to the F-22 and Su-57. Then defend the skies against waves of attacks from the **Steel Alliance**, a fictional faction not tied to any real country.
+
+Nothing to install: plain HTML, CSS and JavaScript, with Three.js bundled in `vendor/`.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Su-57 over the Lam Hai islands](docs/screenshots/su57-islands.jpg) | ![Su-57 at dawn](docs/screenshots/su57-dawn.jpg) |
+| ![Dogfight in chase view with the HUD](docs/screenshots/combat-hud.jpg) | ![Inside the Su-57 cockpit](docs/screenshots/cockpit.jpg) |
+
+<p align="center"><img src="docs/screenshots/su57-closeup.jpg" alt="Su-57 close-up: digital camouflage, panel lines, pilot in the cockpit" width="75%"></p>
+
+## Running it
 
 ```bash
-npm run dev     # http://localhost:5190, in thêm địa chỉ LAN để mở trên điện thoại
-npm test        # test logic bằng node --test
+npm run dev     # http://localhost:5190; also prints a LAN address to open on your phone
+npm test        # logic tests with node --test
 ```
 
-Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử trên điện thoại qua mạng LAN, để tắt con quay (cần lái ảo vẫn chạy), hoặc đăng lên GitHub Pages (xem bên dưới).
+The tilt sensor only works over HTTPS (or on localhost). To try the game on a phone over your LAN, leave the gyroscope off (the virtual stick still works), or deploy to GitHub Pages (see below).
 
-## Cách chơi
+## How to play
 
-### Chiến dịch "Bầu trời Lam Hải"
+### Campaign: "Skies of Lam Hai"
 
-Có 11 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chống phe Liên minh Thép (hư cấu). Phản diện xuyên suốt là át chủ bài "Bão Thép". Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
+There are 11 story missions set in the fictional Lam Hai Archipelago, fighting the fictional Steel Alliance. The recurring villain is the ace "Steel Storm". Start the campaign with the **🎖️ Campaign** button on the home screen. Every mission is unlocked. A gold border marks the one to play next.
 
-| # | Nhiệm vụ | Loại | Sao thử thách |
+| # | Mission | Type | Challenge stars |
 |---|---|---|---|
-| 1 | Vị khách không mời | Đuổi UAV trinh sát (2 đợt) | ≤ 150 giây · còn ≥ 80% máu |
-| 2 | Phép thử | Tiêm kích thăm dò (2 đợt) | bắn trúng ≥ 30% · né ≥ 1 tên lửa |
-| 3 | Lá chắn | Đánh chặn oanh tạc cơ, rồi dọn tiêm kích | căn cứ ≥ 80% · ≥ 2 hạ bằng pháo |
-| 4 | Con mắt trên trời | Săn máy bay cảnh báo sớm | ≤ 180 giây · còn ≥ 60% máu |
-| 5 | Mở cửa | Chế áp phòng không | còn ≥ 70% máu · ≥ 3 hạ bằng tên lửa |
-| 6 | Cánh đồng hành | Hộ tống oanh tạc cơ | không mất oanh tạc cơ · còn ≥ 50% máu |
-| 7 | Giữ đầu cầu | Yểm trợ mặt đất | đầu cầu ≥ 60% · phá ≥ 6 mục tiêu |
-| 8 | Bão Thép | Đấu át chủ bài (2 đợt) | né ≥ 3 tên lửa · còn ≥ 50% máu |
-| 9 | Hạm đội thép | Đánh chìm cụm tàu sân bay | ≥ 2 hạ khi bay dưới 200 m · ≤ 300 giây |
-| 10 | Mặt trời thứ hai | Hộ tống 2 B-2 Spirit mang bom hạt nhân tới thành phố cảng của địch | không mất B-2 · còn ≥ 50% máu |
-| 11 | Bình minh Lam Hải | Tấn công mặt đất, đánh chặn, át chủ bài (3 đợt) | còn ≥ 40% máu · bắn trúng ≥ 35% |
+| 1 | Uninvited Guests | Chase off recon UAVs (2 waves) | ≤ 150 s · ≥ 80% health left |
+| 2 | The Probe | Probing fighters (2 waves) | ≥ 30% hit rate · dodge ≥ 1 missile |
+| 3 | The Shield | Intercept bombers, then clear the fighters | base ≥ 80% · ≥ 2 gun kills |
+| 4 | Eye in the Sky | Hunt an early-warning aircraft | ≤ 180 s · ≥ 60% health left |
+| 5 | Opening the Door | Suppress air defences | ≥ 70% health left · ≥ 3 missile kills |
+| 6 | Wingmen | Escort bombers | lose no bomber · ≥ 50% health left |
+| 7 | Hold the Beachhead | Close air support | beachhead ≥ 60% · destroy ≥ 6 targets |
+| 8 | Steel Storm | Duel with the enemy ace (2 waves) | dodge ≥ 3 missiles · ≥ 50% health left |
+| 9 | Steel Fleet | Sink a carrier group | ≥ 2 kills below 200 m · ≤ 300 s |
+| 10 | Second Sun | Escort 2 B-2 Spirits carrying a nuclear bomb to the enemy port city | lose no B-2 · ≥ 50% health left |
+| 11 | Dawn over Lam Hai | Ground strike, interception, enemy ace (3 waves) | ≥ 40% health left · ≥ 35% hit rate |
 
-- **Nhiệm vụ "Mặt trời thứ hai":**
-  - Hộ tống tới thành phố cảng thì B-2 dẫn đầu thả bom. Camera bám theo quả bom có dù hãm đang rơi (B-2 có thể mang bom hạt nhân rơi tự do B61 / B83).
-  - Bom nổ trên không, kèm chớp sáng trắng xoá màn hình, cầu lửa trắng chuyển cam rồi đỏ, vỏ mây ngưng tụ và vòng sóng xung kích chạy trên mặt đất, mặt biển.
-  - Các toà nhà sụp đổ theo vòng sóng lan ra rồi cháy âm ỉ. Lớp bụi cuộn sát mặt đất, đám mây hình nấm (thân, mũ cuộn hắt lửa đỏ) bốc lên và nguội dần trong khoảng một phút rưỡi.
-  - Camera đặt ở xa, rung khi sóng xung kích tới nơi. Tiếng nổ tới trễ theo khoảng cách rồi rền vọng lại, nhạc tắt hẳn rồi chuyển sang hợp âm trầm.
-  - Địch trong bán kính 4 km bị xoá sổ. Nhiệm vụ còn phải đưa B-2 về căn cứ.
-  - Thành phố (hư cấu) nằm trên một hòn đảo phía nam, có ở mọi chế độ chơi, cửa sổ sáng đèn khi trời tối.
-- **Màn giao nhiệm vụ:** bối cảnh, mục tiêu, ba điều kiện sao.
-- **Mở màn kiểu điện ảnh:** viền đen trên dưới, camera lượn từ trước mũi ra sau đuôi, thẻ tên nhiệm vụ. Bầu trời theo thời điểm của nhiệm vụ.
-- **Bộ đàm theo cốt truyện**, có lời thách đấu của Bão Thép.
-- **Ba sao:** hoàn thành, cộng hai thử thách. Game giữ số sao cao nhất của mỗi nhiệm vụ. Hộ tống hay giữ đầu cầu thất bại là thua nhiệm vụ.
-- **Màn tổng kết** có các sao bật ra lần lượt, từng điều kiện đạt hay trượt, và nút "Nhiệm vụ tiếp". Xong nhiệm vụ cuối có lời kết.
-- Nút **BAY** vẫn là chế độ đánh vô tận có thẻ nâng cấp và xếp hạng S–D.
+- **The "Second Sun" mission:**
+  - Once the escort reaches the port city, the lead B-2 releases its bomb. The camera follows the parachute-retarded bomb as it falls. (The B-2 can carry B61 and B83 free-fall nuclear bombs.)
+  - The bomb bursts in the air:
+    - a white flash floods the screen;
+    - a fireball turns from white to orange to red;
+    - a condensation shell forms;
+    - a shock-wave ring races across the ground and sea.
+  - Buildings collapse as the wave spreads, then smoulder. A dust skirt rolls along the ground. The mushroom cloud rises, its stem and cap glowing red underneath, and cools over about a minute and a half.
+  - The camera sits far away and shakes when the shock wave arrives. The blast sound arrives late with distance and rumbles back. The music cuts out, then moves to a low chord.
+  - Enemies within 4 km are wiped out. You still have to bring the B-2s home.
+  - The city is fictional and sits on an island to the south. It appears in every mode.
+- **Mission briefing:** setting, objectives, and the three star conditions.
+- **Cinematic opening:** letterbox bars, a camera sweep from the nose to the tail, and a mission title card. The sky matches the mission's time of day.
+- **Story radio chatter**, including taunts from Steel Storm.
+- **Three stars:** one for completing the mission plus two challenges. The game keeps your best star count per mission. Failing an escort or losing the beachhead fails the mission.
+- **Results screen:** the stars pop in one by one. It shows which conditions you met or missed, and has a "Next mission" button. An epilogue follows the last mission.
+- The **FLY** button is still the endless mode, with upgrade cards and S–D ranks.
 
+### Basics and controls
 
-- **Màn hình đầu** chỉ có tên game, quân hàm (kèm thanh tiến độ), thẻ máy bay, một nút **BAY** to, thử thách hôm nay, luyện hạ cánh và nhiệm vụ hôm nay. Mọi cài đặt nằm trong nút ⚙.
-- **Con quay hồi chuyển** (⚙ hoặc màn tạm dừng) hoạt động như trong game bắn súng trên điện thoại: bật lên thì độ nghiêng máy được **cộng** vào cần lái ảo, cần lái ảo và các nút vẫn dùng như thường. Tư thế lúc bấm BAY được lấy làm tư thế giữa, không cần đếm ngược. iPhone sẽ hỏi quyền cảm biến khi bật.
-- **Lần chơi đầu có hướng dẫn từng bước** ngay trong đợt 1: lái thử, đưa địch vào vòng ngắm (pháo tự bắn), giữ tới khi KHOÁ rồi phóng tên lửa. Bước sau chỉ hiện khi đã làm được bước trước. Bước mồi nhiệt chen vào lúc tên lửa địch bám lần đầu. Có thể xem lại bằng ⚙ → "Xem lại hướng dẫn ở ván sau".
+- **The home screen** has only:
+  - the game title and your rank (with a progress bar);
+  - the aircraft card and one big **FLY** button;
+  - the daily challenge, landing practice and today's missions.
 
-| Thao tác | Con quay (bật thêm) | Cần lái ảo | Bàn phím |
+  All settings live behind the ⚙ button.
+- **The gyroscope** (⚙ or the pause screen) works like it does in mobile shooters. When it's on, the phone's tilt is **added** to the virtual stick, and the stick and buttons still work as usual.
+  - When the round starts, the game waits for your hands to settle and takes that pose as centre. There's no countdown.
+  - Tilting forward and back sets the aircraft's **nose angle**. Return the phone to centre and you fly level. If your grip slowly drifts, the game re-trims itself.
+  - iPhones ask for sensor permission when you turn it on.
+- **The first game has a step-by-step tutorial** built into wave 1:
+  1. Try steering.
+  2. Put an enemy in the reticle; the gun fires on its own.
+  3. Hold until LOCK, then fire a missile.
+
+  Each step appears only after you've done the one before. The flare step cuts in the first time an enemy missile tracks you. To see it again, use ⚙ → "Show the tutorial again next game".
+
+| Action | Gyroscope (optional) | Virtual stick | Keyboard |
 |---|---|---|---|
-| Lượn trái / phải | Xoay máy như vô lăng | Kéo nửa trái màn hình sang trái / phải | ← → hoặc A D |
-| Ngóc lên / chúi xuống | Kéo mép trên màn hình về phía mình / đẩy ra | Kéo lên / xuống | ↑ ↓ hoặc W S |
-| Tăng tốc | Giữ nút TĂNG TỐC | Giữ nút TĂNG TỐC | Shift |
-| Phóng tên lửa | Nút TÊN LỬA | Nút TÊN LỬA | Space |
-| Thả mồi nhiệt | Nút MỒI NHIỆT | Nút MỒI NHIỆT | F |
-| Tạm dừng | Nút ❚❚ | Nút ❚❚ | Esc hoặc P |
+| Bank left / right | Turn the phone like a steering wheel | Drag the left half of the screen left / right | ← → or A D |
+| Pitch up / down | Pull the top edge toward you / push it away | Drag up / down | ↑ ↓ or W S |
+| Boost | Hold BOOST | Hold BOOST | Shift |
+| Fire missile | MISSILE button | MISSILE button | Space |
+| Drop flares | FLARE button | FLARE button | F |
+| Pause | ❚❚ button | ❚❚ button | Esc or P |
 
-- **Bảng nhiệm vụ** (góc trên trái) luôn ghi việc cần làm (⚔), thứ cần bảo vệ (🛡), mẹo cho đợt đó (💡) và mục tiêu chính kèm hướng đồng hồ, khoảng cách (➤ "hướng 9 giờ · 3.9 km" nghĩa là ở bên trái).
-- **Mục tiêu chính** có vòng vàng nhấp nháy và chữ "▼ MỤC TIÊU". Khi nó ra ngoài màn hình thì có mũi tên vàng lớn ở mép kèm khoảng cách, còn trên radar thì là chấm vàng nhấp nháy. Thứ cần bảo vệ (căn cứ, máy bay hộ tống, AWACS, bãi đổ bộ) có hình thoi xanh kèm thanh máu.
-- **Pháo tự bắn** khi máy bay địch lọt vào vòng ngắm, vì trên điện thoại không đủ tay để vừa lái vừa giữ cò.
-- **Tên lửa** chỉ dẫn đường khi đã **KHOÁ**: giữ địch trong tầm nhìn phía trước khoảng 1 giây. Phóng khi chưa khoá thì tên lửa bay thẳng.
-- **Mồi nhiệt** không giới hạn số lượng (nghỉ 0,8 giây giữa hai lần thả), đánh lừa tên lửa địch đang bám (còi báo kêu dồn dập, màn hình hiện "TÊN LỬA ĐANG BÁM"). Rẽ gắt cũng giúp né.
-- Thả cần thì mũi máy bay tự về ngang. Bay ra ngoài vùng tác chiến thì máy bay tự vòng về.
-- **Các đợt** lặp theo vòng 9 màn, mỗi vòng đông và khó hơn:
-  1. *Không chiến* (đợt 1, 2): UAV và tiêm kích địch.
-  2. *Đánh chặn tổ bay* (đợt 3, 12…): oanh tạc cơ hư cấu của Liên minh Thép bay đội hình, tiêm kích hộ tống kèm hai bên và phía trên. Hộ tống giữ đội hình cho tới khi bạn tới gần (khoảng 2,6 km) hoặc nổ súng, rồi tách ra lao vào bạn. Mỗi oanh tạc cơ lọt tới căn cứ làm căn cứ mất 34% máu; căn cứ hết máu là thua. Oanh tạc cơ có xạ thủ đuôi.
-  3. *Hộ tống oanh tạc cơ* (đợt 4, 13…): hai oanh tạc cơ phe ta (vòng đầu B-1B Lancer, vòng sau B-2 Spirit tàng hình) bay từ cạnh bạn tới đảo địch, thả bom rồi về căn cứ. Tiêm kích địch chờ sẵn và cứ khoảng 24 giây lại có tốp mới lao vào oanh tạc cơ; địch ưu tiên đánh oanh tạc cơ hơn đánh bạn. Oanh tạc cơ tự thả mồi nhiệt khi bị tên lửa bám. Trên HUD có thanh máu từng chiếc và mũi tên chỉ hướng. Về được càng nhiều chiếc càng nhiều điểm; mất cả hai là nhiệm vụ thất bại (không có thưởng hết đợt).
-  4. *Chế áp phòng không* (đợt 5, 14…): trên một đảo địch có radar cảnh giới, các bệ tên lửa phòng không và pháo phòng không. Bệ tên lửa chỉ phóng khi radar thấy bạn đủ 2,6 giây: bay thấp dưới 70 m hoặc nấp sau núi là radar mất dấu, tên lửa đang bay cũng thành bay mù. Radar cảnh giới còn sống thì tên lửa phóng xa hơn và khoá nhanh hơn, nên phá radar trước. Tên lửa phòng không nhanh hơn tên lửa không đối không nhưng rẽ kém, mồi nhiễu ít tác dụng hơn. Pháo phòng không thì ngược lại: bắn chính xác khi bạn bay thấp gần nó. Phải cân nhắc độ cao giữa hai mối đe doạ.
-  5. *Săn máy bay cảnh báo sớm* (đợt 6, 15…): máy bay radar hư cấu có đĩa radar trên lưng, bay vòng tuần tra xa căn cứ cùng tiêm kích hộ tống. Khi còn sống, nó dẫn đường cho địch (tên lửa địch phóng xa hơn 35%) và cứ 22 giây gọi thêm tiêm kích. Thấy bạn trong 3,6 km là nó tháo chạy hết tốc lực; ra khỏi vùng tác chiến là thoát.
-  6. *Tấn công mặt đất* (đợt 7, 25…, các vòng chẵn) / *Yểm trợ mặt đất* (đợt 16, 34…, các vòng lẻ). Yểm trợ mặt đất: quân ta giữ đầu cầu đổ bộ trên đảo địch (thoi xanh "QUÂN TA" có vạch trụ vững), đoàn xe tăng địch tiến vào, tới tầm thì bắn vào trận địa, pháo tự hành đứng xa nã đạn. Bộ binh thả khói đỏ đánh dấu xe tăng dẫn đầu. Khoảng 40 giây sau địch tung thêm một tốp xe tăng. Diệt hết thiết giáp thì giữ được đầu cầu (thưởng theo phần trăm còn trụ); quân ta hết sức trụ là thất bại. Tấn công mặt đất: phá sở chỉ huy (mục tiêu chính, có thanh máu), kho nhiên liệu và nhà chứa máy bay kiên cố trên đảo địch, có pháo và tên lửa phòng không bảo vệ. Khoá mục tiêu mặt đất (hiện "KHOÁ · KHÔNG ĐỐI ĐẤT") rồi phóng: tên lửa đóng vai tên lửa không đối đất. Pháo vẫn bắn được nhưng chỉ còn 60% sát thương với bê tông. Mục tiêu bị phá để lại xác cháy và cột khói đen.
-  7. *Át chủ bài* (đợt 8, 17…): phi công trùm có biệt danh (Bão Thép, Diều Hâu Đen, Sói Xám, Rắn Lục, Sấm Sét), máu dày gấp 2,5 lần, né gắt, thả mồi nhiệt giỏi.
-  8. *Săn tàu sân bay* (đợt 9, 18…): cụm tàu hư cấu gồm một tàu sân bay và hai khu trục hạm đi trên biển. Tàu sân bay phóng tiêm kích từ sàn bay. Khu trục hạm có pháo phòng không, tên lửa phòng không, và phóng tên lửa hành trình bay bám địa hình vào căn cứ (bắn hạ được). Pháo gần như không xuyên vỏ tàu (40% sát thương), tên lửa gây sát thương gấp ba. Bay sát mặt biển (dưới 120 m) thì pháo phòng không bắn tản mát và tàu không phóng được tên lửa. Tàu trúng đủ đòn thì cháy, nổ dây chuyền và chìm.
-  - Hết một đợt được thưởng điểm, hồi 30% máu, nạp lại tên lửa.
-- **Mặt trận nền:** ở mọi đợt, các đảo xa đang giao tranh có cột khói đen bốc cao, chớp pháo binh nổ (tiếng ùng tới trễ theo khoảng cách), bộ đàm của các phi đội và đơn vị khác thỉnh thoảng vang lên.
-- **Không chiến có thao diễn:** tiêm kích địch lăn thùng hay lật Split-S để né tên lửa, thả "lá vàng rơi" (mất tốc độ, chao như chiếc lá) để kẻ bám đuôi vượt lên, lộn Immelmann để quay đầu tấn công lại; át chủ bài còn làm "rắn hổ mang" (mũi dựng quá phương thẳng đứng). Tên thao diễn hiện trên khung mục tiêu, đồng đội hoặc chỉ huy nhắc qua bộ đàm.
-- **Bị radar khoá:** địch phải giữ bạn trong vòng ngắm 1,6 giây (át chủ bài 1,1 giây) mới phóng tên lửa; trong lúc đó có cảnh báo "BỊ RADAR KHOÁ" và bíp đôi, rẽ gắt ra khỏi vòng ngắm là thoát khoá.
-- **Thao diễn né của bạn:** thả mồi nhiệt khi tên lửa địch ở gần thì máy bay tự lăn thùng (Su-35, Su-57 có động cơ đổi hướng phụt thì làm rắn hổ mang), tên lửa ở gần dễ mất dấu. Máy tính: phím Q. Nghỉ 5 giây giữa hai lần.
-- **Phân cảnh điện ảnh:** né tên lửa sát nút (camera bên cạnh nhìn tên lửa lướt qua), tên lửa của bạn sắp trúng tiêm kích (camera bám sau tên lửa), giao đầu ở cự ly gần (camera nhìn ngang lúc hai máy bay lướt qua nhau). Thời gian chậm lại trong chốc lát, có viền đen kiểu phim.
-- **Bảng phím trên máy tính:** hiện ở góc phải dưới khi đang bay (phím H để ẩn/hiện) và trong màn tạm dừng.
-- **Góc nhìn:** nút 👁 (phím V) đổi giữa bám đuôi và trong buồng lái. Buồng lái có bảng đồng hồ, hai màn hình chạy thật (radar quét, chân trời nhân tạo, máu, tên lửa, số G), khung kính, kính HUD với thang độ cao mũi; đầu phi công ngoảnh theo hướng lượn và bị ép xuống khi kéo G.
-- **Lực G:** từ khoảng 5 G khung máy bay rung lắc (luồng khí xoáy trên cánh), có tiếng rung khung.
-- **HUD riêng cho từng máy bay:** máy bay Mỹ, châu Âu thuộc NATO, Hàn Quốc, Pakistan hiện tốc độ theo knot và độ cao theo feet trong khung số; máy bay Nga, Trung Quốc và Gripen (Thuỵ Điển) hiện km/h và mét. Có số Mach, thước hướng bay trong buồng lái. F-5E và MiG-21 dùng kính ngắm quang học kiểu cũ (vòng chấm sáng màu hổ phách).
-- **Máy thu cảnh báo radar (RWR):** trên viền radar hiện ký hiệu từng radar địch đang nhắm vào bạn, đúng hướng (số hiệu máy bay như "35" cho Su-35, "S" cho tên lửa phòng không). Bị khoá thì có khung thoi đỏ nhấp nháy, tên lửa lao tới thì có chữ "M". Radar mới quét trúng kêu "tít tít", tên lửa lao tới thì còi réo hai tông.
-- **Giọng cảnh báo bằng tiếng Anh** như trên tiêm kích thật (giọng tổng hợp của trình duyệt): "Pull up" khi sắp đâm đất, biển; "Missile" khi có tên lửa mới lao tới; "Warning" khi máy bay hỏng nặng.
-- **Thời tiết:** chơi tự do gặp ngẫu nhiên trời quang, nhiều mây, mưa hoặc giông bão, vào rạng sáng, giữa trưa hoặc hoàng hôn (không có cảnh đêm, vì tối quá thì khó nhìn máy bay). Trời u ám thì mây dày, trời và biển xám lại, đèn trên máy bay to và chớp rõ hơn. Mưa có vệt nước lao vào mặt và giọt nước tạt trên kính buồng lái. Giông có sét đánh xuống biển, sấm tới trễ theo khoảng cách. Gió giật xô cánh, hất mũi máy bay, người chơi phải giữ cần. Chiến dịch có nhiệm vụ mưa, giông và nhiều mây.
-- **Cảnh quay cận:** hạ át chủ bài, máy bay cảnh báo sớm hay tàu thì camera quay chậm quanh vụ nổ (bỏ qua nếu đang bị tên lửa bám).
-- **Thử thách phụ:** từ đợt 2, mỗi đợt có một thử thách (hạ bằng pháo, liên hoàn, hạ khi bay thấp, không trúng đòn, không dùng tên lửa, hết đợt trong thời hạn). Hoàn thành được thưởng điểm và thêm một thẻ nâng cấp (chọn 1 trong 4).
-- **Thử thách hôm nay:** bật ở nhà chứa máy bay. Mọi người chơi cùng một trận trong ngày với một biến thể (Vỏ mỏng, Bầy đàn, Tinh nhuệ), có điểm cao riêng của ngày.
-- **Nâng cấp sau mỗi đợt:** trận dừng lại, chọn 1 trong 3 thẻ ngẫu nhiên (phím số). Có 11 loại, nhiều loại lên được nhiều cấp: khoang tên lửa mở rộng, radar khoá nhanh, đạn xuyên giáp, giáp gia cường, mồi nhiệt cải tiến (đánh lừa chắc hơn, thả nhanh hơn), loạt kép (thêm một quả miễn phí vào mục tiêu thứ hai), đồng đội yểm trợ, tự sửa chữa, động cơ cải tiến, chiến lợi phẩm (hạ địch hồi máu), thu hồi tầm xa. Mỗi ván ra một bộ khác nhau.
-- **Đồng đội:** tiêm kích phe ta bay ngang cánh khi vắng địch, tự chọn mục tiêu, bắn pháo và tên lửa. Địch đôi khi quay sang đánh đồng đội; đồng đội bị hạ được bổ sung ở đợt sau.
-- **Vật phẩm:** địch bị hạ có thể rơi quả cầu sáng: xanh lá sửa chữa, vàng +2 tên lửa, xanh dương pháo quá tải 10 giây (bắn nhanh, sát thương gấp đôi). Bay qua để nhặt, vật phẩm tự hút về khi tới gần.
-- **Bộ đàm:** chỉ huy giao nhiệm vụ, khen liên hoàn, cảnh báo khi hư hại; đồng đội và át chủ bài cũng lên tiếng (phụ đề góc dưới bên trái).
-- **Âm thanh:** tổng hợp hoàn toàn bằng code. Động cơ nhiều lớp (gầm, hú tua-bin, buồng đốt tăng lực lách tách), vòng tua có quán tính; gió và rung khung theo tốc độ, lực G; trong buồng lái tiếng ngoài nghẹt lại, nghe tiếng thở đều qua mặt nạ. Tiếng nổ to nhỏ, trái phải theo vị trí và tới trễ theo tốc độ âm thanh, có tiếng vang ngoài trời; máy bay vụt qua và tên lửa lao tới có hiệu ứng Doppler.
-- **Nhạc nền thích ứng:** bản nhạc gốc cung Rê thứ, 132 nhịp/phút, tạo hoàn toàn bằng code. Có bốn lớp nhạc tự bật tắt theo độ căng của trận: nền (pad) luôn có, thêm bass khi có địch trên trời, thêm trống (kèm trống taiko đầu vòng) khi giao chiến, thêm arpeggio có tiếng vọng lúc gay cấn nhất (tên lửa bám, át chủ bài). Có câu nhạc kèn đồng khi bắt đầu đợt, dọn sạch đợt (chuyển từ thứ sang trưởng), hạ át chủ bài và kết thúc ván. Ở nhà chứa máy bay nhạc êm và chậm một nửa. Bật tắt nhạc riêng trong ⚙.
-- **Xếp hạng sau trận S / A / B / C / D** từ số đợt, độ chính xác, số tên lửa né được, liên hoàn và thử thách phụ. Game nhớ hạng tốt nhất và cho biết còn thiếu bao nhiêu điểm để lên hạng trên.
-- **Quân hàm:** điểm mọi ván cộng dồn thành kinh nghiệm, thăng từ Học viên tới Đại tá, hiện ở nhà chứa máy bay và màn kết thúc (kèm thanh tiến độ tới quân hàm kế tiếp). Cả 26 máy bay đều chọn được ngay từ đầu.
-- **Nhiệm vụ hôm nay:** mỗi ngày 3 nhiệm vụ (dễ, vừa, khó) giống nhau cho mọi người, ví dụ hạ 12 mục tiêu, né 6 tên lửa, hạ một át chủ bài, đạt liên hoàn x5. Tiến độ cộng dồn qua các ván trong ngày; xong được thưởng 1.000 / 2.000 / 3.500 điểm kinh nghiệm.
-- **Liên hoàn:** hạ địch tiếp trong 7 giây thì điểm nhân x2, x3… tới x5.
-- **Né tên lửa:** tên lửa địch bám bạn mà hụt thì được cộng 150 điểm.
-- **Địa hình thật:** đâm vào núi là rơi. Có cảnh báo "KÉO LÊN" trước 2,5 giây. Tên lửa cũng nổ khi chạm núi, nên lượn sát sườn đồi là một cách cắt đuôi tên lửa.
-- **Hạ cánh như phi công thật:** cứ 3 đợt (đợt 3, 6, 9…) phải tự bay về hạ cánh để tiếp đạn và hồi đầy máu. Máy bay được đặt lên đường tiếp cận cách điểm chạm khoảng 4,2 km, càng đang thu, hơi lệch hướng. Hạ cánh hỏng là thua ván. Xem mục *Hạ cánh* bên dưới.
-- **Cảm giác bắn:** dấu X ở tâm ngắm khi đạn trúng, chữ "HẠ GỤC" (kèm hệ số liên hoàn), chậm thời gian một nhịp khi hạ bằng tên lửa, hạ át chủ bài hoặc hạ chiếc cuối đợt, rung màn hình khi trúng đạn hay có vụ nổ gần.
+### Combat and HUD
 
-Có thể đổi độ nhạy, đảo chiều lên/xuống, bật/tắt âm thanh, mức đồ hoạ và **ngôn ngữ (Tiếng Việt / English)** ở màn hình chính hoặc màn tạm dừng. Lần đầu mở, game chọn ngôn ngữ theo trình duyệt (trình duyệt tiếng Việt thì tiếng Việt, còn lại tiếng Anh).
+- **The mission panel** (top left) always shows:
+  - what to do (⚔);
+  - what to protect (🛡);
+  - a tip for the current wave (💡);
+  - the main target with a clock bearing and distance. For example, "➤ 9 o'clock · 3.9 km" means it is on your left.
+- **The main target** has a blinking gold ring and a "▼ TARGET" label. When it's off screen, a large gold arrow at the edge shows its distance, and it blinks as a gold dot on the radar.
+- **Friendly assets** you must protect (the base, escorted aircraft, AWACS, the beachhead) show a green diamond with a health bar.
+- **The gun fires on its own** when an enemy aircraft enters the reticle. On a phone you don't have enough fingers to steer and hold a trigger at the same time.
+- **Missiles** only guide once you have a **LOCK**: keep the enemy in your forward view for about 1 second. A missile fired without a lock flies straight.
+- **Flares** are unlimited, with 0.8 s between drops. They decoy enemy missiles that are tracking you: a rapid warning tone sounds and "MISSILE TRACKING" appears on screen. Hard turns help you evade too.
+- Let go of the stick and the nose returns to level on its own. Fly out of the combat zone and the aircraft turns back automatically.
 
-## Hạ cánh
+### Waves
 
-Có ở chiến dịch (cứ 3 đợt một lần) và ở chế độ **🛬 Luyện hạ cánh** (nút ở màn hình chính) gồm 4 màn khó dần: đường băng trời quang; đường băng gió ngang có giật cơn và nhiễu động; tàu sân bay đang chạy; tàu sân bay lúc hoàng hôn, biển động (boong nhấp nhô), gió mạnh hơn. Xong một màn thì sang màn kế; điểm luyện tập tính riêng, không vào kỷ lục chiến dịch.
+**Waves** repeat in a 9-stage cycle, and each cycle is bigger and harder:
 
-| Thao tác | Điện thoại | Bàn phím |
+1. **Dogfight** (waves 1, 2): UAVs and enemy fighters.
+2. **Intercept the strike package** (waves 3, 12, …): fictional Steel Alliance bombers fly in formation, with fighter escorts on the flanks and above.
+   - The escorts hold formation until you get close (about 2.6 km) or open fire, then break off and come at you.
+   - Each bomber that reaches the base costs it 34% of its health. If the base runs out of health, you lose.
+   - The bombers have tail gunners.
+3. **Bomber escort** (waves 4, 13, …): two friendly bombers fly from your side to the enemy island, drop their bombs and return to base. The first cycle uses B-1B Lancers; later cycles use stealthy B-2 Spirits.
+   - Enemy fighters wait for them, and a new group dives on the bombers about every 24 s. The enemy prefers the bombers over you.
+   - The bombers drop flares on their own when a missile tracks them. The HUD shows each bomber's health bar and a direction arrow.
+   - The more bombers make it home, the more points you score. Losing both fails the mission, with no end-of-wave bonus.
+4. **Air-defence suppression** (waves 5, 14, …): an enemy island holds a search radar, SAM launchers and AA guns.
+   - A launcher only fires after the radar has seen you for 2.6 s. Fly below 70 m or hide behind a mountain and the radar loses you; missiles already in flight go blind.
+   - While the search radar is alive, SAMs fire from further out and lock faster, so destroy the radar first.
+   - SAMs are faster than air-to-air missiles but turn worse, and flares work less well against them.
+   - AA guns are the opposite: they are accurate when you fly low and close.
+   - You have to trade altitude between the two threats.
+5. **Hunt the early-warning aircraft** (waves 6, 15, …): a fictional radar aircraft with a rotodome orbits far from the base with fighter escorts.
+   - While it lives, it guides the enemy (enemy missiles fire from 35% further out) and calls in more fighters every 22 s.
+   - Once it spots you within 3.6 km it runs at full speed. If it leaves the combat zone, it escapes.
+6. **Ground strike** (waves 7, 25, … on even cycles) or **close air support** (waves 16, 34, … on odd cycles).
+   - **Close air support:** friendly troops hold a beachhead on the enemy island, shown as a green "FRIENDLIES" diamond with a hold bar.
+     - An enemy tank column advances and fires on the position once in range, while self-propelled artillery shells it from afar. The infantry pop red smoke on the lead tank.
+     - About 40 s later the enemy sends another group of tanks.
+     - Destroy all the armour to hold the beachhead; your bonus depends on how much hold remains. If the friendlies' hold runs out, you fail.
+   - **Ground strike:** destroy the command post (the main target, with a health bar), the fuel depot and the hardened hangars on the enemy island. AA guns and SAMs protect them.
+     - Lock a ground target ("LOCK · AIR-TO-GROUND" appears) and fire: your missile acts as an air-to-ground missile.
+     - The gun still works but does only 60% damage against concrete.
+     - Destroyed targets leave burning wrecks and columns of black smoke.
+7. **Enemy ace** (waves 8, 17, …): a boss pilot with a call sign (Steel Storm, Black Hawk, Grey Wolf, Green Viper, Thunderbolt). The ace has 2.5× the health, evades hard and is good with flares.
+8. **Carrier hunt** (waves 9, 18, …): a fictional naval group with a carrier and two destroyers at sea.
+   - The carrier launches fighters from its deck.
+   - The destroyers have AA guns and SAMs. They also launch terrain-following cruise missiles at your base, which you can shoot down.
+   - The gun barely gets through the hull (40% damage), while missiles do triple damage.
+   - Skim the sea below 120 m and the AA fire scatters and the ships can't fire missiles.
+   - A ship that takes enough hits catches fire, explodes in a chain and sinks.
+
+Clearing a wave gives bonus points, restores 30% health and reloads your missiles.
+
+### The living battlefield
+
+- **The background front:** in every wave, distant islands are at war. Black smoke columns rise, artillery flashes (the boom arrives late with distance), and radio calls from other squadrons and units come in now and then.
+- **Dogfights with manoeuvres:**
+  - Enemy fighters barrel-roll or Split-S to dodge missiles.
+  - They do the "falling leaf" (lose speed and wobble like a leaf) to make a pursuer overshoot, and an Immelmann to turn back into the attack.
+  - Aces also pull a "Cobra" (the nose pitches past vertical).
+  - The manoeuvre's name appears on the target box, and a wingman or command calls it out over the radio.
+- **Radar lock warnings:** an enemy has to keep you in its reticle for 1.6 s (an ace needs 1.1 s) before it can fire. Meanwhile you get a "RADAR LOCK" warning and a double beep. Turn hard out of its reticle to break the lock.
+- **Your evasive manoeuvres:** drop flares while an enemy missile is close and your aircraft barrel-rolls on its own. The Su-35 and Su-57 have thrust vectoring, so they do a Cobra instead. Close missiles easily lose track. On a computer, press Q. There's a 5 s cooldown.
+- **Cinematic moments:** the game cuts to a special camera and briefly slows time, with letterbox bars like a film:
+  - a near-miss: a side camera watches the missile streak past;
+  - your missile about to hit a fighter: the camera rides behind the missile;
+  - a close head-on pass: a side view as the two aircraft flash past each other.
+- **Kill cams:** downing an ace, an early-warning aircraft or a ship gets a slow orbit around the explosion. It is skipped if a missile is tracking you.
+- **Keyboard help on desktop:** shown at the bottom right while flying (press H to show or hide it) and on the pause screen.
+
+### Cockpit and instruments
+
+- **Views:** the 👁 button (V key) switches between chase and cockpit view.
+  - The cockpit has:
+    - an instrument panel;
+    - two working displays (radar sweep, artificial horizon, health, missiles, G);
+    - the canopy frame;
+    - a HUD glass with a pitch ladder.
+  - The pilot's head turns into the bank and is pushed down under G.
+- **G-force:** from about 5 G the airframe buffets from vortices over the wing, with an audible rumble.
+- **An aircraft-specific HUD:**
+  - Aircraft from the US, NATO Europe, South Korea and Pakistan show speed in knots and altitude in feet, in boxes. Russian and Chinese aircraft and the Gripen (Sweden) show km/h and metres.
+  - The HUD has a Mach number, and the cockpit view adds a heading tape.
+  - The F-5E and MiG-21 use an old-style optical gunsight: an amber dotted ring.
+- **Radar warning receiver (RWR):** the radar rim shows a symbol for each enemy radar aimed at you, at its real bearing. It uses the aircraft's number, such as "35" for the Su-35, or "S" for a SAM.
+  - A lock gets a blinking red diamond, and an incoming missile gets an "M".
+  - A new radar painting you makes a "tick-tick", and an incoming missile sounds a two-tone siren.
+- **Voice warnings in English**, as in real fighters, using the browser's speech synthesis:
+  - "Pull up" when you're about to hit the ground or sea;
+  - "Missile" when a new missile is inbound;
+  - "Warning" when the aircraft is badly damaged.
+
+### Weather and time of day
+
+- **Weather:** free play randomly gives clear skies, broken cloud, rain or a thunderstorm, at dawn, noon or sunset. There is no night, because aircraft are hard to see in the dark.
+- **Overcast:** thick cloud greys out the sky and sea, and aircraft lights grow bigger and flash brighter.
+- **Rain:** water streaks rush at you, and drops splash across the canopy.
+- **Thunderstorms:** lightning strikes the sea, and thunder arrives late with distance.
+- **Gusts** push the wings and toss the nose, so you have to work the stick.
+- The campaign has rain, storm and overcast missions.
+
+### Progression and scoring
+
+- **Side challenges:** from wave 2, each wave has one challenge: gun kills, a combo, low-altitude kills, no hits taken, no missiles, or clearing the wave within a time limit. Completing it gives points and an extra upgrade card (pick 1 of 4).
+- **Daily challenge:** turn it on in the hangar. Everyone plays the same match that day with one twist (Glass Jet, Swarm, Elite), and the day has its own high score.
+- **Upgrades after every wave:** the match pauses and you pick 1 of 3 random cards (number keys). There are 11 types, and many have several levels:
+  - extended missile bay;
+  - fast-lock radar;
+  - armour-piercing rounds;
+  - reinforced armour;
+  - improved flares (decoy more reliably, drop faster);
+  - double shot (a free extra missile at a second target);
+  - wingman support;
+  - self-repair;
+  - improved engine;
+  - spoils (kills restore health);
+  - long-range pickup.
+
+  Every run deals a different set.
+- **Wingmen:** friendly fighters fly on your wing when no enemies are around. They pick their own targets and fire guns and missiles. Enemies sometimes turn on them. Wingmen who are shot down are replaced in the next wave.
+- **Pickups:** downed enemies may drop a glowing orb:
+  - green repairs you;
+  - gold gives +2 missiles;
+  - blue overcharges the gun for 10 s (faster fire, double damage).
+
+  Fly through an orb to collect it; it pulls toward you when you get close.
+- **Radio:** command assigns missions, praises combos and warns about damage. Wingmen and aces speak too, with subtitles at the bottom left.
+- **After-action rank S / A / B / C / D**, from waves cleared, accuracy, missiles dodged, combos and side challenges. The game remembers your best rank and tells you how many points you need for the next one.
+- **Pilot rank:** points from every run add up as experience, promoting you from Cadet to Colonel. Your rank shows in the hangar and on the game-over screen, with a progress bar to the next rank. All 26 aircraft are available from the start.
+- **Today's missions:** 3 missions a day (easy, medium, hard), the same for everyone. Examples: down 12 targets, dodge 6 missiles, down an ace, reach a x5 combo. Progress adds up across the day's runs. Completing them gives 1,000 / 2,000 / 3,500 XP.
+- **Combos:** keep scoring kills within 7 s of each other to multiply points x2, x3 … up to x5.
+- **Missile dodges:** every enemy missile that tracks you and misses is worth 150 points.
+
+### Terrain, landing and game feel
+
+- **Real terrain:** fly into a mountain and you crash. A "PULL UP" warning comes 2.5 s ahead. Missiles also explode on mountains, so hugging a ridge is one way to shake one off.
+- **Landing like a real pilot:** every 3 waves (3, 6, 9, …) you have to fly home and land to rearm and fully repair.
+  - You're placed on the approach about 4.2 km from touchdown, gear still up and slightly off heading.
+  - A failed landing ends the run. See *Landing* below.
+- **Combat feel:**
+  - an X on the reticle when your rounds hit;
+  - a "KILL" stamp with the combo multiplier;
+  - a beat of slow motion for missile kills, ace kills or the last kill of a wave;
+  - screen shake when you're hit or something explodes nearby.
+
+### Sound and music
+
+- **Sound:** synthesised entirely in code.
+  - The engine is layered (roar, turbine whine, afterburner crackle), and its spool has inertia.
+  - Wind and airframe rumble follow speed and G.
+  - In the cockpit, outside sound is muffled and you hear steady breathing through the mask.
+  - Explosions are louder or quieter and left or right depending on where they are. They arrive late at the speed of sound and echo outdoors.
+  - Aircraft fly-bys and incoming missiles have a Doppler shift.
+- **Adaptive music:** an original score in D minor at 132 BPM, generated entirely in code.
+  - Four layers switch on and off with the tension of the fight:
+    - the pad is always on;
+    - bass joins when enemies are in the sky;
+    - drums (with taiko hits at the start of a cycle) join in combat;
+    - an echoing arpeggio plays at the most intense moments (a missile tracking you, an ace).
+  - Brass stingers play when a wave starts, when you clear one (moving from minor to major), when you down an ace and at the end of a run.
+  - In the hangar the music is calm and half speed. Music has its own on/off switch in ⚙.
+
+### Settings
+
+You can change sensitivity, invert up/down, sound, graphics quality and **language (Tiếng Việt / English)** on the home screen or the pause screen. On first launch the game picks the language from your browser: Vietnamese for a Vietnamese browser, English otherwise.
+
+## Landing
+
+Landing comes up in the campaign (every 3 waves) and in **🛬 Landing practice** (a button on the home screen). Practice has 4 stages that get harder:
+
+1. A runway in clear weather.
+2. A runway with a gusty crosswind and turbulence.
+3. A moving aircraft carrier.
+4. A carrier at sunset in rough seas (the deck pitches), with stronger wind.
+
+Finish a stage to move on to the next. Practice scores are kept separately and don't count toward campaign records.
+
+| Action | Phone | Keyboard |
 |---|---|---|
-| Tăng ga | Giữ nút GA + (vị trí nút TĂNG TỐC) | Giữ Shift |
-| Giảm ga | Giữ nút GA − (vị trí nút MỒI NHIỆT) | Giữ F hoặc Ctrl |
-| Thả / thu càng (kèm móc hãm) | Nút CÀNG (vị trí nút TÊN LỬA) | G hoặc Space |
+| Throttle up | Hold THR + (where BOOST is) | Hold Shift |
+| Throttle down | Hold THR − (where FLARE is) | Hold F or Ctrl |
+| Lower / raise gear (and hook) | GEAR button (where MISSILE is) | G or Space |
 
-Mô hình bay lúc hạ cánh khác lúc không chiến: thả cần thì máy bay **giữ nguyên góc ngóc** (không tự về ngang), nghiêng tối đa 35° và rẽ theo vòng liệng chuẩn (tốc độ đổi hướng = g·tan(góc nghiêng)/tốc độ), ga quyết định tốc độ, góc ngóc quyết định độ cao. Tốc độ tiếp cận bằng khoảng 42% tốc độ hành trình của từng máy bay (khoảng 250–270 km/h); chậm hơn 78% tốc độ đó là thất tốc, rơi nhanh và chúi mũi. Thả càng làm máy bay chậm lại.
+The flight model on landing differs from combat:
 
-Đồng hồ hạ cánh trên HUD: vạch đường bay, điểm chạm mục tiêu, thang lệch góc trượt (dọc) và lệch tâm (ngang) như ILS, tốc độ (xanh khi đúng tốc độ tiếp cận), độ cao trên mặt hạ cánh, tốc độ chìm, mức ga, trạng thái càng, khoảng cách, lượt tiếp cận.
+- Release the stick and the aircraft **holds its pitch**; it does not return to level.
+- Bank is limited to 35°, and turns follow a standard coordinated turn (turn rate = g·tan(bank)/speed).
+- Throttle sets speed, and pitch sets altitude.
+- Approach speed is about 42% of each aircraft's cruise speed (roughly 250–270 km/h). Below 78% of that you stall, sink fast and drop the nose.
+- Lowering the gear slows you down.
 
-- **Đường băng:** góc trượt 3°, điểm chạm 300 m sau ngưỡng. Bốn đèn **PAPI** (có thật cạnh đường băng và trên HUD): 2 trắng 2 đỏ là đúng góc trượt, nhiều trắng là cao, nhiều đỏ là thấp. Ngay trước khi chạm phải nâng mũi nhẹ (flare) để tốc độ chìm dưới khoảng 2,5 m/s; chạm xong giảm ga hết để phanh và giữ máy bay trên tâm.
-- **Tàu sân bay:** chỉ máy bay hải quân hạ được trên tàu (càng và khung gia cường, móc hãm chịu lực bắt cáp); trong danh sách có F/A-18E. Nhiều tiêm kích trên bộ (F-16, F-15, F-35A…) cũng có móc hãm nhưng chỉ để dừng khẩn cấp trên đường băng; bản hải quân Rafale M, MiG-29K không có trong game. Chọn máy bay khác thì màn tàu sân bay tự đổi sang F/A-18E. Góc trượt 3,5° xuống boong chéo; đèn quang học "quả cầu" trên HUD: quả cầu cam ngang hai dải đèn xanh là đúng, dưới nhiều thì chuyển đỏ. Không flare: cứ giữ góc trượt tới boong để móc hãm bắt một trong bốn sợi cáp (nhắm sợi số 3), máy bay dừng hẳn trong khoảng 2 giây. Chạm sau sợi cáp cuối là **trượt cáp**: phải tăng ga hết, hết boong mà chưa đủ tốc độ là rơi xuống biển.
-- **Rơi khi:** chưa thả càng, chạm quá mạnh (đường băng trên 5 m/s, tàu trên 7 m/s), nghiêng quá 12°, lệch hướng quá 15°, quá nhanh, chạm đất trước đường băng hay đâm vào đuôi tàu, lao khỏi đường băng hoặc ra khỏi cuối đường băng khi chưa phanh kịp. Chạm mạnh trên 3,5 m/s mà chưa gãy càng thì mất 25% máu.
-- **Bay vòng lại:** bay qua hết đường băng mà chưa chạm, lệch xa khỏi đường tiếp cận hay trượt cáp thì được đặt lại lên đường tiếp cận (bị trừ điểm). Nhiên liệu chỉ đủ 3 lượt; hết lượt thì phi công phải nhảy dù.
-- **Chấm điểm** kiểu sĩ quan hướng dẫn hạ cánh: XUẤT SẮC, TỐT, ĐẠT, NGUY HIỂM theo điểm chạm (hoặc sợi cáp), tốc độ chìm, lệch tâm, góc nghiêng, sai lệch tốc độ tiếp cận.
+The landing HUD shows:
 
-## Máy bay
+- the flight-path marker and the aim point;
+- ILS-style glide-slope (vertical) and centreline (horizontal) deviation scales;
+- speed (green at the right approach speed), height above the landing surface and sink rate;
+- throttle, gear state, distance and approach count.
 
-| Máy bay | Nước | Bay lần đầu | Ghi chú trong game |
+- **Runway:**
+  - 3° glide slope, with the touchdown point 300 m past the threshold.
+  - Four **PAPI** lights, both beside the runway and on the HUD: 2 white and 2 red means on slope, more white means high, more red means low.
+  - Just before touchdown, raise the nose slightly (the flare) to get the sink rate under about 2.5 m/s.
+  - After touchdown, pull the throttle to idle to brake and keep the aircraft on the centreline.
+- **Carrier:**
+  - Only naval aircraft can land on the carrier, because they need reinforced gear and airframe and a hook built to catch the wire. The roster's naval aircraft is the F/A-18E.
+  - Many land-based fighters (F-16, F-15, F-35A, …) also have tailhooks, but only for emergency stops on a runway. The naval Rafale M and MiG-29K aren't in the game.
+  - If you pick another aircraft, the carrier stages switch to the F/A-18E automatically.
+  - 3.5° glide slope onto the angled deck.
+  - The optical "meatball" is on the HUD: the orange ball level with the two green datum bars means on slope. Well below, it turns red.
+  - No flare: hold the glide slope all the way to the deck so the hook catches one of four wires (aim for wire 3). The aircraft stops dead in about 2 s.
+  - Touching down past the last wire is a **bolter**: go to full throttle. If you run out of deck before you have flying speed, you go into the sea.
+- **You crash if:**
+  - your gear isn't down;
+  - you hit too hard (over 5 m/s on a runway, over 7 m/s on a carrier);
+  - you bank more than 12° or are more than 15° off heading;
+  - you're too fast;
+  - you touch down short of the runway or hit the carrier's stern;
+  - you run off the side or the end of the runway before you've stopped.
+
+  A hard landing over 3.5 m/s that doesn't break the gear costs 25% health.
+- **Go-around:** if you fly past the whole runway without touching down, stray far from the approach, or bolter, you're put back on the approach with a point penalty. You only have fuel for 3 approaches. After that, the pilot has to eject.
+- **Grading** is done like a landing signal officer would: OUTSTANDING, GOOD, FAIR or DANGEROUS. It is based on where you touched down (or which wire you caught), sink rate, centreline error, bank and approach-speed error.
+
+## Aircraft
+
+| Aircraft | Country | First flight | In the game |
 |---|---|---|---|
-| F-5E Tiger II | Mỹ | 1972 | Nhẹ, rẽ gắt, ít tên lửa |
-| MiG-21bis | Liên Xô | 1955 | Nhanh, cơ động vừa |
-| JF-17 Thunder | Pakistan, Trung Quốc | 2003 | Nhẹ, rẻ, cơ động vừa |
-| F-16C Fighting Falcon | Mỹ | 1974 | Cân bằng, rẽ rất gắt |
-| JAS 39C Gripen | Thuỵ Điển | 1988 | Nhỏ, lăn nhanh, rẽ gắt |
-| J-10C | Trung Quốc | 1998 (dòng J-10) | Cân bằng, rẽ gắt |
-| MiG-29 | Liên Xô | 1977 | Nhanh, rẽ gắt |
-| Mirage 2000-5 | Pháp | 1978 | Cánh tam giác không đuôi ngang, lăn nhanh, rẽ gắt |
-| F/A-18E Super Hornet | Mỹ | 1995 | Bền, nhiều tên lửa |
-| F-14D Tomcat | Mỹ | 1970 | **Cánh cụp xoè** tự đổi góc theo tốc độ, bền, 8 tên lửa, rẽ chậm |
-| F-15C Eagle | Mỹ | 1972 | Rất nhanh, bền, nhiều tên lửa, rẽ kém hơn |
-| Su-27 | Liên Xô | 1977 | Nhanh, bền, né bằng rắn hổ mang |
-| Su-30MK2 | Nga | 1989 | Bền nhất, nhiều tên lửa |
-| MiG-31BM Foxhound | Liên Xô | 1975 | Nhanh nhất game, bền, rẽ rất kém |
-| Su-34 | Nga | 1990 | Hai ghế ngồi cạnh nhau, bọc giáp nên bền nhất, 10 tên lửa, chậm |
-| Eurofighter Typhoon | Anh, Đức, Ý, Tây Ban Nha | 1994 | Rẽ gắt nhất nhóm tiêm kích thường, nhiều tên lửa |
-| Rafale | Pháp | 1986 | Linh hoạt, nhiều tên lửa |
-| KF-21 Boramae | Hàn Quốc | 2022 | Hình dáng giảm phản xạ radar (tàng hình hạn chế) |
-| Su-35S | Nga | 2008 | Nhanh, bền, rẽ gắt |
-| F-117A Nighthawk | Mỹ | 1981 | Tàng hình tốt, chậm (dưới tốc độ âm thanh), **không có pháo** |
-| F-35A Lightning II | Mỹ | 2006 | Tàng hình tốt |
-| F-35B Lightning II | Mỹ | 2008 | Tàng hình tốt, cất cánh và hạ cánh thẳng đứng |
-| J-20 | Trung Quốc | 2011 | Tàng hình khá, **không có pháo** (đúng như thật), 8 tên lửa |
-| Su-57 | Nga | 2010 | Tàng hình hạn chế, nhanh, rẽ gắt |
-| Su-47 Berkut | Nga | 1997 | Mẫu thử nghiệm cánh xuôi ngược, rẽ gắt nhất |
-| F-22A Raptor | Mỹ | 1997 | Tàng hình rất tốt, nhanh nhất |
+| F-5E Tiger II | USA | 1972 | Light, turns hard, few missiles |
+| MiG-21bis | Soviet Union | 1955 | Fast, moderately agile |
+| JF-17 Thunder | Pakistan, China | 2003 | Light, cheap, moderately agile |
+| F-16C Fighting Falcon | USA | 1974 | Balanced, turns very hard |
+| JAS 39C Gripen | Sweden | 1988 | Small, rolls fast, turns hard |
+| J-10C | China | 1998 (J-10 family) | Balanced, turns hard |
+| MiG-29 | Soviet Union | 1977 | Fast, turns hard |
+| Mirage 2000-5 | France | 1978 | Tailless delta wing, rolls fast, turns hard |
+| F/A-18E Super Hornet | USA | 1995 | Tough, many missiles |
+| F-14D Tomcat | USA | 1970 | **Variable-sweep wings** that adjust with speed, tough, 8 missiles, slow to turn |
+| F-15C Eagle | USA | 1972 | Very fast, tough, many missiles, turns less well |
+| Su-27 | Soviet Union | 1977 | Fast, tough, evades with the Cobra |
+| Su-30MK2 | Russia | 1989 | Toughest, many missiles |
+| MiG-31BM Foxhound | Soviet Union | 1975 | Fastest in the game, tough, turns very poorly |
+| Su-34 | Russia | 1990 | Side-by-side two-seater, armoured so the toughest, 10 missiles, slow |
+| Eurofighter Typhoon | UK, Germany, Italy, Spain | 1994 | Tightest turn among the non-stealth fighters, many missiles |
+| Rafale | France | 1986 | Versatile, many missiles |
+| KF-21 Boramae | South Korea | 2022 | Shaped for a lower radar return (limited stealth) |
+| Su-35S | Russia | 2008 | Fast, tough, turns hard |
+| F-117A Nighthawk | USA | 1981 | Very stealthy, slow (subsonic), **no gun** |
+| F-35A Lightning II | USA | 2006 | Very stealthy |
+| F-35B Lightning II | USA | 2008 | Very stealthy, vertical take-off and landing |
+| J-20 | China | 2011 | Fairly stealthy, **no gun** (as in reality), 8 missiles |
+| Su-57 | Russia | 2010 | Limited stealth, fast, turns hard |
+| Su-47 Berkut | Russia | 1997 | Forward-swept-wing prototype, tightest turn |
+| F-22A Raptor | USA | 1997 | Extremely stealthy, fastest |
 
-**J-20:** không có pháo nên pháo không tự bắn; thay vào đó mang 10 tên lửa, vật phẩm pháo quá tải đổi thành tên lửa, không có nâng cấp hay thử thách phụ dính tới pháo. Át chủ bài địch lái J-20 cũng chỉ bắn tên lửa.
+**J-20:**
 
-**F-35B:** ván chơi mở đầu bằng cảnh cất cánh thẳng đứng từ sân đỗ của đảo căn cứ. Cửa quạt nâng sau buồng lái và hai cửa bụng mở ra, miệng phụt xoay ba khớp gập xuống khoảng 95°, máy bay bốc thẳng lên, bay treo, rồi tăng tốc chuyển sang bay bằng, thu càng, đóng cửa. Sau mỗi nhiệm vụ đánh chặn hoặc hạ át chủ bài, F-35B về căn cứ hạ cánh thẳng đứng để tiếp đạn và hồi đầy máu, rồi cất cánh lại. Chạm màn hình để bỏ qua cảnh.
+- It has no gun, so the gun never fires on its own.
+- Instead it carries 10 missiles, and the gun-overcharge pickup becomes missiles.
+- There are no gun upgrades or gun side challenges.
+- Enemy aces flying a J-20 only fire missiles too.
 
-**Tàng hình theo mức**, xếp theo diện tích phản xạ radar (RCS) ước tính công khai (số chính thức được giữ bí mật): F-22 khoảng 0,0001 m², F-35 khoảng 0,001–0,005 m², Su-57 khoảng 0,1–1 m². Radar thấy mục tiêu xa tỉ lệ với căn bậc bốn của RCS nên chênh lệch rất lớn; game nén lại cho vẫn chơi được:
+**F-35B:** the run opens with a vertical take-off from the base island's apron.
 
-| Lái | Địch phóng tên lửa từ | Địch cần khoá | Máy bay cảnh báo sớm thấy bạn từ |
+- The lift-fan door behind the cockpit and two belly doors open.
+- The three-bearing swivel nozzle swings down about 95°, and the aircraft rises straight up and hovers. Then it accelerates into forward flight, raises its gear and closes the doors.
+- After every intercept mission or ace kill, the F-35B returns to base for a vertical landing to rearm and fully repair, then takes off again.
+- Tap the screen to skip the scene.
+
+**Tiered stealth.** Aircraft are ranked by publicly estimated radar cross-section (RCS); the official figures are classified:
+
+- F-22: about 0.0001 m²;
+- F-35: about 0.001–0.005 m²;
+- Su-57: about 0.1–1 m².
+
+Radar detection range scales with the fourth root of RCS, so the real differences are huge. The game compresses them so the game stays playable:
+
+| Flying | Enemy fires missiles from | Enemy needs to lock for | Early-warning aircraft sees you from |
 |---|---|---|---|
-| Máy bay thường | 2,6 km | 1,6 giây | 3,6 km |
-| Su-57 | 2,05 km | 2,3 giây | 2,9 km |
-| F-35A/B | 1,43 km | 3 giây | 2,1 km |
-| F-22 | 1,04 km | 3,5 giây | 1,6 km |
+| Conventional aircraft | 2.6 km | 1.6 s | 3.6 km |
+| Su-57 | 2.05 km | 2.3 s | 2.9 km |
+| F-35A/B | 1.43 km | 3 s | 2.1 km |
+| F-22 | 1.04 km | 3.5 s | 1.6 km |
 
-Phóng tên lửa phải mở khoang vũ khí nên máy bay tàng hình lộ trên radar địch 1,5 giây (HUD báo "MỞ KHOANG · LỘ RADAR"). Ngược lại, tiêm kích tàng hình của địch chỉ hiện trên radar và khoá được khi tới gần (F-22 địch: hiện ở 2,25 km, khoá trong 1,44 km, mất 2 giây; máy bay thường: 5 km, 3,2 km, 1 giây). Phe địch dùng cùng các kiểu máy bay nhưng sơn xám đen, mép đuôi đỏ.
+Firing a missile means opening the weapons bay, so a stealth aircraft shows up on enemy radar for 1.5 s; the HUD shows "BAY OPEN · RADAR EXPOSED".
 
-## Đồ hoạ
+Enemy stealth fighters, likewise, only appear on radar and can only be locked up close:
 
-- Sơn máy bay theo kiểu sơn thật của từng loại (màu xấp xỉ chuẩn công khai): F-16 xám có sống lưng sẫm, Su-30/Su-35 rằn ri xanh xám mảng lớn, Su-57 rằn ri ô vuông số, F-35 xám sẫm một màu, MiG-21 nhôm trần. Bụng sơn sáng hơn lưng, có đường ghép tấm, đinh tán, vệt bẩn theo luồng gió, muội khói quanh miệng phụt; sơn mờ không phủ bóng, phong hoá theo từng tấm (tấm sơn dặm, vệt bẩn theo luồng gió, độ nhám loang lổ), máy bay tàng hình có lớp phủ hấp thụ radar loang mảng. Chân cánh, cửa hút gió, quanh buồng lái tối đi nhờ bóng khuất tính sẵn.
-- Bầu trời và mặt biển viết bằng shader riêng. Biển có bốn lớp sóng chuyển động, mỗi lớp tự mờ dần theo khoảng cách để không lộ sọc khi nhìn xa hay nhìn là là; phản chiếu trời theo góc nhìn, vệt nắng trên mặt nước, nước nông màu ngọc quanh đảo, sóng vỗ bờ để lại bọt trắng và cát ướt dọc đúng đường bờ.
-- Mỗi ván ngẫu nhiên một thời điểm: bình minh, giữa trưa hoặc hoàng hôn, có mây ti trên cao. Vỏ máy bay phản chiếu màu trời tương ứng. Nhìn về phía mặt trời có loá ống kính (tắt khi mặt trời bị mây, đảo che).
-- Đảo là địa hình sinh từ nhiễu: đồi núi, bãi cát, vách đá ở sườn dốc, khoảng 6.000 cây. Rừng chia theo ô 700 m: ô ngoài khung nhìn không vẽ, ô xa hơn 1,1 km dùng mẫu cây ít đa giác và vẽ thưa bớt. Nhờ vậy số tam giác mỗi khung giảm khoảng 6 lần (từ 1,37 triệu xuống khoảng 0,2 triệu). Đảo căn cứ có đường băng kẻ vạch, đường lăn, sân đỗ, nhà chứa, tháp chỉ huy.
-- Bóng mây trôi trên biển và đảo (chiếu theo hướng mặt trời), mặt biển có vùng gió mạnh yếu và phổ sóng nhiều hướng (không lộ sọc lặp), cỏ ba tầng chi tiết có gồ ghề nhỏ, sân đỗ bê tông chia tấm, nhà chứa mái tôn sóng.
-- Máy bay dựng theo kích thước thật: thân theo mặt cắt, cánh và đuôi có biên dạng, cửa hút gió có lòng tối, miệng phụt có cánh điều chỉnh, màu nhiệt, vòng giữ lửa và nón tua-bin bên trong, cánh chia tấm điều khiển (khe bản lề cánh liệng, cánh tà, bánh lái) với cần xả tĩnh điện ở đầu cánh, gờ khung kính buồng lái, cảm biến đúng vị trí từng loại (ổ hồng ngoại trước kính của Su-35/Su-57/J-10C/MiG-29, PIRATE bên trái của Typhoon, cửa sổ quang điện tử dưới cằm F-35/J-20, ống tiếp dầu cố định của Rafale), kính trong thấy phi công, tên lửa trên giá treo (máy bay tàng hình chứa trong khoang). Sơn có đường ghép tấm và ngụy trang riêng từng loại, đèn hàng hải đầu cánh, dải đèn đội hình phát sáng hai bên thân và trên đuôi, ăng-ten phiến trên lưng và dưới bụng, ký hiệu chuẩn trên vỏ (mũi tên cứu hộ cạnh buồng lái, tam giác nguy hiểm ở cửa hút gió, viền khu bước chân trên cánh, dòng chữ chỉ dẫn; không phù hiệu hay số hiệu thật), kính HUD trong buồng lái, lửa đốt sau có vệt sốc, vệt hơi nước đầu cánh khi lượn gắt.
-- Mây tích có đáy phẳng ở độ cao ngưng tụ, đỉnh cuộn súp lơ, mép bị bào thành tua xơ, đáy xám và đỉnh trắng; nhìn ngược nắng thì viền mây sáng bạc. Khói, lửa, nổ, mảnh vỡ là các hệ hạt vẽ hàng loạt. Máy bay bị trúng đạn thì bốc khói.
-- Sóng nhiệt sau ống phụt: cảnh phía sau luồng khí nóng rung rinh (mạnh hơn khi bật tăng tốc).
-- Hậu kỳ gồm bloom, tia nắng xuyên mây, tone mapping ACES, chỉnh màu kiểu phim theo thời điểm, làm nét thích ứng, nhoè tốc độ ở mép màn hình khi tăng tốc, lệch màu ống kính rất nhẹ ở góc, vignette, khử răng cưa (nhiều mẫu trên máy tính, FXAA trên điện thoại). Mọi hoạ tiết dùng lọc dị hướng tối đa.
-- Cài đặt **Đồ hoạ**: *Tự động* (máy tính bắt đầu ở Siêu nét rồi tự hạ nếu chậm, điện thoại bắt đầu ở mức nhẹ), *Siêu nét* (vẽ ở độ phân giải gấp 1,5 lần màn hình rồi thu nhỏ, bóng đổ 4096, tia nắng), *Cao*, *Tiết kiệm*.
-- **Bản đồ** (chọn ở nhà chứa máy bay, áp dụng cho chơi tự do và luyện hạ cánh; chiến dịch ở Lam Hải, thử thách ngày đổi bản đồ theo ngày):
-  - 🏝️ **Quần đảo Lam Hải**: đảo đồi nhiệt đới, rừng dừa, nước xanh ngọc.
-  - 🏜️ **Vịnh Xích Sa**: cao nguyên sa thạch đỏ mặt bằng vách dựng có vân tầng đá, dốc đá vụn chân vách, cây bụi và chà là thưa, nước vịnh ngọc sáng, chân trời mờ bụi; hầu như trời quang.
-  - ❄️ **Băng Nguyên**: khối núi tuyết nhiều sống núi (tuyết phủ mặt thoải, vách dốc lộ đá), rừng thông có tuyết đọng trên tán ở đồng bằng ven biển, biển lạnh xám xanh; trời quang hoặc nhiều mây, không mưa.
-- Mục **🖥️ Đồ hoạ** trong ⚙ Cài đặt: chọn **Mức** (Tự động / Tiết kiệm / Cao / Siêu nét, có mô tả từng mức), **Độ phân giải** (Tự động hoặc cố định 60–150%: chọn tay thì game giữ nguyên, chỉ tự hạ mức hiệu ứng khi quá chậm), **FPS**, và **Hiện FPS** (ô nhỏ góc trái dưới: FPS, mức đang chạy, độ phân giải). Trong màn tạm dừng vẫn có nút đổi nhanh mức đồ hoạ và FPS.
-- Cài đặt **FPS**: *Tự động* (máy tính chạy theo tần số quét màn hình, chỉ hạ đồ hoạ khi dưới 60 FPS; điện thoại và máy tính bảng giữ 60 FPS cho đỡ nóng máy, đồ hoạ ổn định), hoặc *60 / 90 / 120 / 144 / 165 / 185*: game giới hạn ở mức đó, và khi Đồ hoạ để Tự động thì game tự hạ đồ hoạ cho tới khi đạt mức đã chọn. Trình duyệt không vẽ nhanh hơn tần số quét màn hình, nên muốn 185 FPS cần màn hình 185 Hz trở lên. Trên iPhone, Safari mặc định giữ 60 FPS. Thêm `?fps` vào địa chỉ để xem FPS thực tế và tần số quét đo được.
-- **Cài như ứng dụng, chơi offline:** mở trang một lần là game được lưu để chơi khi mất mạng. Chrome / Edge (Android, Windows, macOS) hiện nút **📲 Cài lên máy** ở nhà chứa máy bay: cài xong có biểu tượng trong danh sách ứng dụng, mở toàn màn hình. iPhone / iPad: nút chỉ cách thêm vào màn hình chính bằng Safari. Có mạng thì game luôn tải bản mới nhất.
-- Điện thoại Android và iPad: bấm BAY là vào toàn màn hình và khoá xoay ngang. iPhone: cài lên màn hình chính (Chia sẻ → Thêm vào MH chính) để chơi toàn màn hình; biểu tượng (tiêm kích dáng Flanker rằn ri xanh xám bay trên nền trời hoàng hôn) vẽ bằng SVG trong `icon.svg`; các bản PNG `icon-180.png` (vuông tràn viền cho iPhone), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (máy bay thu vào vùng an toàn cho Android cắt hình tròn) được chụp từ đó.
-- Trình duyệt thu hồi GPU (điện thoại thiếu bộ nhớ, chuyển ứng dụng lâu): trận tự tạm dừng, đồ hoạ tự dựng lại khi GPU được trả; quá 5 giây chưa trả thì hiện nút tải lại.
-- Ở chế độ Tự động, game giữ khoảng 60 FPS: khi máy chậm, game giảm siêu lấy mẫu và độ phân giải trước rồi mới tắt bớt hiệu ứng. Thêm `?fps` vào đường dẫn để xem FPS; `?quality=0` tới `3` để khoá mức chất lượng.
+| Enemy aircraft | Appears on radar at | Lockable within | Lock takes |
+|---|---|---|---|
+| F-22 | 2.25 km | 1.44 km | 2 s |
+| Conventional | 5 km | 3.2 km | 1 s |
 
-## Về máy bay có thật
+The enemy flies the same types, painted charcoal grey with red tail edges.
 
-Tên, nước sản xuất, hãng, năm bay lần đầu và tốc độ tối đa lấy theo số liệu công khai, làm tròn ([src/aircraft.js](src/aircraft.js)). Mô hình 3D dựng bằng code, giữ đặc điểm nhận dạng nhưng đơn giản hoá. Chỉ số trong game (tốc độ, độ cơ động, độ bền) đã nén lại cho lối chơi arcade, không phải mô phỏng.
+## Graphics
 
-Game không dùng logo, phù hiệu quốc gia hay thương hiệu của hãng chế tạo. Tên và hình dáng máy bay có thật ổn cho bản miễn phí và học tập; **nếu bán game hoặc gắn quảng cáo lớn, nên xin phép hãng chế tạo hoặc đổi sang tên hư cấu**, vì một số hãng từng kiện các hãng game về việc này.
+- **Paint schemes**
+  - Each aircraft wears its real-world scheme, approximating the published colour standards:
+    - the F-16 in grey with a darker spine;
+    - the Su-30/Su-35 in large blue-grey camouflage patches;
+    - the Su-57 in digital block camouflage;
+    - the F-35 in a single dark grey;
+    - the MiG-21 in bare aluminium.
+  - The belly is lighter than the back.
+  - Surfaces show panel lines, rivets, airflow-streaked grime and soot around the nozzles.
+  - The paint is matte and weathered panel by panel: touched-up panels, airflow streaks, patchy roughness. Stealth aircraft have a mottled radar-absorbent coating.
+  - Wing roots, intakes and the area around the cockpit are darkened by precomputed ambient occlusion.
+- **Aircraft models** are built in code to real dimensions:
+  - **Airframe:** cross-section-based fuselages; profiled wings and tails; dark intake ducts.
+  - **Nozzles:** adjustable petals, heat colouring, flame holders and turbine cones inside.
+  - **Control surfaces:** split into panels (aileron, flap and rudder hinge lines), with static wicks on the wingtips; canopy frame rails.
+  - **Sensors in the right place for each type:**
+    - the IRST ahead of the canopy on the Su-35/Su-57/J-10C/MiG-29;
+    - PIRATE on the Typhoon's left side;
+    - the chin electro-optical window on the F-35/J-20;
+    - the Rafale's fixed refuelling probe.
+  - **Cockpit and weapons:** a clear canopy with the pilot visible; missiles on pylons (stealth aircraft carry them in internal bays).
+  - **Lights and antennas:** wingtip navigation lights; glowing formation strips on the fuselage sides and tail; blade antennas on the spine and belly.
+  - **Standard airframe markings:** the rescue arrow by the cockpit, the danger triangle at the intakes, walkway outlines on the wings and stencilled instructions. There are no real national insignia or serial numbers.
+  - **Effects:** a HUD glass in the cockpit; afterburner flames with shock diamonds; wingtip vapour trails in hard turns.
+- **Sky and sea** use custom shaders.
+  - The sea has four moving wave layers, each fading with distance so no stripes show when you look far away or at a grazing angle.
+  - It reflects the sky by view angle and has a sun glitter path.
+  - Shallow water around the islands is turquoise, and surf leaves white foam and wet sand along the actual shoreline.
+- **Time of day:** each run gets dawn, noon or sunset at random, with high cirrus. The aircraft skin reflects that sky. Looking toward the sun gives lens flare, which turns off when clouds or islands cover the sun.
+- **Islands** are noise-generated terrain: hills, beaches, cliffs on steep slopes, and about 6,000 trees.
+  - The forest is split into 700 m tiles. Tiles outside the view aren't drawn, and tiles beyond 1.1 km use a low-poly tree and are thinned out.
+  - That cuts triangles per frame about 6×, from 1.37 million to about 0.2 million.
+  - The base island has a marked runway, taxiways, an apron, hangars and a control tower.
+- **Surface detail:**
+  - cloud shadows drift over the sea and islands, projected along the sun direction;
+  - the sea has calm and gusty patches and a multi-directional wave spectrum, so it doesn't show repeating stripes;
+  - grass has three layers of detail and small bumps;
+  - the concrete apron is laid in slabs, and the hangars have corrugated roofs.
+- **Clouds and effects:**
+  - Cumulus clouds have flat bases at the condensation level, cauliflower tops and wispy, eroded edges. Their bases are grey and their tops white, and they get a silver lining when backlit.
+  - Smoke, fire, explosions and debris are instanced particle systems. Damaged aircraft trail smoke.
+- **Heat haze behind the nozzles:** the scene behind the hot exhaust shimmers, more strongly on boost.
+- **Post-processing:**
+  - bloom and god rays through the clouds;
+  - ACES tone mapping and filmic colour grading by time of day;
+  - adaptive sharpening;
+  - speed blur at the screen edges on boost;
+  - very slight chromatic aberration in the corners and a vignette;
+  - anti-aliasing: multisampling on desktop, FXAA on phones.
 
-## Cấu trúc
+  All textures use maximum anisotropic filtering.
+- **Graphics presets:**
+  - *Auto*: desktops start at Ultra and step down if they're slow; phones start at a light level.
+  - *Ultra*: renders at 1.5× screen resolution and downsamples, with 4096 shadows and god rays.
+  - *High*.
+  - *Battery saver*.
+- **Maps** are chosen in the hangar and apply to free play and landing practice. The campaign is set in Lam Hai, and the daily challenge rotates the map by day.
+  - 🏝️ **Lam Hai Archipelago**: tropical hilly islands, coconut forests, turquoise water.
+  - 🏜️ **Red Sands Gulf**: red sandstone mesas with sheer, layered cliffs and scree slopes at their feet; sparse scrub and date palms; bright turquoise water and a dusty horizon. Skies are almost always clear.
+  - ❄️ **Frost Reach**: a snowy massif with many ridges (snow on gentle slopes, bare rock on steep faces). Snow-laden pine forest covers the coastal plain, and the sea is cold blue-grey. Skies are clear or cloudy, with no rain.
+- **The 🖥️ Graphics section in ⚙ Settings** has:
+  - **Level**: Auto / Battery saver / High / Ultra, each with a description.
+  - **Resolution**: Auto or a fixed 60–150%. With a fixed value, the game keeps it and only lowers effects when it's far too slow.
+  - **FPS**.
+  - **Show FPS**: a small box at the bottom left with FPS, the current level and the resolution.
+
+  The pause screen also has quick toggles for graphics level and FPS.
+- **The FPS setting:**
+  - *Auto*: desktops run at the display's refresh rate and only lower graphics below 60 FPS. Phones and tablets hold 60 FPS to stay cool, with stable graphics.
+  - *60 / 90 / 120 / 144 / 165 / 185*: the game caps at that rate. With Graphics on Auto, the game lowers graphics until it reaches the chosen rate.
+  - Browsers don't draw faster than the display's refresh rate, so 185 FPS needs a 185 Hz display or better. On iPhone, Safari holds 60 FPS by default.
+  - Add `?fps` to the URL to see the real FPS and the measured refresh rate.
+- **Install as an app and play offline:** open the page once and the game is saved for offline play.
+  - Chrome and Edge (Android, Windows, macOS) show a **📲 Install** button in the hangar. Once installed, the game has an icon in your app list and opens full screen.
+  - On iPhone and iPad, the button explains how to add it to the home screen in Safari.
+  - When you're online, the game always loads the latest version.
+- **Full screen and icons:**
+  - On Android phones and iPads, tapping FLY goes full screen and locks to landscape.
+  - On iPhone, add it to the home screen (Share → Add to Home Screen) to play full screen.
+  - The icon, a blue-grey camouflaged Flanker-style fighter against a sunset sky, is drawn as SVG in `icon.svg`. The PNG versions are rendered from it:
+    - `icon-180.png`: full-bleed square for iPhone;
+    - `icon-192.png` and `icon-512.png`;
+    - `icon-maskable-512.png`: the aircraft kept inside the safe zone for Android's circular crop.
+- **If the browser reclaims the GPU** (a phone short on memory, or switching apps for a long time), the match pauses on its own and the graphics rebuild when the GPU comes back. If it hasn't come back after 5 s, a reload button appears.
+- **Auto mode targets about 60 FPS.** On a slow device, it reduces supersampling and resolution first, and only then turns off effects. Add `?fps` to the URL to see FPS, or `?quality=0` to `3` to lock the quality level.
+
+## About the real aircraft
+
+Names, countries of origin, manufacturers, first-flight years and top speeds come from public data, rounded ([src/aircraft.js](src/aircraft.js)). The 3D models are built in code. They keep each type's identifying features but are simplified. In-game stats (speed, agility, toughness) are compressed for arcade play; this is not a simulator.
+
+The game uses no logos, national insignia or manufacturer trademarks. Real aircraft names and shapes are fine for a free, educational project. **If you sell the game or run significant advertising, ask the manufacturers for permission or switch to fictional names**, because some manufacturers have sued game studios over this.
+
+## Project structure
 
 ```
-index.html, style.css   Khung trang và các màn hình (nhà chứa máy bay, hiệu chỉnh, tạm dừng, kết thúc)
-src/game.js             Logic: mô hình bay, pháo, khoá mục tiêu, tên lửa, mồi nhiệt, AI địch, nhiệm vụ theo đợt, liên hoàn (không đụng DOM)
-src/maps.js             Bản đồ: dáng đảo, màu đất / cây / trời nước, thời tiết
-src/islands.js          Hàm độ cao địa hình dùng chung cho va chạm và đồ hoạ, đổi bản đồ (setMap)
-src/career.js           Quân hàm phi công từ điểm tích luỹ (hàm thuần)
-src/contracts.js        Nhiệm vụ hằng ngày: chọn theo ngày, cộng tiến độ, thưởng kinh nghiệm (hàm thuần)
-src/vtol.js             Đường bay cảnh cất / hạ cánh thẳng đứng của F-35B (hàm thuần theo thời gian)
-src/war.js              Hộ tống oanh tạc cơ, chế áp phòng không, tấn công và yểm trợ mặt đất, mặt trận nền: mục tiêu mặt đất, xe tăng, tên lửa và pháo phòng không (thuần logic)
-src/landing.js          Màn hạ cánh: mô hình bay tiếp cận, chạm đất, móc cáp, trượt cáp, chấm điểm (thuần logic)
-src/math.js             Vector 3D, góc, số ngẫu nhiên có seed
-src/aircraft.js         Thông tin và chỉ số các máy bay, tên phe địch
-src/models.js           Mô hình 3D dựng bằng code theo kích thước thật: thân theo mặt cắt, cánh có biên dạng, buồng lái có phi công
-src/world.js            Dựng cảnh 3D từ trạng thái game, camera bám đuôi, hiệu ứng, chất lượng tự điều chỉnh
-src/gfx/                Trời, biển, mây, hệ hạt, hậu kỳ bloom, hoạ tiết sinh bằng code, thư viện dựng hình (shapes.js)
-src/hud.js              Tâm ngắm, khung đánh dấu địch, radar, cảnh báo (canvas 2D)
-src/input.js            Cần lái ảo, bàn phím, con quay hồi chuyển cộng thêm
-src/tutorial.js         Hướng dẫn từng bước lần chơi đầu
-src/campaign.js         Chiến dịch 11 nhiệm vụ: cốt truyện, đợt, điều kiện sao
-src/gfx/city.js         Thành phố cảng của địch, sụp đổ theo sóng xung kích
-src/gfx/nuke.js         Vụ nổ hạt nhân: cầu lửa, mây hình nấm, sóng xung kích
-src/gfx/rain.js         Mưa quanh camera (vệt nước theo vận tốc tương đối)
-src/weather.js          Thời điểm trong ngày, thời tiết, gió giật, lịch sét (thuần logic)
-src/hudstyle.js         Kiểu HUD theo máy bay: đơn vị knot/feet hay km/h/mét, kính ngắm, số Mach
-src/callouts.js         Giọng cảnh báo "Pull up", "Missile", "Warning": nói câu nào, lúc nào
-src/pacing.js           Đo tần số quét, giới hạn FPS
-src/audio.js            Âm thanh tổng hợp bằng WebAudio
-src/music.js            Nhạc nền thích ứng theo độ căng của trận
-src/main.js             Vòng lặp, màn hình, lưu điểm cao
-src/i18n.js             Hàm t() dịch chữ hiển thị; bản tiếng Anh ở src/lang/en.js
-test/                   Test logic và phép tính nghiêng máy
+index.html, style.css   Page shell and screens (hangar, calibration, pause, game over)
+src/game.js             Logic: flight model, gun, target lock, missiles, flares, enemy AI, wave missions, combos (no DOM)
+src/maps.js             Maps: island shapes, ground / tree / sky / water colours, weather
+src/islands.js          Terrain height function shared by collisions and graphics; map switching (setMap)
+src/career.js           Pilot rank from accumulated score (pure functions)
+src/contracts.js        Daily missions: pick by date, add progress, XP rewards (pure functions)
+src/vtol.js             F-35B vertical take-off / landing flight path (pure function of time)
+src/war.js              Bomber escort, air-defence suppression, ground strike and close air support, background front: ground targets, tanks, SAMs and AA guns (pure logic)
+src/landing.js          Landing: approach flight model, touchdown, wire catch, bolter, grading (pure logic)
+src/math.js             3D vectors, angles, seeded random numbers
+src/aircraft.js         Aircraft info and stats, enemy faction names
+src/models.js           3D models built in code to real dimensions: cross-section fuselages, profiled wings, cockpit with pilot
+src/world.js            Builds the 3D scene from game state, chase camera, effects, adaptive quality
+src/gfx/                Sky, sea, clouds, particles, bloom post-processing, procedural textures, geometry helpers (shapes.js)
+src/hud.js              Reticle, enemy markers, radar, warnings (2D canvas)
+src/input.js            Virtual stick, keyboard, optional gyroscope
+src/tutorial.js         First-game step-by-step tutorial
+src/campaign.js         11-mission campaign: story, waves, star conditions
+src/gfx/city.js         Enemy port city that collapses with the shock wave
+src/gfx/nuke.js         Nuclear explosion: fireball, mushroom cloud, shock wave
+src/gfx/rain.js         Rain around the camera (streaks follow relative velocity)
+src/weather.js          Time of day, weather, gusts, lightning schedule (pure logic)
+src/hudstyle.js         Per-aircraft HUD style: knots/feet or km/h/metres, gunsight, Mach number
+src/callouts.js         "Pull up", "Missile", "Warning" voice callouts: what to say and when
+src/pacing.js           Refresh-rate measurement, FPS cap
+src/audio.js            Synthesised sound with WebAudio
+src/music.js            Adaptive music that follows the tension of the fight
+src/main.js             Main loop, screens, high scores
+src/i18n.js             t() for translating on-screen text; English strings in src/lang/en.js
+test/                   Logic tests and tilt maths tests
+docs/screenshots/       Screenshots for this README (captured in-game)
 ```
 
-## Phát hành
+## Deployment
 
-Mỗi lần push lên `main`, GitHub Actions chạy test rồi đăng game lên GitHub Pages. Bật một lần: **Settings → Pages → Source: GitHub Actions**.
+On every push to `main`, GitHub Actions runs the tests and publishes the game to GitHub Pages. Turn it on once: **Settings → Pages → Source: GitHub Actions**.
 
-## Hướng phát triển
+## Roadmap
 
-- Nhiệm vụ thêm: hộ tống máy bay vận tải, phá trận địa tên lửa trên đảo.
-- Thêm Tejas, KAAN.
-- Huân chương thành tích, sơn riêng mở theo số giờ bay từng máy bay.
-- Huấn luyện thêm: bay qua vòng, cất cánh bằng máy phóng trên tàu sân bay, hạ cánh ban đêm.
-- Thời tiết: ban đêm, mây dày, mưa.
+- More missions: escort transport aircraft, destroy a missile site on an island.
+- Add the Tejas and KAAN.
+- Achievement medals, and custom paint unlocked by hours flown on each aircraft.
+- More training: fly through rings, catapult launches from the carrier.
