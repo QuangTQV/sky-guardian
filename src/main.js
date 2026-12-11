@@ -1,5 +1,6 @@
 // Ghép logic, hiển thị, điều khiển, âm thanh và các màn hình.
 
+import { createPacer } from './pacing.js';
 import { MODS, PERKS, choosePerk, createGame, step } from './game.js';
 import { EMPTY_CAREER, addRun, rankOf } from './career.js';
 import { REWARD, applyRun, contractsFor, freshState } from './contracts.js';
@@ -286,6 +287,15 @@ function applyGfx() {
 }
 applyGfx();
 
+// Tốc độ khung hình: Tự động = chạy theo tần số quét màn hình, ưu tiên đồ hoạ (chỉ hạ đồ hoạ khi dưới 60). Chọn 90 / 120 / 144 / 165 / 185 thì
+// game giới hạn ở mức đó (nếu màn hình quét nhanh hơn) và tự hạ đồ hoạ khi chưa đạt. Trình duyệt không vẽ nhanh hơn
+// tần số quét của màn hình, nên mức chọn cao hơn màn hình chỉ có nghĩa là "nhanh nhất màn hình cho phép".
+const FPS_KEY = 'sky-guardian:fps';
+const FPS_OPTS = ['auto', '60', '90', '120', '144', '165', '185'];
+let fpsPick = FPS_OPTS.includes(localStorage.getItem(FPS_KEY)) ? localStorage.getItem(FPS_KEY) : 'auto';
+const pacer = createPacer();
+pacer.cap = fpsPick === 'auto' ? 0 : Number(fpsPick);
+
 function tuneQuality(raw) {
   if (document.hidden || raw > 0.25) return;
   quality.frames++;
@@ -294,12 +304,14 @@ function tuneQuality(raw) {
   const ms = (quality.time / quality.frames) * 1000;
   if (fpsBox) {
     const s = world.stats();
-    fpsBox.textContent = `${Math.round(1000 / ms)} FPS · tier ${s.tier} · ${Math.round(s.scale * 100)}% · ${s.calls} draw calls · ${Math.round(s.triangles / 1000)}k tris`;
+    fpsBox.textContent = `${Math.round(1000 / ms)} FPS (mục tiêu ${Math.round(pacer.target())}, màn hình ${pacer.hz} Hz) · tier ${s.tier} · ${Math.round(s.scale * 100)}% · ${s.calls} draw calls · ${Math.round(s.triangles / 1000)}k tris`;
   }
   quality.frames = 0;
   quality.time = 0;
   if (fixedTier !== null || gfx !== 'auto') return;
-  if (ms > 19) {
+  // Ngân sách mỗi khung theo FPS mục tiêu (60 → 16,7 ms; 120 → 8,3 ms): chậm hơn 14% thì hạ, nhanh dư thì nâng lại.
+  const budget = 1000 / pacer.target();
+  if (ms > budget * 1.14) {
     quality.good = 0;
     // Siêu nét: hạ siêu lấy mẫu về 1 trước, rồi bỏ mức Siêu nét, sau đó mới giảm độ phân giải.
     if (world.tier >= 3 && quality.scale <= 1) {
@@ -318,7 +330,7 @@ function tuneQuality(raw) {
       quality.scale = quality.cap = 0.85;
       world.setScale(quality.scale);
     }
-  } else if (ms < 17.6 && quality.scale < quality.cap) {
+  } else if (ms < budget * 1.056 && quality.scale < quality.cap) {
     if (++quality.good >= 3) {
       quality.good = 0;
       quality.scale = Math.min(quality.cap, quality.scale + 0.1);
@@ -409,6 +421,11 @@ const skipCine = (e) => {
 addEventListener('pointerdown', skipCine);
 addEventListener('keydown', skipCine);
 function loop(now) {
+  // Giới hạn FPS khi mức chọn thấp hơn tần số quét: bỏ qua khung này, đợi lượt sau.
+  if (!pacer.tick(now, !document.hidden)) {
+    requestAnimationFrame(loop);
+    return;
+  }
   const raw = (now - last) / 1000;
   const dtReal = Math.min(raw, 0.05);
   last = now;
@@ -629,6 +646,7 @@ function syncSettings() {
     b.textContent = t('Đảo lên/xuống: {v}', { v: input.getInvert() ? 'Bật' : 'Tắt' });
   }
   for (const b of document.querySelectorAll('[data-gfx]')) b.textContent = t('Đồ hoạ: {v}', { v: GFX[gfx] });
+  for (const b of document.querySelectorAll('[data-fps]')) b.textContent = t('FPS: {v}', { v: fpsPick === 'auto' ? t('Tự động') : fpsPick });
   for (const b of document.querySelectorAll('[data-lang]')) b.textContent = `🌐 ${LANGS[getLang()]}`;
   $('recenterBtn').textContent = t('Đặt lại tư thế giữa');
   $('playTouch').textContent = t(simpleStart ? 'Bắt đầu bay' : 'Bay bằng cần lái ảo');
@@ -646,6 +664,15 @@ for (const b of document.querySelectorAll('[data-gfx]')) {
     gfx = ids[(ids.indexOf(gfx) + 1) % ids.length];
     localStorage.setItem(GFX_KEY, gfx);
     applyGfx();
+    syncSettings();
+  });
+}
+for (const b of document.querySelectorAll('[data-fps]')) {
+  b.addEventListener('click', () => {
+    fpsPick = FPS_OPTS[(FPS_OPTS.indexOf(fpsPick) + 1) % FPS_OPTS.length];
+    localStorage.setItem(FPS_KEY, fpsPick);
+    pacer.cap = fpsPick === 'auto' ? 0 : Number(fpsPick);
+    quality.good = 0;
     syncSettings();
   });
 }

@@ -144,6 +144,7 @@ Phóng tên lửa phải mở khoang vũ khí nên máy bay tàng hình lộ tr�
 - Sóng nhiệt sau ống phụt: cảnh phía sau luồng khí nóng rung rinh (mạnh hơn khi bật tăng tốc).
 - Hậu kỳ gồm bloom, tia nắng xuyên mây, tone mapping ACES, chỉnh màu kiểu phim theo thời điểm, làm nét thích ứng, nhoè tốc độ ở mép màn hình khi tăng tốc, lệch màu ống kính rất nhẹ ở góc, vignette, khử răng cưa (nhiều mẫu trên máy tính, FXAA trên điện thoại). Mọi hoạ tiết dùng lọc dị hướng tối đa.
 - Cài đặt **Đồ hoạ**: *Tự động* (máy tính bắt đầu ở Siêu nét rồi tự hạ nếu chậm, điện thoại bắt đầu ở mức nhẹ), *Siêu nét* (vẽ ở độ phân giải gấp 1,5 lần màn hình rồi thu nhỏ, bóng đổ 4096, tia nắng), *Cao*, *Tiết kiệm*.
+- Cài đặt **FPS**: *Tự động* (chạy theo tần số quét màn hình, chỉ hạ đồ hoạ khi dưới 60 FPS), hoặc *60 / 90 / 120 / 144 / 165 / 185*: game giới hạn ở mức đó, và khi Đồ hoạ để Tự động thì game tự hạ đồ hoạ cho tới khi đạt mức đã chọn. Trình duyệt không vẽ nhanh hơn tần số quét màn hình, nên muốn 185 FPS cần màn hình 185 Hz trở lên. Trên iPhone, Safari mặc định giữ 60 FPS. Thêm `?fps` vào địa chỉ để xem FPS thực tế và tần số quét đo được.
 - Ở chế độ Tự động, game giữ khoảng 60 FPS: khi máy chậm, game giảm siêu lấy mẫu và độ phân giải trước rồi mới tắt bớt hiệu ứng. Thêm `?fps` vào đường dẫn để xem FPS; `?quality=0` tới `3` để khoá mức chất lượng.
 
 ## Về máy bay có thật

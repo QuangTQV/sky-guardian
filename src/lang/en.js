@@ -93,6 +93,7 @@ export const EN = {
   'Siêu nét': 'Ultra',
   'Tiết kiệm': 'Battery saver',
   'Đồ hoạ: {v}': 'Graphics: {v}',
+  'FPS: {v}': 'FPS: {v}',
   'Đảo lên/xuống: {v}': 'Invert pitch: {v}',
   'Âm thanh: {v}': 'Sound: {v}',
   'Hoàn thành đợt {wave} · Chọn nâng cấp': 'Wave {wave} complete · Choose an upgrade',

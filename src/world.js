@@ -579,7 +579,8 @@ export function createWorld(canvas) {
     const tu = o.userData.turret;
     if (tu) {
       const d = -((e.aimYaw ?? e.yaw) - e.yaw) - tu.rotation.y;
-      tu.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * 0.1;
+      // bám 10% mỗi khung 60 FPS, quy theo thời gian để FPS cao không làm tháp xoay nhanh hơn
+      tu.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.pow(0.9, frameDt * 60));
     }
     if (o.userData.spin) o.userData.spin.rotation.y = t * 1.4;
   }
@@ -757,7 +758,9 @@ export function createWorld(canvas) {
     }
   }
 
+  let frameDt = 0;
   function render(g, dt) {
+    frameDt = dt;
     if (g !== current) {
       for (const o of objects.values()) scene.remove(o);
       objects.clear();
