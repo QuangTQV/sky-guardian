@@ -501,6 +501,37 @@ world.onContextRestored = () => {
 };
 $('glReload').addEventListener('click', () => location.reload());
 
+// Cài như ứng dụng (PWA): service worker lưu game để chơi offline (trên máy chạy thử chỉ bật khi thêm ?sw).
+// Chrome / Edge báo có thể cài thì hiện nút "Cài lên máy"; iPhone, iPad không có hộp cài nên nút chỉ cách thêm vào
+// màn hình chính. Đã mở dạng ứng dụng thì ẩn nút.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'))) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+const installBtn = $('installBtn');
+const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+const appleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installEvt = null;
+if (appleTouch && !standalone) installBtn.classList.remove('hidden');
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvt = e;
+  installBtn.classList.remove('hidden');
+});
+addEventListener('appinstalled', () => {
+  installEvt = null;
+  installBtn.classList.add('hidden');
+});
+installBtn.addEventListener('click', async () => {
+  if (installEvt) {
+    installEvt.prompt();
+    const { outcome } = await installEvt.userChoice.catch(() => ({}));
+    installEvt = null;
+    if (outcome === 'accepted') installBtn.classList.add('hidden');
+  } else if (appleTouch) {
+    alert(t('Trên iPhone / iPad: bấm nút Chia sẻ của Safari rồi chọn "Thêm vào MH chính". Game sẽ mở toàn màn hình và chơi được khi mất mạng.'));
+  }
+});
+
 function loop(now) {
   // Giới hạn FPS khi mức chọn thấp hơn tần số quét: bỏ qua khung này, đợi lượt sau.
   if (!pacer.tick(now, !document.hidden)) {

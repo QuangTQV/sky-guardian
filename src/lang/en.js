@@ -20,6 +20,8 @@ export const EN = {
   'Tự động': 'Auto',
   'Trình duyệt đã tạm thu hồi đồ hoạ và chưa trả lại.': 'The browser has taken the graphics away and has not given them back yet.',
   'Tải lại trang': 'Reload page',
+  '📲 Cài lên máy': '📲 Install app',
+  'Trên iPhone / iPad: bấm nút Chia sẻ của Safari rồi chọn "Thêm vào MH chính". Game sẽ mở toàn màn hình và chơi được khi mất mạng.': 'On iPhone / iPad: tap Safari\'s Share button, then "Add to Home Screen". The game opens full screen and works offline.',
   'Pháo bắn khi địch vào vòng ngắm': 'Gun fires when an enemy is in the reticle',
   'Đổi góc nhìn (bám đuôi / buồng lái)': 'Change view (chase / cockpit)',
   'Chọn thẻ nâng cấp': 'Pick an upgrade card',
