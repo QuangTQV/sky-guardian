@@ -30,9 +30,9 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 
 ## Cách chơi
 
-### Chiến dịch "Bầu trời Lam Hải"
+### Chiến dịch "Bầu trời Lam Hải" và "Cát đỏ, băng trắng"
 
-Có 11 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chống phe Liên minh Thép (hư cấu). Phản diện xuyên suốt là át chủ bài "Bão Thép". Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
+Có 20 nhiệm vụ cốt truyện chia hai chương, chống phe Liên minh Thép (hư cấu). Chương 1 (11 nhiệm vụ) ở quần đảo hư cấu Lam Hải, phản diện xuyên suốt là át chủ bài "Bão Thép". Chương 2 (9 nhiệm vụ) chuyển sang vịnh sa mạc Xích Sa và núi tuyết Băng Nguyên, đối đầu hai át chủ bài mới: "Bọ Cạp Đỏ" lái Su-30 và "Sói Tuyết" lái Su-47, rồi Su-57. Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
 
 | # | Nhiệm vụ | Loại | Sao thử thách |
 |---|---|---|---|
@@ -47,6 +47,15 @@ Có 11 nhiệm vụ cốt truyện ở quần đảo hư cấu Lam Hải, chốn
 | 9 | Hạm đội thép | Đánh chìm cụm tàu sân bay | ≥ 2 hạ khi bay dưới 200 m · ≤ 300 giây |
 | 10 | Mặt trời thứ hai | Hộ tống 2 B-2 Spirit mang bom hạt nhân tới thành phố cảng của địch | không mất B-2 · còn ≥ 50% máu |
 | 11 | Bình minh Lam Hải | Tấn công mặt đất, đánh chặn, át chủ bài (3 đợt) | còn ≥ 40% máu · bắn trúng ≥ 35% |
+| 12 | Gió cát | Xích Sa: bầy UAV cảm tử, rồi oanh tạc cơ | ≥ 5 hạ bằng pháo · căn cứ ≥ 80% |
+| 13 | Mắt bão cát | Xích Sa: máy bay cảnh báo sớm có 3 hộ tống, rồi viện binh | ≥ 4 hạ bằng tên lửa · còn ≥ 60% máu |
+| 14 | Hẻm núi đỏ | Xích Sa: 4 bệ tên lửa phòng không giấu trong hẻm núi | ≥ 3 hạ khi bay dưới 200 m · còn ≥ 60% máu |
+| 15 | Đoàn xe sa mạc | Xích Sa: đoàn thiết giáp, rồi tiêm kích trả đũa | đầu cầu ≥ 70% · phá ≥ 9 mục tiêu |
+| 16 | Bọ Cạp Đỏ | Xích Sa, nhiều mây: át chủ bài lái Su-30 | né ≥ 3 tên lửa · bắn trúng ≥ 35% |
+| 17 | Biển băng | Băng Nguyên: tàu sân bay với 3 khu trục hạm | ≥ 3 hạ khi bay dưới 200 m · ≤ 360 giây |
+| 18 | Đường bay phương bắc | Băng Nguyên: hộ tống B-1B qua núi tuyết | không mất oanh tạc cơ · ≥ 3 hạ bằng pháo |
+| 19 | Sói Tuyết | Băng Nguyên: át chủ bài lái Su-47 cánh xuôi ngược | né ≥ 3 tên lửa · còn ≥ 50% máu |
+| 20 | Pháo đài băng | Băng Nguyên: tấn công, đánh chặn, át chủ bài cuối lái Su-57 (3 đợt) | còn ≥ 40% máu · ≥ 6 hạ bằng tên lửa |
 
 - **Nhiệm vụ "Mặt trời thứ hai":**
   - Hộ tống tới thành phố cảng thì B-2 dẫn đầu thả bom. Camera bám theo quả bom có dù hãm đang rơi (B-2 có thể mang bom hạt nhân rơi tự do B61 / B83).

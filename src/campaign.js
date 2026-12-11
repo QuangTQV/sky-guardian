@@ -1,10 +1,14 @@
-// Chiến dịch "Bầu trời Lam Hải": 11 nhiệm vụ có cốt truyện, mỗi nhiệm vụ 1–3 đợt thiết kế sẵn.
+// Chiến dịch hai chương, mỗi nhiệm vụ 1–3 đợt thiết kế sẵn. Chương 1 "Bầu trời Lam Hải" (11 nhiệm vụ),
+// chương 2 "Cát đỏ, băng trắng" (9 nhiệm vụ trên bản đồ Xích Sa và Băng Nguyên, hai át chủ bài mới).
 // Bối cảnh hư cấu: quần đảo Lam Hải (không có thật) bị phe Liên minh Thép (hư cấu) tấn công. Phản diện xuyên suốt là
 // át chủ bài "Bão Thép". Mỗi nhiệm vụ có 3 sao: sao 1 là hoàn thành, sao 2 và 3 là thử thách riêng.
 // Đợt dùng cùng khung với chế độ đánh vô tận (waveSpec trong game.js); trường nào không ghi thì bằng 0.
 
 export const STORY_KEY = 'sky-guardian:story';
 export const NEMESIS = 'Bão Thép';
+/** Át chủ bài chương 2: Bọ Cạp Đỏ (sa mạc Xích Sa) và Sói Tuyết (Băng Nguyên, phản diện cuối). */
+export const SCORPION = 'Bọ Cạp Đỏ';
+export const WOLF = 'Sói Tuyết';
 /** Thời lượng cảnh mở màn nhiệm vụ (giây game): camera lượn quanh máy bay, thẻ tên nhiệm vụ. */
 export const INTRO_S = 4.5;
 
@@ -14,10 +18,12 @@ const CMD = 'Chỉ huy';
  * Mỗi nhiệm vụ: name, place (thời điểm, nơi chốn), preset (bầu trời: dawn | noon | sunset),
  * weather (thời tiết, weather.js: clear | cloudy | rain | storm; bỏ trống là trời quang), brief (cốt truyện),
  * goals (mục tiêu ngắn), waves (đợt; radio = các câu bộ đàm [người nói, câu, giây trễ]), stars (2 thử thách thêm).
+ * map (bản đồ, maps.js; bỏ trống là Lam Hải), chapter (tên chương, ghi ở nhiệm vụ đầu chương), epilogue (lời kết khi thắng).
  */
 export const MISSIONS = [
   {
     id: 'm1',
+    chapter: 'Chương 1 · Bầu trời Lam Hải',
     name: 'Vị khách không mời',
     place: 'Rạng sáng · vùng trời phía bắc Lam Hải',
     preset: 'dawn',
@@ -165,11 +171,148 @@ export const MISSIONS = [
       },
     ],
     stars: [{ kind: 'hp', n: 40 }, { kind: 'acc', n: 35 }],
+    epilogue: 'Bão Thép đã rơi. Liên minh Thép rút khỏi vùng biển Lam Hải. Nhưng ở phía nam, trên vịnh sa mạc Xích Sa, chúng đang tập hợp lại...',
+  },
+  // ---------- Chương 2: Cát đỏ, băng trắng ----------
+  {
+    id: 'm11',
+    chapter: 'Chương 2 · Cát đỏ, băng trắng',
+    name: 'Gió cát',
+    place: 'Giữa trưa · cảng dầu vịnh Xích Sa',
+    preset: 'noon',
+    map: 'xichsa',
+    brief: 'Rút khỏi Lam Hải, Liên minh Thép quay sang vịnh Xích Sa, nơi có cảng dầu tiếp nhiên liệu cho cả hạm đội của ta. Một bầy UAV cảm tử bay thấp sát cồn cát đang lao tới, oanh tạc cơ theo ngay sau.',
+    goals: ['Diệt bầy UAV cảm tử', 'Chặn oanh tạc cơ trước khi tới cảng'],
+    waves: [
+      { drones: 6, radio: [[CMD, 'Chào mừng tới Xích Sa. Sáu UAV đang bay sát mặt cát, pháo là đủ, giữ tên lửa lại.', 0.5]] },
+      { type: 'intercept', bombers: 2, escorts: 2, radio: [[CMD, 'Đám UAV chỉ là mồi. Oanh tạc cơ đang vòng qua cao nguyên đỏ!', 0.5]] },
+    ],
+    stars: [{ kind: 'gun', n: 5 }, { kind: 'base', n: 80 }],
+  },
+  {
+    id: 'm12',
+    name: 'Mắt bão cát',
+    place: 'Hoàng hôn · trên vịnh Xích Sa',
+    preset: 'sunset',
+    map: 'xichsa',
+    brief: 'Đòn đánh cảng dầu được dẫn đường bởi một máy bay cảnh báo sớm nấp sau vách núi đỏ. Lần này nó có ba tiêm kích kèm sát. Xuyên qua lớp hộ tống, hạ nó trước khi nó kịp gọi viện binh.',
+    goals: ['Hạ máy bay cảnh báo sớm', 'Đánh lui viện binh'],
+    waves: [
+      { type: 'awacs', awacs: 1, escorts: 3, radio: [[CMD, 'Ba tiêm kích kèm sát máy bay radar. Đánh nhanh, nó sẽ chạy ngay khi thấy bạn.', 0.5]] },
+      { fighters: 3, drones: 2, radio: [[CMD, 'Nó kịp gọi viện binh trước khi rơi. Thêm năm chiếc đang tới!', 0.5]] },
+    ],
+    stars: [{ kind: 'missile', n: 4 }, { kind: 'hp', n: 60 }],
+  },
+  {
+    id: 'm13',
+    name: 'Hẻm núi đỏ',
+    place: 'Sáng · cao nguyên đá đỏ',
+    preset: 'dawn',
+    map: 'xichsa',
+    brief: 'Địch giấu bốn bệ tên lửa phòng không giữa các hẻm núi của cao nguyên đỏ. Radar của chúng phủ kín cả vịnh, nhưng vách đá dựng đứng là chỗ nấp hoàn hảo cho ai dám bay thấp.',
+    goals: ['Phá radar và bốn bệ tên lửa phòng không'],
+    waves: [
+      { type: 'sead', sams: 4, fighters: 2, radio: [[CMD, 'Lượn theo hẻm núi, thấp dưới vách đá. Radar không nhìn xuyên được đá.', 0.5], [CMD, 'Có hai tiêm kích tuần tra trên cao. Đừng leo lên chỗ chúng.', 8]] },
+    ],
+    stars: [{ kind: 'low', n: 3 }, { kind: 'hp', n: 60 }],
+  },
+  {
+    id: 'm14',
+    name: 'Đoàn xe sa mạc',
+    place: 'Rạng sáng · bãi đổ bộ Xích Sa',
+    preset: 'dawn',
+    map: 'xichsa',
+    brief: 'Bộ binh ta đổ bộ lên bờ vịnh để chiếm lại cảng. Một đoàn thiết giáp lớn của địch đang băng qua sa mạc, pháo tự hành nã đạn từ cồn cát. Khi xe tăng bị diệt, không quân địch sẽ tới trả đũa.',
+    goals: ['Diệt đoàn thiết giáp và pháo địch', 'Giữ đầu cầu', 'Đánh lui tiêm kích trả đũa'],
+    waves: [
+      { type: 'cas', tanks: 7, arty: 3, sams: 1, radio: [['Bộ binh', 'Bụi mù phía chân trời! Xe tăng, nhiều lắm! Cần không quân ngay!', 0.5]] },
+      { fighters: 3, radio: [[CMD, 'Đoàn xe tan rồi. Ba tiêm kích đang lao tới trả thù, cho chúng về tay không.', 0.5]] },
+    ],
+    stars: [{ kind: 'hold', n: 70 }, { kind: 'ground', n: 9 }],
+  },
+  {
+    id: 'm15',
+    name: 'Bọ Cạp Đỏ',
+    place: 'Hoàng hôn nhiều mây · trên cao nguyên đỏ',
+    preset: 'sunset',
+    map: 'xichsa',
+    weather: 'cloudy',
+    brief: 'Phi công giỏi nhất còn lại của Liên minh Thép tự xưng là "Bọ Cạp Đỏ": lái Su-30 hai chỗ, rình trong mây rồi đâm xuống từ phía sau. Hắn đã hạ ba phi công của ta tuần này. Đến lượt hắn.',
+    goals: ['Hạ át chủ bài "Bọ Cạp Đỏ"'],
+    waves: [
+      { fighters: 2, radio: [[CMD, 'Hai tiêm kích làm mồi phía trước. Mắt dõi lên mây, hắn ở đâu đó trên đó.', 0.5]] },
+      {
+        type: 'ace', ace: 1, aceType: 'su30', callsign: SCORPION, drones: 2,
+        radio: [[SCORPION, 'Ngươi là kẻ đã hạ Bão Thép? Hắn quá tự tin. Ta thì kiên nhẫn hơn.', 0.5], [CMD, 'Hắn lao từ trong mây! Thả mồi nhiệt và rẽ gắt!', 4]],
+      },
+    ],
+    stars: [{ kind: 'dodges', n: 3 }, { kind: 'acc', n: 35 }],
+  },
+  {
+    id: 'm16',
+    name: 'Biển băng',
+    place: 'Rạng sáng nhiều mây · biển lạnh Băng Nguyên',
+    preset: 'dawn',
+    map: 'bangnguyen',
+    weather: 'cloudy',
+    brief: 'Mất Xích Sa, tàn quân Liên minh Thép rút lên phương bắc, về căn cứ cuối cùng ở Băng Nguyên. Một cụm tàu sân bay với ba khu trục hạm đang chắn ngang biển lạnh. Đánh chìm nó, mở đường lên phía bắc.',
+    goals: ['Đánh chìm cụm tàu sân bay và khu trục hạm'],
+    waves: [
+      { type: 'carrier', carrier: 1, destroyers: 3, fighters: 3, radio: [[CMD, 'Ba khu trục hạm, pháo dày gấp rưỡi lần trước. Bay sát mặt biển, nấp sau núi băng.', 0.5]] },
+    ],
+    stars: [{ kind: 'low', n: 3 }, { kind: 'time', n: 360 }],
+  },
+  {
+    id: 'm17',
+    name: 'Đường bay phương bắc',
+    place: 'Giữa trưa · hành lang núi tuyết',
+    preset: 'noon',
+    map: 'bangnguyen',
+    brief: 'Hai B-1B Lancer phải xuyên qua dãy núi tuyết để đánh vào kho nhiên liệu của căn cứ phương bắc. Tiêm kích địch phục sẵn sau các đỉnh núi, UAV bám đuôi báo vị trí. Đưa cả hai chiếc về nhà.',
+    goals: ['Hộ tống B-1B tới mục tiêu và về căn cứ'],
+    waves: [
+      { type: 'escort', escort: 'b1b', fighters: 4, drones: 2, radio: [[CMD, 'Lancer đã cất cánh. Bốn tiêm kích phục sau núi, mắt dõi hai bên sườn.', 0.5]] },
+    ],
+    stars: [{ kind: 'noLoss' }, { kind: 'gun', n: 3 }],
+  },
+  {
+    id: 'm18',
+    name: 'Sói Tuyết',
+    place: 'Hoàng hôn · trên các đỉnh núi tuyết',
+    preset: 'sunset',
+    map: 'bangnguyen',
+    brief: 'Người chỉ huy không quân của Liên minh Thép là phi công thử nghiệm "Sói Tuyết", bay chiếc Su-47 cánh xuôi ngược, xoay mũi nhanh hơn bất cứ máy bay nào bạn từng gặp. Hắn sẽ không để ta tới gần căn cứ cuối cùng.',
+    goals: ['Hạ đàn UAV mở đường', 'Đánh bại át chủ bài "Sói Tuyết"'],
+    waves: [
+      { drones: 4, fighters: 1, radio: [[CMD, 'UAV và một tiêm kích dẫn đường. Hạ chúng, hắn sẽ phải tự ra mặt.', 0.5]] },
+      {
+        type: 'ace', ace: 1, aceType: 'su47', callsign: WOLF, fighters: 2,
+        radio: [[WOLF, 'Bão Thép, Bọ Cạp... đều là những kẻ nóng vội. Trên núi tuyết này, ta là kẻ đi săn.', 0.5], [CMD, 'Cánh xuôi ngược, hắn quay đầu rất gắt. Đừng đấu vòng tròn chậm với hắn!', 5]],
+      },
+    ],
+    stars: [{ kind: 'dodges', n: 3 }, { kind: 'hp', n: 50 }],
+  },
+  {
+    id: 'm19',
+    name: 'Pháo đài băng',
+    place: 'Rạng sáng · căn cứ cuối cùng của Liên minh Thép',
+    preset: 'dawn',
+    map: 'bangnguyen',
+    brief: 'Trận cuối của cuộc chiến. Phá sở chỉ huy của Liên minh Thép giữa băng tuyết, chặn đợt oanh tạc tuyệt vọng của chúng, rồi đối mặt với Sói Tuyết: hắn đã nhảy dù thoát khỏi chiếc Su-47 và giờ lái Su-57 mới nhất. Kết thúc tất cả.',
+    goals: ['Phá sở chỉ huy và kho tàng', 'Chặn đợt oanh tạc cuối', 'Hạ "Sói Tuyết"'],
+    waves: [
+      { type: 'strike', targets: 6, sams: 3, fighters: 2, radio: [[CMD, 'Pháo đài nằm giữa ba đỉnh núi. Lượn thấp theo thung lũng, phá sở chỉ huy trước.', 0.5]] },
+      { type: 'intercept', bombers: 3, escorts: 3, radio: [[CMD, 'Chúng tung hết oanh tạc cơ còn lại về phía căn cứ ta! Chặn lại!', 0.5]] },
+      {
+        type: 'ace', ace: 1, aceType: 'su57', callsign: WOLF, fighters: 2, drones: 2,
+        radio: [[WOLF, 'Ngươi đã lấy đi tất cả. Vậy thì kết thúc ở đây, giữa trời tuyết.', 0.5], [CMD, 'Đây là trận cuối cùng. Cả hai bờ biển đang chờ tin bạn.', 5]],
+      },
+    ],
+    stars: [{ kind: 'hp', n: 40 }, { kind: 'missile', n: 6 }],
+    epilogue: 'Sói Tuyết đã rơi giữa trời tuyết. Liên minh Thép ký lệnh ngừng bắn. Từ Lam Hải tới Xích Sa và Băng Nguyên, bầu trời lại yên bình, nhờ có bạn.',
   },
 ];
 
-/** Lời kết khi xong nhiệm vụ cuối. */
-export const EPILOGUE = 'Bão Thép đã rơi. Liên minh Thép rút khỏi vùng biển Lam Hải. Bầu trời quần đảo lại yên bình, nhờ có bạn.';
 
 /** Chữ mô tả một điều kiện sao (khoá dịch và tham số cho t()). */
 export function starText(s) {

@@ -1,6 +1,6 @@
 // Ghép logic, hiển thị, điều khiển, âm thanh và các màn hình.
 
-import { EPILOGUE, MISSIONS, STORY_KEY, nextMission, saveStars, starText, starsFor, totalStars } from './campaign.js';
+import { MISSIONS, STORY_KEY, nextMission, saveStars, starText, starsFor, totalStars } from './campaign.js';
 import { createPacer } from './pacing.js';
 import { TUTORIAL_KEY, createTutorial, tutorialHint, updateTutorial } from './tutorial.js';
 import { MODS, PERKS, choosePerk, continueRun, createGame, step } from './game.js';
@@ -320,7 +320,7 @@ function showStory() {
   const next = nextMission(sp);
   $('storyTotal').textContent = t('{s}/{max} ★ · mỗi nhiệm vụ 3 sao: hoàn thành và hai thử thách', { s: totalStars(sp), max: MISSIONS.length * 3 });
   $('storyList').replaceChildren(
-    ...MISSIONS.map((m, i) => {
+    ...MISSIONS.flatMap((m, i) => {
       const b = document.createElement('button');
       const n = sp.stars?.[m.id] ?? 0;
       b.className = 'mission' + (i === next ? ' next' : '') + (n ? ' done' : '');
@@ -329,7 +329,8 @@ function showStory() {
       b.children[1].textContent = t(m.name);
       b.children[2].textContent = starStr(n);
       b.addEventListener('click', () => showBrief(i));
-      return b;
+      // đầu mỗi chương: dòng tiêu đề chương chiếm hết bề ngang lưới
+      return m.chapter ? [Object.assign(document.createElement('h3'), { className: 'chapter', textContent: t(m.chapter) }), b] : [b];
     }),
   );
   show('story');
@@ -379,7 +380,7 @@ function start(selected = 'touch') {
     // Màn tàu sân bay cần máy bay hải quân: tự đổi sang F/A-18E nếu máy bay đang chọn không hạ được trên tàu.
     const navy = LEVELS[trainLevel].kind === 'carrier' && !carrierCapable(AIRCRAFT[planeId()]);
     game = createGame({ plane: navy ? NAVY_PLANE : planeId(), mode: 'landing', level: trainLevel, map: mapPick });
-  } else if (storyIdx != null) game = createGame({ plane: planeId(), story: storyIdx, map: 'lamhai' });
+  } else if (storyIdx != null) game = createGame({ plane: planeId(), story: storyIdx, map: MISSIONS[storyIdx].map ?? 'lamhai' });
   else game = daily ? createGame({ plane: planeId(), seed: ds.seed, mod: ds.mod, map: MAP_ORDER[ds.seed % MAP_ORDER.length] }) : createGame({ plane: planeId(), map: mapPick });
   landUi = null;
   perkShown = false;
@@ -880,7 +881,7 @@ function gameOver() {
   const up = r.index > run.before.index;
   $('overUnlockBar').style.width = `${Math.round((up ? 1 : r.progress) * 100)}%`;
   $('overUnlockWrap').classList.toggle('hidden', !up && !r.next);
-  $('overTip').textContent = game.story?.won && game.story.i === MISSIONS.length - 1 ? t(EPILOGUE) : t('Mẹo: {tip}', { tip: TIPS[Math.floor(Math.random() * TIPS.length)] });
+  $('overTip').textContent = game.story?.won && game.story.m.epilogue ? t(game.story.m.epilogue) : t('Mẹo: {tip}', { tip: TIPS[Math.floor(Math.random() * TIPS.length)] });
   show('over');
 }
 

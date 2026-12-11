@@ -393,6 +393,7 @@ body:not(.touch) .touch-only, body:not(.gyro) .gyro-only { display: none !import
 /* Chiến dịch */
 .btn.story { width: 100%; background: transparent; color: #fde68a; border: 1.5px solid rgba(250, 204, 21, 0.7); }
 .story-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: min(900px, 100%); }
+.story-list .chapter { grid-column: 1 / -1; margin: 6px 0 0; font-size: 13px; color: #fde68a; letter-spacing: 0.5px; text-align: left; }
 .mission {
   display: flex;
   flex-direction: column;

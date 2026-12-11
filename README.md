@@ -30,9 +30,9 @@ The tilt sensor only works over HTTPS (or on localhost). To try the game on a ph
 
 ## How to play
 
-### Campaign: "Skies of Lam Hai"
+### Campaign: "Skies of Lam Hai" and "Red Sand, White Ice"
 
-There are 11 story missions set in the fictional Lam Hai Archipelago, fighting the fictional Steel Alliance. The recurring villain is the ace "Steel Storm". Start the campaign with the **🎖️ Campaign** button on the home screen. Every mission is unlocked. A gold border marks the one to play next.
+There are 20 story missions in two chapters, fighting the fictional Steel Alliance. Chapter 1 (11 missions) is set in the fictional Lam Hai Archipelago, with the ace "Steel Storm" as the recurring villain. Chapter 2 (9 missions) moves to the desert bay of Red Sands and the snowy peaks of Frost Reach, against two new aces: "Red Scorpion" in an Su-30 and "Snow Wolf" in an Su-47, then an Su-57. Start the campaign with the **🎖️ Campaign** button on the home screen. Every mission is unlocked. A gold border marks the one to play next.
 
 | # | Mission | Type | Challenge stars |
 |---|---|---|---|
@@ -47,6 +47,15 @@ There are 11 story missions set in the fictional Lam Hai Archipelago, fighting t
 | 9 | Steel Fleet | Sink a carrier group | ≥ 2 kills below 200 m · ≤ 300 s |
 | 10 | Second Sun | Escort 2 B-2 Spirits carrying a nuclear bomb to the enemy port city | lose no B-2 · ≥ 50% health left |
 | 11 | Dawn over Lam Hai | Ground strike, interception, enemy ace (3 waves) | ≥ 40% health left · ≥ 35% hit rate |
+| 12 | Sandwind | Red Sands: kamikaze drone swarm, then bombers | ≥ 5 gun kills · base ≥ 80% |
+| 13 | Eye of the Sandstorm | Red Sands: early-warning aircraft with 3 escorts, then reinforcements | ≥ 4 missile kills · ≥ 60% health left |
+| 14 | Red Canyon | Red Sands: 4 SAM sites hidden in canyons | ≥ 3 kills below 200 m · ≥ 60% health left |
+| 15 | Desert Convoy | Red Sands: armored column, then retaliating fighters | beachhead ≥ 70% · destroy ≥ 9 targets |
+| 16 | Red Scorpion | Red Sands, clouds: ace in an Su-30 | dodge ≥ 3 missiles · ≥ 35% hit rate |
+| 17 | Ice Sea | Frost Reach: carrier with 3 destroyers | ≥ 3 kills below 200 m · ≤ 360 s |
+| 18 | Northern Route | Frost Reach: escort B-1Bs through the mountains | lose no bomber · ≥ 3 gun kills |
+| 19 | Snow Wolf | Frost Reach: ace in a forward-swept Su-47 | dodge ≥ 3 missiles · ≥ 50% health left |
+| 20 | Ice Fortress | Frost Reach: strike, interception, final ace in an Su-57 (3 waves) | ≥ 40% health left · ≥ 6 missile kills |
 
 - **The "Second Sun" mission:**
   - Once the escort reaches the port city, the lead B-2 releases its bomb. The camera follows the parachute-retarded bomb as it falls. (The B-2 can carry B61 and B83 free-fall nuclear bombs.)
