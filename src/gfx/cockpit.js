@@ -453,32 +453,41 @@ export function createCockpit() {
   }
 
   // Kính HUD: khung đỡ, tấm kính có lớp phủ ánh xanh và vệt phản chiếu.
-  const posts = [box(0.012, 0.12, 0.012, -0.08, -0.22, -0.66), box(0.012, 0.12, 0.012, 0.08, -0.22, -0.66)];
+  // Cụm kính HUD giữ nguyên chỗ (khớp với tâm ngắm), phần còn lại của buồng lái được hạ thấp (xem cuối hàm):
+  // hai chân đỡ kéo dài xuống tận nóc táp-lô.
+  const hudParts = new Set();
+  const posts = [box(0.012, 0.26, 0.012, -0.08, -0.29, -0.66), box(0.012, 0.26, 0.012, 0.08, -0.29, -0.66)];
   const hudBase = roundedPanel(0.19, 0.06, 0.012, 0.03);
   hudBase.rotateX(Math.PI / 2);
   hudBase.translate(0, -0.235, -0.66);
-  group.add(new THREE.Mesh(hudBase, frameMat));
+  const hudMount = new THREE.Mesh(mergeGeos([hudBase, ...posts]), frameMat);
+  hudParts.add(hudMount);
+  group.add(hudMount);
   const glass = new THREE.Mesh(
     new THREE.PlaneGeometry(0.17, 0.14),
     new THREE.MeshBasicMaterial({ map: combinerTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
   );
   glass.position.set(0, -0.15, -0.66);
   glass.rotation.x = -0.35;
+  hudParts.add(glass);
   group.add(glass);
   const hudFrame = new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.172, 0.142));
   const hf = new THREE.LineSegments(hudFrame, new THREE.LineBasicMaterial({ color: '#202428' }));
   hf.position.copy(glass.position);
   hf.rotation.copy(glass.rotation);
+  hudParts.add(hf);
   group.add(hf);
 
   // Khung kính chắn gió (cung phía trước), hai thanh ray kính dọc thân, ba gương chiếu hậu trên cung kính,
   // tay kéo thoát hiểm sọc vàng đen giữa hai chân.
-  // khung mảnh (ống 1,6 cm ở cự ly ~1 m): đủ thấy là kính có khung, không che tầm nhìn phía trước
-  const bow = new THREE.TorusGeometry(0.95, 0.016, 10, 64, Math.PI);
-  bow.scale(1, 0.85, 1);
-  bow.translate(0, -0.3, -1.15);
-  const rails = [-1, 1].map((sd) => new THREE.CylinderGeometry(0.03, 0.03, 1.9, 10).rotateX(Math.PI / 2).translate(sd * 0.6, -0.31, -0.25));
-  group.add(new THREE.Mesh(mergeGeos([bow, ...rails, ...posts]), frameMat));
+  // Khung mảnh, vòm rộng và cao: đỉnh vòm nằm trên mép trên màn hình, hai chân vòm ở gần mép trái phải,
+  // giữa tầm nhìn để trống (đi kèm kính chắn gió liền khối kiểu vòm bọt).
+  const BOW_R = 1.25;
+  const BOW_Y = -0.5;
+  const bow = new THREE.TorusGeometry(BOW_R, 0.016, 10, 64, Math.PI);
+  bow.translate(0, BOW_Y, -1.15);
+  const rails = [-1, 1].map((sd) => new THREE.CylinderGeometry(0.022, 0.022, 1.9, 10).rotateX(Math.PI / 2).translate(sd * 0.62, -0.4, -0.25));
+  group.add(new THREE.Mesh(mergeGeos([bow, ...rails]), frameMat));
   // Gương: không có ảnh phản chiếu thật, vẽ dải trời sáng phía trên, biển tối phía dưới cho ra mặt gương.
   const mc = makeCanvas(64, 32);
   const mctx = mc.getContext('2d');
@@ -491,8 +500,8 @@ export function createCockpit() {
   mctx.fillRect(0, 0, 64, 32);
   const mirrorMat = new THREE.MeshBasicMaterial({ map: canvasTex(mc), color: new THREE.Color(0.8, 0.8, 0.8) });
   for (const a of [-0.55, 0, 0.55]) {
-    const x = Math.sin(a) * 0.95;
-    const y = -0.3 + Math.cos(a) * 0.95 * 0.85 - 0.05;
+    const x = Math.sin(a) * BOW_R;
+    const y = BOW_Y + Math.cos(a) * BOW_R - 0.05;
     const mm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.01), mirrorMat);
     mm.position.set(x, y, -1.12);
     mm.rotation.set(0.25, 0, -a * 0.9);
@@ -504,8 +513,10 @@ export function createCockpit() {
   const handle = new THREE.TorusGeometry(0.05, 0.01, 6, 12, Math.PI).rotateX(Math.PI / 2).translate(0, -0.58, -0.36);
   group.add(new THREE.Mesh(handle, yellow));
 
-  // Nâng cả buồng lái lên một chút để màn hình nằm trọn trong khung hình điện thoại cầm ngang.
-  for (const o of group.children) o.position.y += 0.07;
+  // Hạ táp-lô, màn hình, cần lái xuống thấp hơn tầm mắt thật một chút: trên điện thoại cầm ngang (màn rộng mà thấp)
+  // táp-lô ở đúng độ cao thật chiếm gần nửa màn hình. Màn hình đa chức năng chỉ còn ló mép trên, tầm nhìn phía trước
+  // thoáng. Cụm kính HUD giữ chỗ cũ để vẫn bao quanh tâm ngắm.
+  for (const o of group.children) o.position.y += hudParts.has(o) ? 0.07 : -0.04;
   group.traverse((o) => (o.frustumCulled = false));
 
   function updateLamps(g) {

@@ -228,12 +228,13 @@ function jet(spec) {
   vaporSheet(P, spec);
   if (spec.canopy) canopySill(P, spec.canopy);
 
-  // Mắt phi công (ghế trước): vị trí đặt camera buồng lái.
+  // Mắt phi công (ghế trước): vị trí đặt camera buồng lái. Phi công ngồi ghế nâng cao, mũ gần chạm nóc vòm kính
+  // (mắt ~3/4 chiều cao vòm): nhìn qua được mũi máy bay, mũi không che giữa màn hình.
   let eye = null;
   if (spec.canopy && spec.seats?.length) {
     const z = spec.seats[0];
     const [, , ht, , y] = sectionAt(spec.canopy, z);
-    eye = new THREE.Vector3(spec.seatX?.[0] ?? 0, y + ht * 0.62 + 0.04, z - 0.08);
+    eye = new THREE.Vector3(spec.seatX?.[0] ?? 0, y + ht * 0.9 + 0.04, z - 0.08);
   }
 
   const nozzles = [];
