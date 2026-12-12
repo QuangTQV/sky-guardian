@@ -72,6 +72,7 @@ function createTrail(scene, U, max = 90) {
   const side = new THREE.Vector3();
   const tan = new THREE.Vector3();
   const toCam = new THREE.Vector3();
+  const trailColor = new THREE.Color(1, 1, 1);
   return {
     mesh,
     push(p, strength) {
@@ -80,7 +81,7 @@ function createTrail(scene, U, max = 90) {
     },
     clear() { pts.length = 0; },
     update(camera, light) {
-      mesh.material.uniforms.uColor.value.copy(light);
+      mesh.material.uniforms.uColor.value.copy(light).lerp(trailColor, 0.55);
       const n = pts.length;
       for (let i = 0; i < max; i++) {
         const k = Math.min(i, n - 1);
@@ -92,9 +93,9 @@ function createTrail(scene, U, max = 90) {
         tan.subVectors(pts[Math.max(0, k - 1)].p, pts[Math.min(n - 1, k + 1)].p).normalize();
         toCam.subVectors(camera.position, pt.p).normalize();
         const age = k / max;
-        side.crossVectors(tan, toCam).normalize().multiplyScalar(0.18 + age * 1.1);
+        side.crossVectors(tan, toCam).normalize().multiplyScalar(0.08 + age * 0.45);
         pos.set([pt.p.x + side.x, pt.p.y + side.y, pt.p.z + side.z, pt.p.x - side.x, pt.p.y - side.y, pt.p.z - side.z], i * 6);
-        const a = i < n ? pt.s * (1 - age) ** 1.6 * 0.55 : 0;
+        const a = i < n ? pt.s * (1 - age) ** 1.6 * 0.24 : 0;
         alpha[i * 2] = alpha[i * 2 + 1] = a;
       }
       geo.attributes.position.needsUpdate = true;
@@ -474,9 +475,9 @@ export function createWorld(canvas) {
       f.renderOrder = 4;
       const host = n.parent ?? model; // F-35B: lửa gắn vào khớp cuối của miệng phụt xoay
       host.add(f);
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(3, 1.6, 0.7), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1.5, 0.65, 0.25), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       glow.position.set(n.x, n.y, n.z + 0.3);
-      glow.scale.setScalar(n.r * 5);
+      glow.scale.setScalar(n.r * 3.6);
       glow.renderOrder = 4;
       host.add(glow);
       list.push({ f, glow, r: n.r });
@@ -1235,7 +1236,7 @@ export function createWorld(canvas) {
     let len = 0;
     for (const { f, glow, r } of list) {
       f.scale.y = (1.6 + power * 6) * (0.94 + rnd() * 0.12);
-      glow.scale.setScalar(r * (1.4 + power * 2.2));
+      glow.scale.setScalar(r * (1.0 + power * 1.5));
       len = f.scale.y;
       mat.uniforms.uSpace.value = r * 2 * 1.3;
     }
