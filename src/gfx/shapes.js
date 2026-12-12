@@ -262,7 +262,7 @@ export function polygonNozzle(x, y, z, w, h, len) {
     [z + len * 0.22, w, h, h, 0, 4],
     [z + len * 0.68, w * 0.98, h * 0.95, h * 0.95, 0, 4],
     [z + len, w * 0.9, h * 0.8, h * 0.8, 0, 4],
-  ], { capStart: false, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.055 });
+  ], { capStart: false, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.065 });
   const faceted = shell.toNonIndexed();
   faceted.computeVertexNormals();
   faceted.translate(x, y, 0);

@@ -839,8 +839,8 @@ const hailuu = () => jet({
     [[1.05, 5.7, 8.85, -0.18, 0.042], [3.35, 7.3, 9.05, -0.2, 0.033]],
   ],
   fins: [{ sec: [[-0.55, 4.25, 8.75, 0.045], [2.8, 6.75, 9.0, 0.038]], x: 1.72, y: -0.02, cant: 0.42, mirror: true }],
-  // Vòi phụt bát giác dẹt cỡ lớn kiểu F-22, mỗi động cơ một miệng xả bè rộng dưới mép sau.
-  nozzles: [{ x: 1.48, y: -0.4, z: 8.58, len: 0.9, poly: [0.7, 0.34] }],
+  // Vòi phụt bát giác dẹt khổ lớn kiểu F-22, bè rộng gần hết bầu động cơ.
+  nozzles: [{ x: 1.48, y: -0.4, z: 8.58, len: 1.0, poly: [0.82, 0.4] }],
   sensors: [{ kind: 'chin', z: -8.0 }],
   extra(P) {
     const bellyY = (x, z) => {
