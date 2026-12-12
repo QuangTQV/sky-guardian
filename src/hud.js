@@ -6,7 +6,7 @@ import { ESCORTEES } from './war.js';
 import { DEG, add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
 import { t } from './i18n.js';
-import { AERO, guidance } from './landing.js';
+import { AERO, SINK, guidance } from './landing.js';
 import { clockTo, objectives } from './objectives.js';
 import { hudStyle, hudUnits, machOf } from './hudstyle.js';
 
@@ -1347,7 +1347,7 @@ function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
   ctx.fillText(`${agl < 100 ? agl.toFixed(1) : Math.round(agl)} m`, cx + 140 * k, cy);
   ctx.font = `700 ${11 * k}px ${FONT}`;
   const sink = L.sink;
-  const hardSink = sink > (L.kind === 'carrier' ? 6 : 4.8);
+  const hardSink = sink > (L.kind === 'carrier' ? SINK.hurtCarrier : SINK.hurtRunway);
   ctx.fillStyle = hardSink && agl < 60 ? RED : GREEN;
   ctx.fillText(t('Chìm {v} m/s', { v: sink.toFixed(1) }), cx + 140 * k, cy + 17 * k);
 

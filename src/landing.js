@@ -52,6 +52,8 @@ export const NAVY_PLANE = 'fa18e';
 export const AERO = { aoa: 8 * DEG, a0: -2 * DEG, stall: 16 * DEG, cdp: 0.07, cdi: 0.07, gear: 0.04, tmax: 0.33, spool: 1.2, ge: 0.14, roll: 0.02, brake: 0.46, aeroBrake: 0.2 };
 /** Lực đẩy (0..1) cần để giữ đường trượt ở tốc độ tiếp cận khi càng đã thả. */
 export const THR_APP = (AERO.cdp + AERO.cdi + AERO.gear - Math.sin(3 * DEG)) / AERO.tmax;
+/** Tốc độ chìm lúc chạm (m/s): quá `runway` / `carrier` là gãy càng; quá `hurt*` thì hư hại (mất máu). */
+export const SINK = { runway: 8, carrier: 11, hurtRunway: 5, hurtCarrier: 8.5 };
 const START_D = 4200;
 const MAX_TRIES = 3;
 const fwdH = (h) => ({ x: Math.sin(h), z: -Math.cos(h) });
@@ -400,13 +402,14 @@ function touchdown(g, L, p, sinkRate, R) {
   const td = { sink: sinkRate, along: R.along, cross: R.cross, bank: bankD, hdg: hdgD, speed: p.speed, drift, pitch: pitchD };
   L.td = td;
   if (p.gear < 0.95) return crash(g, L, carrier ? 'Chưa thả càng và móc hãm!' : 'Hạ cánh bằng bụng: chưa thả càng!');
-  if (sinkRate > (carrier ? 8.5 : 5)) return crash(g, L, 'Chạm quá mạnh, gãy càng!');
+  // Càng chịu lực kiểu arcade (cứng hơn máy bay thật): quá ngưỡng này mới gãy, thấp hơn một chút thì chỉ hư hại.
+  if (sinkRate > (carrier ? SINK.carrier : SINK.runway)) return crash(g, L, 'Chạm quá mạnh, gãy càng!');
   if (bankD > 12) return crash(g, L, 'Đầu cánh quệt xuống mặt đất!');
   if (hdgD > 15) return crash(g, L, 'Lệch hướng quá nhiều khi chạm đất!');
-  if (Math.abs(drift) > 6) return crash(g, L, 'Trôi ngang khi chạm, gãy càng!');
-  if (vRel > L.vApp * 1.4) return crash(g, L, 'Quá nhanh, càng không chịu nổi!');
+  if (Math.abs(drift) > 9) return crash(g, L, 'Trôi ngang khi chạm, gãy càng!');
+  if (vRel > L.vApp * 1.6) return crash(g, L, 'Quá nhanh, càng không chịu nổi!');
   // Bánh mũi chạm trước (mũi chúi): càng mũi yếu, chạm mạnh là gãy, nhẹ thì máy bay nảy chồm chồm.
-  if (!carrier && pitchD < -0.5 && sinkRate > 2) return crash(g, L, 'Bánh mũi chạm trước, gãy càng mũi!');
+  if (!carrier && pitchD < -0.5 && sinkRate > 4.5) return crash(g, L, 'Bánh mũi chạm trước, gãy càng mũi!');
   p.pos.y = R.S.y + GEAR_H;
   p.bank = 0;
   L.sink = 0;
@@ -417,13 +420,17 @@ function touchdown(g, L, p, sinkRate, R) {
       toast(g, msg, 'warn');
     };
     // Chạm mạnh nhưng chưa gãy, quệt đuôi, bánh mũi chạm trước hay trôi ngang: hỏng nhẹ.
-    if (sinkRate > 3.5) hurt(0.25, 'Chạm đất mạnh! Càng bị hư hại');
+    if (sinkRate > SINK.hurtRunway) hurt(0.25, 'Chạm đất mạnh! Càng bị hư hại');
     if (pitchD > 15) hurt(0.2, 'Ngóc mũi quá cao, quệt đuôi xuống đường băng!');
     if (pitchD < -0.5) hurt(0.1, 'Bánh mũi chạm trước, máy bay nảy chồm!');
-    if (Math.abs(drift) > 3) hurt(0.1, 'Trôi ngang khi chạm, lốp bị miết!');
+    if (Math.abs(drift) > 5) hurt(0.1, 'Trôi ngang khi chạm, lốp bị miết!');
     L.phase = 'roll';
     toast(g, 'Chạm đất! Hạ mũi, giảm ga hết để phanh', 'info');
     return;
+  }
+  if (sinkRate > SINK.hurtCarrier) {
+    p.hp = Math.max(1, p.hp - p.maxHp * 0.25);
+    toast(g, 'Chạm boong mạnh! Càng bị hư hại', 'warn');
   }
   // Móc hãm ở sau bánh chính nên bắt sợi cáp đầu tiên phía trước điểm chạm (cách ít hơn 4 m về sau).
   const wire = G.wires.findIndex((wd) => wd >= R.along - 4);

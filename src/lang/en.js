@@ -572,6 +572,7 @@ export const EN = {
   'Lệch hướng quá nhiều khi chạm đất!': 'Heading way off at touchdown!',
   'Quá nhanh, càng không chịu nổi!': 'Too fast, the gear gave way!',
   'Chạm đất mạnh! Càng bị hư hại': 'Hard landing! Gear damaged',
+  'Chạm boong mạnh! Càng bị hư hại': 'Hard deck landing! Gear damaged',
   'Chạm đất! Hạ mũi, giảm ga hết để phanh': 'Touchdown! Lower the nose, cut the throttle and brake',
   'Ngóc mũi quá cao, quệt đuôi xuống đường băng!': 'Nose too high, tail strike on the runway!',
   'Bánh mũi chạm trước, máy bay nảy chồm!': 'Nose wheel first, the jet porpoises!',
