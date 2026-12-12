@@ -955,7 +955,7 @@ const LAND_TIPS = [
   'Mũi luôn ngóc cao hơn đường bay một góc tấn (khoảng 8°): xem vạch đường bay trên HUD chứ đừng nhìn mũi. Chậm thì tăng ga, cao thì hạ mũi một chút.',
   'Thả càng sớm, từ khoảng 3 km: càng thả ra thì máy bay chậm lại, cần thêm chút ga.',
   'Gió ngang đẩy máy bay lệch tâm: quay mũi chếch về phía gió một chút để bay thẳng theo đường băng.',
-  'Đường băng: dưới 6 m thì nâng mũi nhẹ (flare), máy bay sẽ lướt trên đệm khí rồi chạm êm. Chạm xong hạ mũi rồi giữ nút giảm ga để phanh.',
+  'Đường băng: dưới 6 m thì nâng mũi nhẹ (flare), máy bay sẽ lướt trên đệm khí rồi chạm êm. Chạm xong giảm ga hết là tự phanh, hạ mũi thì phanh ăn hơn.',
   'Tàu sân bay: không nâng mũi lúc chạm, cứ giữ góc trượt tới boong để móc hãm bắt cáp.',
   'Trượt cáp thì tăng ga hết ngay: hết boong mà chưa đủ tốc độ là rơi xuống biển.',
   'Bốn đèn PAPI: 2 trắng 2 đỏ là đúng góc trượt; toàn đỏ là quá thấp, toàn trắng là quá cao.',

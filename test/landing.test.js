@@ -52,6 +52,8 @@ function autopilot(g, opts = {}) {
     if (vErr < -1) input.down = true;
   } else if (L.phase === 'roll') {
     input.down = !opts.noBrake;
+    // Không giảm ga sau khi chạm: giữ ga như lúc tiếp cận (ga về hết là phanh tự động).
+    if (opts.noBrake && p.thr < 0.4) input.boost = true;
     if (opts.chute && !L.chute) input.gear = true;
     const err = wrapAngle(G.S.h - Math.max(-0.2, Math.min(0.2, G.cross * 0.02)) - p.yaw);
     input.stickX = Math.max(-1, Math.min(1, err / (3 * DEG)));
@@ -210,6 +212,17 @@ test('dù hãm: bung khi còn quá nhanh thì rách; máy bay không có dù th�
   const f16 = rollStop('f16', { chute: true });
   assert.equal(f16.L.chute, null);
   assert.equal(f16.L.phase, 'done');
+});
+
+test('lăn: ga về hết rồi thả nút thì vẫn phanh tự động và dừng kịp', () => {
+  const g = createGame({ plane: 'f16', seed: 3, mode: 'landing', level: 0 });
+  const L = g.landing;
+  for (let i = 0; i < 140 / DT && !g.over && L.phase !== 'done'; i++) {
+    const inp = L.phase === 'roll' ? { down: g.player.thr > 0, stickY: 0, stickX: 0 } : autopilot(g, {});
+    step(g, inp, DT);
+  }
+  assert.equal(L.phase, 'done', L.result?.why);
+  assert.ok(relOf(L, g.player.pos).along < RUNWAY.len - 150);
 });
 
 test('lăn: giữ giảm ga mà cần lái hơi kéo (điện thoại hơi ngửa) vẫn hạ mũi, phanh và dừng kịp', () => {

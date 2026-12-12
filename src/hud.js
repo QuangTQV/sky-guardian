@@ -1239,8 +1239,8 @@ function drawScene(ctx, g, w, h, k, scene) {
 // ---------- màn hạ cánh ----------
 
 const LAND_HINT = {
-  touch: ['Giữ GA + / GA − để chỉnh ga, bấm CÀNG để thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong hạ mũi, giữ GA − để phanh'],
-  keys: ['Shift tăng ga · F hoặc Ctrl giảm ga · G hoặc Space thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong hạ mũi, giữ GA − để phanh'],
+  touch: ['Giữ GA + / GA − để chỉnh ga, bấm CÀNG để thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong giảm ga hết là tự phanh'],
+  keys: ['Shift tăng ga · F hoặc Ctrl giảm ga · G hoặc Space thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong giảm ga hết là tự phanh'],
 };
 const CARRIER_HINT = 'Tàu sân bay: không nâng mũi lúc chạm, giữ quả cầu cam ngang vạch xanh để móc sợi cáp số 3';
 
@@ -1437,7 +1437,7 @@ function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
   else if (air && vErr > 0.25) warns.push(t('QUÁ NHANH!'));
   if (needGear && G.dist < 1500) warns.push(t('THẢ CÀNG!'));
   if (air && hardSink && agl < 40) warns.push(t('CHÌM QUÁ NHANH, KÉO LÊN!'));
-  if (L.phase === 'roll' && !L.braking) warns.push(t('GIỮ NÚT GIẢM GA ĐỂ PHANH'));
+  if (L.phase === 'roll' && !L.braking) warns.push(t('GIẢM GA HẾT ĐỂ PHANH'));
   else if (L.phase === 'roll' && p.pitch > 1 * DEG && p.speed > L.vApp * 0.5) warns.push(t('HẠ MŨI ĐỂ PHANH ĂN HƠN'));
   if (L.phase === 'bolter' && p.thr < 0.95) warns.push(t('TĂNG GA HẾT!'));
   if (L.phase === 'roll' && chuteTxt && !C && p.speed > L.vApp * 0.4) warns.push(t(keys ? 'BẤM G ĐỂ BUNG DÙ HÃM' : 'BẤM DÙ HÃM ĐỂ BUNG DÙ'));

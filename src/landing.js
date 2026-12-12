@@ -477,11 +477,11 @@ function rollOut(g, L, p, input, dt) {
     if (sy > 0.4 && p.pitch > 0.5 * DEG && p.pitch <= holdMax) p.pitch = Math.min(holdMax, p.pitch + (sy - 0.4) * 4 * DEG * dt);
     else p.pitch = Math.max(0, p.pitch - (input.down ? 6 : 4) * DEG * dt);
     const noseDown = p.pitch < 1 * DEG;
-    // Phanh bánh: giữ nút giảm ga khi đã chạm đất (ga về hết thì phanh hết sức). Chỉ về ga hết mà không phanh thì
-    // máy bay vẫn lăn rất xa vì động cơ phản lực ở mức ga nhỏ nhất vẫn còn lực đẩy. Mũi còn ngóc thì cánh còn nâng,
-    // bánh chính bớt bám đường nên phanh chỉ ăn một nửa.
-    L.braking = !!input.down;
-    const brakeK = input.down ? (p.thr < 0.15 ? 1 : 0.4) : 0;
+    // Phanh bánh khi đã chạm đất: ga về hết là phanh tự động hết sức (không cần giữ nút), đang giữ nút giảm ga thì
+    // phanh luôn (ga còn cao thì phanh nhẹ). Còn để ga thì không phanh: động cơ đẩy máy bay lăn tiếp.
+    // Mũi còn ngóc thì cánh còn nâng, bánh chính bớt bám đường nên phanh chỉ ăn một nửa.
+    L.braking = !!input.down || p.thr < 0.05;
+    const brakeK = !L.braking ? 0 : p.thr < 0.15 ? 1 : 0.4;
     const decel = 9.81 * (AERO.roll + AERO.cdp * q + AERO.aeroBrake * q * Math.sin(p.pitch) / Math.sin(13 * DEG) + brakeK * AERO.brake * (noseDown ? 1 : 0.5) + chuteDrag(g, L, p, q, vRel, dt) - thrustG(L));
     vRel = Math.max(0, vRel - decel * dt);
     // Lái bằng bánh mũi (khi mũi đã hạ) hoặc bằng bánh lái hướng (khi còn nhanh).
