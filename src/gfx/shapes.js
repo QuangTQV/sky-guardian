@@ -286,10 +286,11 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   for (let side = 0; side < 8; side++) {
     const start = side * 5, innerStart = 40 + side, innerEnd = 40 + ((side + 1) % 8);
     for (let i = 0; i < 5; i++) {
-      const a = start + i, b = start + i + 1;
+      // Đỉnh cuối vòng quay về đỉnh 0 (không phải đỉnh 40 của vòng trong): nếu không, đỉnh 0 chỉ thuộc tam giác suy biến, pháp tuyến bằng 0.
+      const a = start + i, b = (start + i + 1) % 40;
       rimIndex.push(innerStart, a, b);
     }
-    rimIndex.push(innerStart, start + 5, innerEnd);
+    rimIndex.push(innerStart, (start + 5) % 40, innerEnd);
   }
   const rim = new THREE.BufferGeometry();
   rim.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
@@ -384,12 +385,13 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const throatIndex = [];
   const throatSteps = 48;
   for (const t of [0.48, 0.535]) {
-    const start = throatPos.length / 3;
     for (let i = 0; i < throatSteps; i++) throatPos.push(...surfacePoint((i / throatSteps) * Math.PI * 2, t, 0.69));
-    for (let i = 0; i < throatSteps; i++) {
-      const a = start + i, b = start + ((i + 1) % throatSteps);
-      throatIndex.push(a, b, start + throatSteps + i, b, start + throatSteps + ((i + 1) % throatSteps), start + throatSteps + i);
-    }
+  }
+  // Chỉ nối vòng đầu với vòng sau. Trước đây vòng sau cũng nối tới một vòng thứ ba không có: chỉ số vượt mảng,
+  // pháp tuyến NaN, GPU điện thoại vẽ thành mảng đen lẫn đốm trắng chói (bloom) ở đuôi V-61.
+  for (let i = 0; i < throatSteps; i++) {
+    const a = i, b = (i + 1) % throatSteps;
+    throatIndex.push(a, b, throatSteps + i, b, throatSteps + b, throatSteps + i);
   }
   const throat = new THREE.BufferGeometry();
   throat.setAttribute('position', new THREE.Float32BufferAttribute(throatPos, 3));
