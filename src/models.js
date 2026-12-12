@@ -818,9 +818,9 @@ const HAILUU_BODY = chined([
   ], -6.1, 1.18);
 const HAILUU_ENGINES = [
   // Bầu động cơ loe thành chụp đuôi phủ quanh gốc vòi phụt, rồi thu gọn đúng đường thoát khí.
-  [[-4.6, 0.46, 0.42, 0.43, -0.38, 4], [-3.5, 0.56, 0.5, 0.52, -0.39, 4],
-    [-1.4, 0.59, 0.55, 0.58, -0.4, 3], [3.8, 0.58, 0.55, 0.58, -0.42, 2.5],
-    [7.0, 0.56, 0.5, 0.52, -0.4, 2.2], [7.8, 0.63, 0.45, 0.47, -0.4, 2.2],
+  [[-4.6, 0.46, 0.42, 0.43, -0.38, 3.3], [-3.5, 0.56, 0.5, 0.52, -0.39, 3.4],
+    [-1.4, 0.59, 0.55, 0.58, -0.4, 3.5], [3.8, 0.58, 0.55, 0.58, -0.42, 3.4],
+    [7.0, 0.56, 0.5, 0.52, -0.4, 3.2], [7.8, 0.63, 0.45, 0.47, -0.4, 3.2],
     [8.28, 0.7708, 0.368, 0.368, -0.4, 4]],
 ];
 const HAILUU_WINGS = [
@@ -867,8 +867,7 @@ const hailuu = () => jet({
       const chord = L(2) - L(1);
       return new THREE.Vector3(x, L(3) + naca(u, L(4)) * chord + lift, L(1) + u * chord);
     };
-    const wingPlate = (coords, surface = wingAt) => {
-      const pts = coords.map(([x, u]) => surface(x, u));
+    const facetedPlate = (pts) => {
       const center = pts.reduce((v, p) => v.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
       const positions = [];
       for (let i = 0; i < pts.length; i++) {
@@ -882,6 +881,7 @@ const hailuu = () => jet({
       geo.computeVertexNormals();
       return geo;
     };
+    const wingPlate = (coords, surface = wingAt) => facetedPlate(coords.map(([x, u]) => surface(x, u)));
     const mirrored = (geo) => {
       if (!geo.index) geo.setIndex(Array.from({ length: geo.attributes.position.count }, (_, i) => i));
       return mirrorX(geo);
@@ -895,6 +895,16 @@ const hailuu = () => jet({
       const L = (k) => a[k] + (b[k] - a[k]) * t;
       const chord = L(2) - L(1);
       return new THREE.Vector3(x, L(3) + naca(u, L(4)) * chord + lift, L(1) + u * chord);
+    };
+    const bodyTop = (x, z, lift = 0.055) => {
+      const [, w, ht, , y = 0, n = 2] = sectionAt(HAILUU_BODY, z);
+      const q = Math.sqrt(Math.max(0.02, 1 - (x / w) ** 2));
+      return new THREE.Vector3(x, y + ht * Math.pow(q, 2 / n) + lift, z);
+    };
+    const engineTop = (localX, z, lift = 0.05) => {
+      const [, w, ht, , y = -0.4, n = 2] = sectionAt(HAILUU_ENGINES[0], z);
+      const q = Math.sqrt(Math.max(0.02, 1 - (localX / w) ** 2));
+      return new THREE.Vector3(1.48 + localX, y + ht * Math.pow(q, 2 / n) + lift, z);
     };
     const bellyY = (x, z) => {
       const sec = sectionAt(HAILUU_BODY, z);
@@ -914,6 +924,24 @@ const hailuu = () => jet({
       [[3.25, 0.16], [3.52, 0.68], [4.52, 0.58], [4.83, 0.22]],
     ];
     for (const sx of [-1, 1]) {
+      // Giáp ngực thành từng mảng lớn trên vai thân, phân cách rõ với lớp sơn nền.
+      const chestPanels = [
+        [[0.36, -3.55], [0.79, -2.82], [0.76, -1.55], [0.42, -0.92]],
+        [[0.4, -0.42], [0.82, 0.32], [0.72, 1.65], [0.34, 2.42]],
+      ];
+      for (const coords of chestPanels) {
+        const plate = facetedPlate(coords.map(([x, z]) => bodyTop(x, z)));
+        P.armor.push(sx < 0 ? mirrorX(plate) : plate);
+        const edge = coords.slice(0, 3).map(([x, z]) => bodyTop(x, z, 0.075));
+        const seam = ribbon(edge, 1, 0.032);
+        P.energy.push(sx < 0 ? mirrored(seam) : seam);
+      }
+      // Các nắp giáp vát trên nóc bầu động cơ chia lớp vỏ tròn thành cụm máy cơ khí.
+      for (const [z0, z1] of [[-2.5, -1.35], [1.35, 2.85], [4.05, 5.2]]) {
+        const coords = [[0.24, z0], [0.52, z0 + 0.38], [0.52, z1 - 0.3], [0.3, z1]];
+        const plate = facetedPlate(coords.map(([x, z]) => engineTop(x, z)));
+        P.armor.push(sx < 0 ? mirrorX(plate) : plate);
+      }
       // Nẹp sáng vát theo mép trước của mỗi vây, nhấn đường quét của cụm đuôi.
       const finAngle = Math.PI / 2 - 0.52;
       const finEdge = [];
