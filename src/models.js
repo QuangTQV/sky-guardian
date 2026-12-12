@@ -802,45 +802,47 @@ const f22 = () => jet({
   nozzles: [{ x: 0.75, y: 0, z: 8.85, len: 0.8, flat: [0.56, 0.34] }],
 });
 
-/** V-61 Hải Lưu (giả tưởng): thân cánh liền không đuôi đứng, cánh diều gãy khúc, cửa hút khí lưng và hai vòi phụt dẹt. */
+/** V-61 Hải Lưu (giả tưởng): thân cánh liền, cánh diều gãy khúc, cửa hút khí vai và đuôi nghiêng kép. */
 const hailuu = () => jet({
   body: chined([
-    [-10.4, 0.02, 0.02, 0.02, 0.02, 1.5], [-9.4, 0.34, 0.27, 0.2, 0.02, 1.5],
-    [-7.6, 0.62, 0.52, 0.35, 0.02, 1.6], [-5.5, 0.82, 0.62, 0.45, 0.02, 1.8],
-    [-3.0, 1.0, 0.67, 0.5, 0.01, 2.0], [0.0, 1.28, 0.68, 0.55, 0, 2.2],
-    [3.6, 1.45, 0.62, 0.54, -0.04, 2.4], [6.8, 1.35, 0.52, 0.47, -0.06, 2.6],
-    [9.4, 1.02, 0.42, 0.38, -0.04, 2.8], [10.2, 0.72, 0.32, 0.3, 0, 3],
-  ], -6.2, 4.5, 1.1),
-  // Hai cửa hút khí lưng khuất khỏi hướng nhìn từ trước; ống dẫn uốn xuống động cơ trong thân.
+    [-10.4, 0.02, 0.02, 0.02, 0, 1.5], [-9.4, 0.32, 0.26, 0.22, 0, 1.5],
+    [-7.6, 0.6, 0.5, 0.36, 0, 1.55], [-5.5, 0.86, 0.64, 0.5, 0, 1.65],
+    [-3.1, 1.18, 0.72, 0.58, 0, 1.8], [-0.2, 1.58, 0.76, 0.64, -0.02, 2],
+    [3.4, 1.72, 0.72, 0.62, -0.04, 2.2], [6.8, 1.42, 0.58, 0.5, -0.05, 2.4],
+    [9.2, 1.02, 0.44, 0.38, -0.02, 2.6], [10.4, 0.56, 0.28, 0.26, 0, 2.8],
+  ], -6.0, 4.6, 1.15),
+  // Hai ống dẫn khí dẹt ôm hai vai thân, miệng hút nằm ngay sau buồng lái.
   pods: [{
-    st: [[-0.6, 0.42, 0.22, 0.18, 0.55, 2.4], [0.8, 0.58, 0.3, 0.28, 0.5, 2.6], [3.8, 0.62, 0.35, 0.32, 0.38, 2.5], [7.4, 0.56, 0.34, 0.3, 0.25, 2.5], [9.8, 0.42, 0.28, 0.26, 0.14, 2.5]],
-    mirror: true, open: true, x: 1.34, seg: 32,
+    st: [[-3.0, 0.31, 0.34, 0.31, 0.14, 2.5], [-2.3, 0.39, 0.38, 0.34, 0.14, 2.5],
+      [0.0, 0.42, 0.34, 0.31, 0.12, 2.5], [4.0, 0.4, 0.31, 0.28, 0.08, 2.5],
+      [7.4, 0.34, 0.27, 0.24, 0.04, 2.5], [9.4, 0.26, 0.22, 0.2, 0.02, 2.5]],
+    mirror: true, open: true, x: 1.48, seg: 40,
   }],
-  canopy: [[-7.8, 0.02, 0.02, 0.02, 0.48], [-7.1, 0.42, 0.43, 0.04, 0.5], [-5.9, 0.49, 0.59, 0.05, 0.52], [-4.6, 0.42, 0.52, 0.05, 0.55], [-3.1, 0.2, 0.24, 0.04, 0.59]],
-  frames: [-7.0],
-  seats: [-5.45],
+  canopy: [[-7.8, 0.02, 0.02, 0.02, 0.48], [-7.1, 0.36, 0.36, 0.04, 0.49], [-6.0, 0.45, 0.52, 0.045, 0.5], [-4.8, 0.42, 0.5, 0.045, 0.52], [-3.6, 0.26, 0.3, 0.04, 0.56]],
+  frames: [-6.95],
+  seats: [-5.65],
   wings: [
-    // Cánh mũi nhỏ giữ điều khiển tốc độ thấp, mép xuôi gãy thành cánh chính kiểu cánh diều.
-    [[1.15, -6.4, -4.55, 0.16, 0.027], [2.75, -5.2, -4.3, 0.22, 0.025]],
-    [[1.35, -4.7, 3.25, -0.13, 0.04], [4.1, -1.5, 4.55, -0.2, 0.036], [7.55, 2.7, 3.95, -0.3, 0.03]],
+    // Cánh liền thân có gốc rộng để tạo thể tích nhiên liệu và khoang vũ khí; đầu cánh thuôn, mép gãy rõ.
+    [[0.82, -4.1, 6.4, -0.12, 0.045], [4.15, -1.9, 5.8, -0.18, 0.038], [7.55, 2.5, 4.8, -0.25, 0.03]],
   ],
-  // Không có đuôi đứng; hai vòi phụt dẹt có thể hướng luồng khí để trợ lực khi thao diễn.
-  nozzles: [{ x: 1.42, y: -0.12, z: 9.45, len: 0.78, flat: [0.62, 0.3] }],
+  // Hai đuôi nghiêng giảm phản xạ ngang, đồng thời cho hướng ổn định khi bay nhanh.
+  fins: [{ sec: [[-0.38, 5.0, 9.4, 0.055], [2.2, 6.6, 9.25, 0.045]], x: 2.05, y: 0.28, cant: 0.42, mirror: true }],
+  // Vòi phụt dẹt, tách vừa đủ để lộ bề mặt titan và luồng phụt khi nhìn từ sau.
+  nozzles: [{ x: 1.28, y: -0.08, z: 9.25, len: 0.72, flat: [0.48, 0.25] }],
+  sensors: [{ kind: 'chin', z: -7.75 }],
   extra(P) {
-    // Cửa quang điện tử đa phổ nằm phẳng trên mũi và hai má thân.
-    P.glass.push(loft([[-8.95, 0.03, 0.02, 0.02, 0.58], [-8.75, 0.16, 0.025, 0.04, 0.59], [-8.42, 0.13, 0.025, 0.04, 0.61], [-8.28, 0.02, 0.015, 0.02, 0.61]], { seg: 16, sub: 2 }));
-    const cheek = loft([[-7.3, 0.14, 0.025, 0.025, 0.31], [-7.05, 0.22, 0.03, 0.03, 0.34], [-6.7, 0.2, 0.03, 0.03, 0.37], [-6.48, 0.08, 0.02, 0.02, 0.38]], { seg: 16, sub: 2 }).translate(0.72, 0, 0);
-    P.glass.push(cheek, mirrorX(cheek));
-    // Nắp khoang vũ khí kín dưới bụng và hai dải bản lề cánh lái trên cánh.
+    // Khe khoang vũ khí chìm dưới bụng, theo mép sắc để không tạo thành các gờ vuông nổi.
     for (const sx of [-1, 1]) {
-      P.dark.push(new THREE.BoxGeometry(0.035, 0.018, 4.6).translate(sx * 0.66, -0.57, 1.65));
-      P.frame.push(new THREE.BoxGeometry(0.028, 0.018, 3.4).translate(sx * 0.72, -0.59, 1.55));
-      P.paint.push(new THREE.BoxGeometry(0.035, 0.025, 2.5).rotateY(-sx * 0.08).translate(sx * 1.15, 0.39, -0.2));
-      // Tấm tản nhiệt và dấu cảm biến nhỏ sát gốc vòi phụt.
-      for (let i = 0; i < 4; i++) P.dark.push(new THREE.BoxGeometry(0.52, 0.018, 0.035).translate(sx * 1.34, 0.25, 6.0 + i * 0.14));
+      P.dark.push(new THREE.BoxGeometry(0.025, 0.014, 4.8).translate(sx * 0.58, -0.635, 1.1));
+      P.frame.push(new THREE.BoxGeometry(0.02, 0.014, 3.5).translate(sx * 0.64, -0.648, 1.0));
+      // Các khe thoát khí mỏng, đặt trên vai động cơ và cùng chiều luồng khí.
+      for (let i = 0; i < 3; i++) P.dark.push(new THREE.BoxGeometry(0.34, 0.012, 0.025).translate(sx * 1.48, 0.455, 5.8 + i * 0.13));
     }
-    // Dải điện môi trên sống lưng: chi tiết phẳng, không có phù hiệu hay số hiệu đơn vị.
-    P.frame.push(new THREE.BoxGeometry(0.1, 0.025, 2.3).translate(0, 0.71, 1.7));
+    // Hai cảm biến nhìn ngang được phân bố sát vai, không nhô khỏi bề mặt tàng hình.
+    for (const sx of [-1, 1]) {
+      const pane = loft([[-7.25, 0.02, 0.025, 0.025, 0.28], [-7.05, 0.09, 0.03, 0.03, 0.31], [-6.78, 0.11, 0.03, 0.03, 0.33], [-6.58, 0.025, 0.02, 0.02, 0.34]], { seg: 16, sub: 2 });
+      P.glass.push(pane.translate(sx * 0.77, 0, 0));
+    }
   },
 });
 
