@@ -845,7 +845,7 @@ const hailuu = () => jet({
   body: HAILUU_BODY,
   pods: [{ st: HAILUU_ENGINES[0], mirror: true, open: true, capEnd: false, x: 1.4, seg: 40, mat: 'paint' }],
   canopy: [[-8.55, 0.02, 0.02, 0.02, 0.48], [-7.8, 0.31, 0.32, 0.035, 0.49], [-6.7, 0.42, 0.48, 0.04, 0.52], [-5.35, 0.39, 0.45, 0.04, 0.55], [-4.35, 0.2, 0.23, 0.03, 0.57]],
-  frames: [-7.8], seats: [-6.3],
+  frames: [-7.8, -5.35], seats: [-6.3],
   wings: [...HAILUU_WINGS, HAILUU_TAIL],
   fins: [{ sec: HAILUU_FIN, x: 1.68, y: 0.0, cant: 0.4, mirror: true }],
   nozzles: [{ x: 1.4, y: -0.35, z: 8.55, len: 1.35, poly: [0.86, 0.42], integrated: true }],
@@ -879,6 +879,28 @@ const hailuu = () => jet({
       const bay = [[0.32, -1.2], [0.7, -0.7], [0.72, 2.8], [0.48, 3.55], [0.32, 2.9], [0.32, -1.2]];
       P.dark.push(ribbon(bay.map(([x, z]) => new THREE.Vector3(sx * x, belly(x, z), z)), -1, 0.028));
 
+      if (sx > 0) {
+      // Viền titan mảnh quanh cửa hút, gioăng tối bên trong và đầu bu lông đều quanh miệng.
+      const [iz, iw, iht, ihb, iy = -0.35, inx = 3.3] = HAILUU_ENGINES[0][0];
+      const lip = loft([
+        [iz - 0.065, iw * 1.005, iht * 1.005, ihb * 1.005, iy, inx],
+        [iz - 0.018, iw * 1.075, iht * 1.075, ihb * 1.075, iy, inx],
+        [iz + 0.045, iw * 1.015, iht * 1.015, ihb * 1.015, iy, inx],
+      ], { seg: 40, sub: 1, capStart: false, capEnd: false }).translate(1.4, 0, 0);
+      P.armor.push(lip, mirrorX(lip));
+      const gasket = loft([
+        [iz + 0.048, iw * 0.99, iht * 0.99, ihb * 0.99, iy, inx],
+        [iz + 0.075, iw * 0.99, iht * 0.99, ihb * 0.99, iy, inx],
+      ], { seg: 40, sub: 1, capStart: false, capEnd: false }).translate(1.4, 0, 0);
+      P.dark.push(gasket, mirrorX(gasket));
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+        const bx = Math.sign(c) * Math.pow(Math.abs(c), 2 / inx) * iw * 1.045;
+        const by = iy + Math.sign(s) * Math.pow(Math.abs(s), 2 / inx) * iht * 1.045;
+        const bolt = new THREE.CylinderGeometry(0.018, 0.018, 0.016, 6).rotateX(Math.PI / 2).translate(1.4 + bx, by, iz - 0.02);
+        P.armor.push(bolt, mirrorX(bolt));
+      }
+
       // Tấm giáp gốc cánh lớn, chia cánh xuôi thành các lớp khí động học rõ ràng.
       for (const panel of [
         [[2.0, 0.12], [2.25, 0.78], [3.2, 0.68], [3.55, 0.18]],
@@ -894,6 +916,27 @@ const hailuu = () => jet({
         const seam = ribbon(edge.slice(0, 3), 1, 0.03);
         P.energy.push(seam, mirrored(seam));
       }
+      // Đường ghép tấm mảnh trên cánh và đuôi, nằm trước bản lề để không trôi khi cánh lái chuyển động.
+      for (const u of [0.22, 0.56]) {
+        const pts = [];
+        for (let i = 0; i <= 10; i++) pts.push(wingTop(1.35 + i * 0.39, u, 0.012));
+        const seam = ribbon(pts, 1, 0.012);
+        P.seam.push(seam, mirrored(seam));
+      }
+      for (const x of [2.55, 4.45]) {
+        const pts = [];
+        for (let i = 0; i <= 6; i++) pts.push(wingTop(x, 0.18 + i * 0.07, 0.012));
+        const seam = ribbon(pts, 1, 0.012);
+        P.seam.push(seam, mirrored(seam));
+      }
+      // Chốt lục giác nhỏ trên các mảng giáp vai, chỉ nằm ở phần cánh cố định.
+      for (const [x, u] of [[2.2, 0.3], [2.8, 0.34], [3.95, 0.28], [4.65, 0.32]]) {
+        const p = wingTop(x, u, 0.073);
+        P.armor.push(new THREE.CylinderGeometry(0.025, 0.025, 0.012, 6).translate(p.x, p.y, p.z));
+        const m = wingTop(-x, u, 0.073);
+        P.armor.push(new THREE.CylinderGeometry(0.025, 0.025, 0.012, 6).translate(m.x, m.y, m.z));
+      }
+      }
 
       // Giáp nóc hai động cơ, khe làm mát và dải dẫn sáng kéo thẳng vào vòi phụt.
       const engine = HAILUU_ENGINES[0];
@@ -908,6 +951,7 @@ const hailuu = () => jet({
         flow.push(new THREE.Vector3(sx * 1.4, y + h + 0.022, z));
       }
       P.energy.push(ribbon(flow, 1, 0.035));
+      if (sx > 0) {
       // Vạch sáng mảnh trên mép cánh đuôi, chạy về đúng tâm chụp xả.
       const tail = [];
       for (let i = 0; i <= 8; i++) {
@@ -927,6 +971,7 @@ const hailuu = () => jet({
         for (let i = 0; i < pts.length; i++) pos.push(c.x, c.y, c.z, pts[i].x, pts[i].y, pts[i].z, pts[(i + 1) % pts.length].x, pts[(i + 1) % pts.length].y, pts[(i + 1) % pts.length].z);
         g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
         P.armor.push(g, mirrored(g));
+      }
       }
     }
     // Cảm biến hồng ngoại trên sống lưng và hai cửa quang học ở má mũi.
