@@ -247,6 +247,10 @@ function jet(spec) {
         : n.flat ? flatNozzle(x, n.y, n.z, n.flat[0], n.flat[1], n.len) : roundNozzle(x, n.y, n.z, n.r, n.len, n.petals ?? 16);
       (n.integrated && n.poly ? P.paint : P.nozzle).push(parts.shell);
       if (parts.rim) (n.integrated ? P.paint : P.nozzle).push(parts.rim);
+      if (parts.petals) P.nozzle.push(parts.petals);
+      if (parts.bands) P.nozzle.push(parts.bands);
+      if (parts.throat) P.nozzle.push(parts.throat);
+      if (parts.seams) P.dark.push(parts.seams);
       P.inner.push(parts.inner);
       if (!n.flat && !n.poly) {
         // vòng giữ lửa buồng đốt tăng lực và nón đuôi tua-bin ở đáy lòng ống phụt

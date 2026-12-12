@@ -299,7 +299,92 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const rimColors = new Float32Array(rimPos.length);
   for (let i = 0; i < rimColors.length; i += 3) rimColors.set([rimColor.r, rimColor.g, rimColor.b], i);
   rim.setAttribute('color', new THREE.BufferAttribute(rimColors, 3));
-  return { shell: faceted, inner, rim };
+
+  // Tám tấm chỉnh phụt riêng: để khe tối giữa từng tấm và mép sau răng cưa có chủ ý.
+  const profile = (t) => {
+    const s = t < 0.22 ? t / 0.22 : t < 0.68 ? 1 : 1 - (t - 0.68) * 0.025;
+    return [w * (0.94 + 0.06 * s), h * (0.92 + 0.08 * s)];
+  };
+  const surfacePoint = (angle, t, scale = 1) => {
+    const [rw, rh] = profile(t);
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const serration = t > 0.96 ? 0.035 * Math.cos(angle * 4) : 0;
+    return [x + Math.sign(c) * Math.pow(Math.abs(c), 0.5) * rw * scale,
+      y + Math.sign(s) * Math.pow(Math.abs(s), 0.5) * rh * scale,
+      z + len * t + serration];
+  };
+  const petalPos = [];
+  const angles = [0.12, 0.38, 0.66, 0.94];
+  for (let i = 0; i < 8; i++) {
+    const a0 = (i / 8) * Math.PI * 2 + 0.025;
+    const a1 = ((i + 1) / 8) * Math.PI * 2 - 0.025;
+    for (let row = 0; row < angles.length - 1; row++) {
+      const t0 = angles[row], t1 = angles[row + 1] + (row === angles.length - 2 ? (i % 2 ? -0.035 : 0.035) : 0);
+      const p00 = surfacePoint(a0, t0, 1.012), p01 = surfacePoint(a1, t0, 1.012);
+      const p10 = surfacePoint(a0, t1, 1.012), p11 = surfacePoint(a1, t1, 1.012);
+      petalPos.push(...p00, ...p10, ...p01, ...p01, ...p10, ...p11);
+    }
+  }
+  const petals = new THREE.BufferGeometry();
+  petals.setAttribute('position', new THREE.Float32BufferAttribute(petalPos, 3));
+  petals.computeVertexNormals();
+  heatTint(petals, z, z + len, integrated ? '#c2c8ca' : '#687179');
+
+  // Hai vòng đai giữ cánh phụt và các gân hướng tâm chia đều quanh vành.
+  const bandPos = [];
+  const bandIndex = [];
+  for (const t of [0.16, 0.22, 0.84, 0.9]) {
+    const start = bandPos.length / 3;
+    const count = 64;
+    for (const dt of [-0.012, 0.012]) {
+      for (let i = 0; i < count; i++) bandPos.push(...surfacePoint((i / count) * Math.PI * 2, t + dt, 1.025));
+    }
+    for (let i = 0; i < count; i++) {
+      const a = start + i, b = start + ((i + 1) % count), c = start + count + i, d = start + count + ((i + 1) % count);
+      bandIndex.push(a, b, c, b, d, c);
+    }
+  }
+  const bands = new THREE.BufferGeometry();
+  bands.setAttribute('position', new THREE.Float32BufferAttribute(bandPos, 3));
+  bands.setIndex(bandIndex);
+  bands.computeVertexNormals();
+  heatTint(bands, z, z + len, integrated ? '#b8c0c4' : '#59636b');
+
+  // Vòng giữ lửa nằm sâu trong họng, tạo lớp chiều sâu kim loại khi nhìn vào miệng xả.
+  const throatPos = [];
+  const throatIndex = [];
+  const throatSteps = 48;
+  for (const t of [0.48, 0.535]) {
+    const start = throatPos.length / 3;
+    for (let i = 0; i < throatSteps; i++) throatPos.push(...surfacePoint((i / throatSteps) * Math.PI * 2, t, 0.69));
+    for (let i = 0; i < throatSteps; i++) {
+      const a = start + i, b = start + ((i + 1) % throatSteps);
+      throatIndex.push(a, b, start + throatSteps + i, b, start + throatSteps + ((i + 1) % throatSteps), start + throatSteps + i);
+    }
+  }
+  const throat = new THREE.BufferGeometry();
+  throat.setAttribute('position', new THREE.Float32BufferAttribute(throatPos, 3));
+  throat.setIndex(throatIndex);
+  throat.computeVertexNormals();
+  heatTint(throat, z, z + len, integrated ? '#7f8588' : '#50575d');
+
+  // Rãnh tối ở mép tám cánh làm lộ đường ghép cơ khí, không chỉ là một ống bát giác trơn.
+  const seamPos = [];
+  const seamRows = [0.18, 0.34, 0.52, 0.7, 0.86, 0.96];
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    for (let j = 0; j < seamRows.length - 1; j++) {
+      const a = surfacePoint(angle - 0.009, seamRows[j], 1.026);
+      const b = surfacePoint(angle + 0.009, seamRows[j], 1.026);
+      const c = surfacePoint(angle - 0.009, seamRows[j + 1], 1.026);
+      const d = surfacePoint(angle + 0.009, seamRows[j + 1], 1.026);
+      seamPos.push(...a, ...c, ...b, ...b, ...c, ...d);
+    }
+  }
+  const seams = new THREE.BufferGeometry();
+  seams.setAttribute('position', new THREE.Float32BufferAttribute(seamPos, 3));
+  seams.computeVertexNormals();
+  return { shell: faceted, inner, rim, petals, bands, seams, throat };
 }
 
 /** Tô màu theo đỉnh cho kim loại nóng: titan xám → nâu đồng → xanh tím ở miệng. */
