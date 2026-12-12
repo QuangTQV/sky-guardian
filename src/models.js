@@ -829,6 +829,11 @@ const HAILUU_WINGS = [
     [2.45, -1.95, 1.35, -0.19, 0.049], [3.65, -0.15, 3.0, -0.23, 0.045],
     [4.9, 1.45, 4.35, -0.27, 0.037], [5.2, 2.05, 4.75, -0.29, 0.031]],
 ];
+const HAILUU_TAIL = [
+  // Cánh lái ngang bắt đầu trên bầu phụt, nở thành vai đuôi rồi thu nhọn về mép sau.
+  [1.56, 7.05, 8.82, 0.035, 0.06], [2.35, 7.65, 9.2, 0.0, 0.05], [3.25, 8.28, 9.53, -0.05, 0.035],
+];
+const HAILUU_FIN = [[-0.7, 5.25, 8.45, 0.065], [0.55, 5.65, 9.1, 0.055], [1.8, 6.3, 9.52, 0.04], [2.85, 7.15, 9.65, 0.026]];
 
 /** V-61 Hải Lưu: tiêm kích tàng hình hai động cơ, cánh xuôi và đuôi nghiêng kép. */
 const hailuu = () => jet({
@@ -839,10 +844,9 @@ const hailuu = () => jet({
   seats: [-5.8],
   wings: [
     ...HAILUU_WINGS,
-    // Đuôi ngang cắm vào mép ngoài chụp động cơ rồi vuốt ra sau, không để hở khe ở gốc.
-    [[1.84, 7.05, 8.7, -0.015, 0.05], [2.65, 7.55, 9.12, -0.055, 0.043], [3.38, 8.15, 9.5, -0.1, 0.034]],
+    HAILUU_TAIL,
   ],
-  fins: [{ sec: [[-0.82, 4.95, 8.85, 0.05], [2.8, 6.8, 9.62, 0.04]], x: 1.78, y: -0.02, cant: 0.38, mirror: true }],
+  fins: [{ sec: HAILUU_FIN, x: 1.78, y: 0.02, cant: 0.52, mirror: true }],
   // Vòi phụt bát giác dẹt khổ lớn kiểu F-22, bè rộng gần hết bầu động cơ.
   nozzles: [{ x: 1.48, y: -0.4, z: 8.28, len: 1.55, poly: [0.82, 0.4], integrated: true }],
   sensors: [{ kind: 'chin', z: -8.0 }],
@@ -857,8 +861,8 @@ const hailuu = () => jet({
       const chord = L(2) - L(1);
       return new THREE.Vector3(x, L(3) + naca(u, L(4)) * chord + lift, L(1) + u * chord);
     };
-    const wingPlate = (coords) => {
-      const pts = coords.map(([x, u]) => wingAt(x, u));
+    const wingPlate = (coords, surface = wingAt) => {
+      const pts = coords.map(([x, u]) => surface(x, u));
       const center = pts.reduce((v, p) => v.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
       const positions = [];
       for (let i = 0; i < pts.length; i++) {
@@ -875,6 +879,16 @@ const hailuu = () => jet({
     const mirrored = (geo) => {
       if (!geo.index) geo.setIndex(Array.from({ length: geo.attributes.position.count }, (_, i) => i));
       return mirrorX(geo);
+    };
+    const tailAt = (x, u, lift = 0.05) => {
+      const w = HAILUU_TAIL;
+      let i = 0;
+      while (i < w.length - 2 && x > w[i + 1][0]) i++;
+      const a = w[i], b = w[i + 1];
+      const t = THREE.MathUtils.clamp((x - a[0]) / (b[0] - a[0]), 0, 1);
+      const L = (k) => a[k] + (b[k] - a[k]) * t;
+      const chord = L(2) - L(1);
+      return new THREE.Vector3(x, L(3) + naca(u, L(4)) * chord + lift, L(1) + u * chord);
     };
     const bellyY = (x, z) => {
       const sec = sectionAt(HAILUU_BODY, z);
@@ -894,6 +908,30 @@ const hailuu = () => jet({
       [[3.25, 0.16], [3.52, 0.68], [4.52, 0.58], [4.83, 0.22]],
     ];
     for (const sx of [-1, 1]) {
+      // Nẹp sáng vát theo mép trước của mỗi vây, nhấn đường quét của cụm đuôi.
+      const finAngle = Math.PI / 2 - 0.52;
+      const finEdge = [];
+      for (let i = 0; i <= 8; i++) {
+        const h = 0.12 + i * 0.32;
+        const sec = sectionAt(HAILUU_FIN, h);
+        const [, le, te, thick] = sec;
+        const chord = te - le;
+        const u = 0.12;
+        const ny = naca(u, thick) * chord + 0.025;
+        finEdge.push(new THREE.Vector3(1.78 + h * Math.cos(finAngle) - ny * Math.sin(finAngle), 0.02 + h * Math.sin(finAngle) + ny * Math.cos(finAngle), le + u * chord));
+      }
+      const finGlow = ribbon(finEdge, 1, 0.035);
+      P.energy.push(sx < 0 ? mirrored(finGlow) : finGlow);
+      // Viền năng lượng chạy liên tục từ vai động cơ ra cánh đuôi.
+      const tailEdge = [];
+      for (let i = 0; i <= 8; i++) tailEdge.push(tailAt(1.62 + i * 0.19, 0.08, 0.07));
+      const tailGlow = ribbon(tailEdge, 1, 0.04);
+      P.energy.push(sx < 0 ? mirrored(tailGlow) : tailGlow);
+      // Tấm vai bọc gốc cánh đuôi, nằm ngay trên chụp động cơ để hai phần thành một cụm.
+      const shoulder = wingPlate([[1.66, 0.12], [1.82, 0.76], [2.28, 0.65], [2.58, 0.18]], tailAt);
+      P.armor.push(sx < 0 ? mirrorX(shoulder) : shoulder);
+      const shoulderGlow = ribbon([[1.72, 0.19], [1.8, 0.5], [1.86, 0.74]].map(([x, u]) => tailAt(x, u, 0.075)), 1, 0.035);
+      P.energy.push(sx < 0 ? mirrored(shoulderGlow) : shoulderGlow);
       for (const coords of armorPanels) {
         const plate = wingPlate(coords);
         P.armor.push(sx < 0 ? mirrorX(plate) : plate);
