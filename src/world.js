@@ -550,7 +550,7 @@ export function createWorld(canvas) {
     if (e.ship) return Mo.shipModel(e.type);
     if (e.kind === 'cruise') return Mo.cruiseModel();
     const m = Mo.aircraftModel(e.type, '#888', true);
-    addFlames(m, enemyFlame);
+    m.userData.flames = addFlames(m, enemyFlame);
     sharpenTextures(m);
     return m;
   };
@@ -567,6 +567,74 @@ export function createWorld(canvas) {
   // Tên lửa đạn đạo vừa rời bệ: bốc thẳng đứng, tăng tốc, nghiêng dần về phía căn cứ (quay theo trọng lực),
   // kéo vệt lửa sáng và cột khói trắng dày. Chỉ là hình ảnh; trúng căn cứ do ops.js tính giờ.
   const rockets = [];
+  // Máy bay bị hạ không biến mất: thân xác giữ quán tính, mất lực nâng nên cắm dần xuống theo trọng lực,
+  // lực cản khung vỡ hãm tốc độ ngang (cận tốc rơi ~70 m/s), cánh mất cân bằng nên lăn xoáy ốc.
+  // Động cơ tắt, lửa cháy và khói đen dày kéo thành vệt; chạm biển tung cột nước, chạm đất nổ bùng.
+  const WRECK = { g: 9.8, drag: 0.14, life: 26, roll: [1.2, 3.4] };
+  const falling = [];
+  function addWreck(o, e) {
+    for (const fl of o.userData.flames ?? []) {
+      fl.f.visible = false;
+      fl.glow.visible = false;
+    }
+    const f = fwdOf(e);
+    const sp = Math.max(60, e.speed ?? 150);
+    const big = (e.size ?? 12) > 20 || e.kind === 'bomber' || e.boss;
+    falling.push({
+      o, big,
+      x: e.pos.x, y: e.pos.y, z: e.pos.z,
+      vx: f.x * sp + (rnd() - 0.5) * 12, vy: f.y * sp - 4, vz: f.z * sp + (rnd() - 0.5) * 12,
+      roll: -(e.bank ?? 0), // máy bay lớn lăn chậm, máy bay nhỏ xoáy nhanh
+      rollV: (rnd() < 0.5 ? -1 : 1) * (big ? 0.35 : WRECK.roll[0] + rnd() * (WRECK.roll[1] - WRECK.roll[0])),
+      yaw: e.yaw, t: 0,
+    });
+  }
+  function wreckFx(dt) {
+    for (let i = falling.length - 1; i >= 0; i--) {
+      const w = falling[i];
+      w.t += dt;
+      const d = Math.exp(-WRECK.drag * dt);
+      w.vx *= d;
+      w.vz *= d;
+      w.vy = w.vy * d - WRECK.g * dt;
+      w.x += w.vx * dt;
+      w.y += w.vy * dt;
+      w.z += w.vz * dt;
+      w.roll += w.rollV * dt;
+      w.rollV *= 1 + dt * 0.15; // xoáy nhanh dần khi tốc độ rơi tăng
+      const h = Math.hypot(w.vx, w.vz);
+      if (h > 1) w.yaw = Math.atan2(w.vx, -w.vz);
+      w.o.position.set(w.x, w.y, w.z);
+      w.o.rotation.set(Math.atan2(w.vy, h), -w.yaw, w.roll, 'YXZ');
+      // lửa nhiều nhất lúc mới trúng, khói đen đặc kéo vệt dài (máy bay lớn khói to hơn)
+      const k = w.big ? 2 : 1;
+      if (rnd() < dt * 40) fire.emit({ x: w.x, y: w.y, z: w.z, vx: w.vx * 0.3, vy: w.vy * 0.3, vz: w.vz * 0.3, drag: 3, life: 0.35, size: 4 * k, grow: 10 * k, fire: true, heat: 1.4, alpha: 0.85 });
+      if (rnd() < dt * 32) smoke.emit({ x: w.x + (rnd() - 0.5) * 2, y: w.y, z: w.z + (rnd() - 0.5) * 2, vx: (rnd() - 0.5) * 2, vy: 1 + rnd(), vz: (rnd() - 0.5) * 2, drag: 0.6, life: 7 + rnd() * 4, size: 4 * k, grow: 7 * k, color: rnd() < 0.7 ? DARK_SMOKE : SMOKE, alpha: 0.8 });
+      const ground = groundHeight(w.x, w.z);
+      const sea = ground <= 0.5;
+      const floor = sea ? swellAt(w.x, w.z, time).h : ground;
+      if (w.y <= floor + 1 || w.t > WRECK.life) {
+        if (w.y <= floor + 1) {
+          if (sea) splashFx(w.x, floor, w.z, k);
+          else fx({ type: 'explode', pos: { x: w.x, y: floor + 2, z: w.z }, big: w.big, ground: true });
+        }
+        scene.remove(w.o);
+        falling.splice(i, 1);
+      }
+    }
+  }
+  // Xác rơi xuống biển: cột nước trắng phụt cao rồi đổ xuống, vòng bọt loang trên mặt nước.
+  function splashFx(x, y, z, k) {
+    for (let i = 0; i < 18 * k; i++) {
+      const a = rnd() * Math.PI * 2;
+      const s = (2 + rnd() * 6) * k;
+      smoke.emit({ x: x + Math.sin(a) * 2, y: y + 1, z: z + Math.cos(a) * 2, vx: Math.sin(a) * s, vy: (18 + rnd() * 22) * Math.sqrt(k), vz: Math.cos(a) * s, gravity: 14, drag: 0.5, life: 3 + rnd() * 1.5, size: (4 + rnd() * 4) * k, grow: 9 * k, color: FOAM, alpha: 0.75 });
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      smoke.emit({ x, y: y + 0.5, z, vx: Math.sin(a) * 9 * k, vy: 0.3, vz: Math.cos(a) * 9 * k, drag: 0.8, life: 6 + rnd() * 2, size: 5 * k, grow: 6 * k, color: FOAM, alpha: 0.5 });
+    }
+  }
   function rocketFx(dt) {
     for (let i = rockets.length - 1; i >= 0; i--) {
       const r = rockets[i];
@@ -1186,6 +1254,8 @@ export function createWorld(canvas) {
       delayed.length = 0;
       for (const t of trails) t.clear();
       rockets.length = 0;
+      for (const w of falling) scene.remove(w.o);
+      falling.length = 0;
       // trận ở bản đồ khác bản đồ đang dựng: dựng lại đất liền trước
       if (g.map && g.map !== landMap) setMap(g.map);
       city.reset();
@@ -1236,6 +1306,7 @@ export function createWorld(canvas) {
     sync(g.enemies, makeEnemy, (o, e) => (e.ground ? placeGround(o, e, g.t) : e.ship ? floatShip(o, e, 0) : placePlane(o, e, g.t)), alive);
     shipFx(g, dt);
     rocketFx(dt);
+    wreckFx(dt);
     battleFx(g, dt);
     // Đồng đội: sơn phe ta, có lửa động cơ.
     sync(g.allies, (a) => {
@@ -1300,8 +1371,10 @@ export function createWorld(canvas) {
     }, alive);
     for (const [k, o] of objects) {
       if (!alive.has(k)) {
-        scene.remove(o);
         objects.delete(k);
+        // máy bay vừa bị bắn hạ (không phải bay thoát) thì để xác rơi tiếp
+        if (k.hp <= 0 && !k.gone && k.yaw != null && !k.ground && !k.ship && k.kind !== 'cruise' && falling.length < 12) addWreck(o, k);
+        else scene.remove(o);
       }
     }
 
@@ -1840,6 +1913,8 @@ export function createWorld(canvas) {
     if (current) {
       for (const o of objects.values()) scene.remove(o);
       objects.clear();
+      for (const w of falling) scene.remove(w.o);
+      falling.length = 0;
       current = null;
     }
     setPreset('noon');

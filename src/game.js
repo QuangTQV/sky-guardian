@@ -230,6 +230,7 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
     hitMarkT: -9,
     killT: -9,
     killMult: 1,
+    killFeats: [],
     overReason: null,
     /** Cảnh dàn dựng đang chạy (F-35B cất/hạ cánh thẳng đứng): { kind, t, skip }. */
     cine: null,
@@ -760,6 +761,29 @@ function enemyManeuver(g, e, id) {
   return true;
 }
 
+// Chiến công khi hạ máy bay: thưởng điểm và hiện dưới chữ HẠ GỤC, để mỗi pha hạ có cái riêng đáng nhớ.
+export const FEATS = {
+  headOn: { pts: 250, dot: -0.8, r: 900 }, // đối đầu bằng pháo: hai mũi hướng vào nhau
+  close: { pts: 150, r: 160 }, // áp sát bằng pháo
+  long: { pts: 200, r: 2600 }, // tên lửa tầm xa
+  low: { pts: 150, agl: 120 }, // bay sát đất / mặt biển
+  clutch: { pts: 200, hp: 0.25 }, // máu dưới 25%
+  first: { pts: 100 }, // hạ đầu tiên của trận
+};
+export function featsOf(g, e, by) {
+  if (e.ground || e.ship || by.startsWith('ally')) return [];
+  const p = g.player;
+  const d = dist(p.pos, e.pos);
+  const out = [];
+  if (by === 'gun' && e.yaw != null && d < FEATS.headOn.r && dot(fwdOf(p), fwdOf(e)) < FEATS.headOn.dot) out.push({ id: 'headOn', pts: FEATS.headOn.pts });
+  else if (by === 'gun' && d < FEATS.close.r) out.push({ id: 'close', pts: FEATS.close.pts });
+  if (by === 'missile' && d > FEATS.long.r) out.push({ id: 'long', pts: FEATS.long.pts });
+  if (p.pos.y - Math.max(0, groundHeight(p.pos.x, p.pos.z)) < FEATS.low.agl) out.push({ id: 'low', pts: FEATS.low.pts });
+  if (p.hp > 0 && p.hp < p.maxHp * FEATS.clutch.hp) out.push({ id: 'clutch', pts: FEATS.clutch.pts });
+  if (g.kills === 0) out.push({ id: 'first', pts: FEATS.first.pts });
+  return out;
+}
+
 function enemyScore(e) {
   if (e.score) return e.score;
   if (e.ace) return ACE.score;
@@ -813,6 +837,9 @@ function damageEnemy(g, e, amount, by) {
   const mult = Math.min(5, s.n);
   if (s.n >= 3 && s.n <= 5) radio(g, CMD, pick(g, LINES.streak));
   if (by === 'gun') bonusCount(g, 'gun');
+  const feats = featsOf(g, e, by);
+  g.killFeats = feats;
+  for (const f of feats) g.score += f.pts;
   const ty = g.tally;
   ty[by === 'gun' ? 'gun' : 'missile'] += 1;
   if (g.player.pos.y < 200) ty.low += 1;
@@ -832,7 +859,7 @@ function damageEnemy(g, e, amount, by) {
   g.events.push({ type: 'explode', pos: { ...e.pos }, big: e.kind !== 'drone', by });
   const last = g.enemies.every((o) => o === e || o.hp <= 0 || o.gone);
   // Chậm thời gian một chút cho những pha đáng xem: hạ bằng tên lửa, hạ trùm, hạ chiếc cuối của đợt.
-  g.events.push({ type: 'kill', by, mult, ace: !!e.ace, slow: by === 'missile' || e.ace || e.boss || last, pos: { ...e.pos }, boss: !!(e.boss || e.ship), size: e.size ?? 12 });
+  g.events.push({ type: 'kill', by, mult, ace: !!e.ace, slow: by === 'missile' || e.ace || e.boss || last, pos: { ...e.pos }, boss: !!(e.boss || e.ship), size: e.size ?? 12, feats: feats.length });
   if (e.ace) toast(g, 'Đã hạ át chủ bài "{callsign}"!', 'good', { callsign: e.callsign });
   if (e.kind === 'carrier') {
     toast(g, 'Tàu sân bay địch đang chìm!', 'good');

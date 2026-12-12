@@ -10,6 +10,15 @@ import { guidance } from './landing.js';
 import { clockTo, objectives } from './objectives.js';
 import { hudStyle, hudUnits, machOf } from './hudstyle.js';
 
+const FEAT_NAMES = {
+  headOn: 'ĐỐI ĐẦU',
+  close: 'ÁP SÁT',
+  long: 'TẦM XA',
+  low: 'TẦM THẤP',
+  clutch: 'THOÁT HIỂM',
+  first: 'MỞ MÀN',
+};
+
 const GREEN = '#7dffb4';
 const RED = '#ff4d4d';
 const GOLD = '#ffd54a';
@@ -111,6 +120,26 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
     ctx.font = `900 ${22 * k * pop}px ${FONT}`;
     ctx.fillStyle = g.killMult > 1 ? GOLD : '#fff';
     ctx.fillText(g.killMult > 1 ? `${t('HẠ GỤC')} x${g.killMult}` : t('HẠ GỤC'), aim.x, aim.y + 48 * k);
+    ctx.globalAlpha = 1;
+  }
+  // Chiến công kèm theo (đối đầu, áp sát, tầm thấp…): từng dòng trượt vào lần lượt, ở lâu hơn chữ HẠ GỤC.
+  const feats = g.killFeats ?? [];
+  if (ka < 2.4 && feats.length) {
+    ctx.textAlign = 'center';
+    ctx.font = `800 ${13 * k}px ${FONT}`;
+    feats.forEach((f, i) => {
+      const a = ka - 0.12 - i * 0.14;
+      if (a < 0) return;
+      ctx.globalAlpha = Math.min(1, a * 6, (2.4 - ka) * 2.5);
+      const y = aim.y + (70 + i * 18) * k;
+      const x = aim.x + Math.max(0, 0.12 - a) * 300 * k;
+      const text = `${t(FEAT_NAMES[f.id])}  +${f.pts}`;
+      ctx.lineWidth = 3 * k;
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = GOLD;
+      ctx.fillText(text, x, y);
+    });
     ctx.globalAlpha = 1;
   }
 

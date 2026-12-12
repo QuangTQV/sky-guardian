@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA_R, BONUS, MISSION_CYCLE, PERKS, RESUPPLY, choosePerk, continueRun, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec } from '../src/game.js';
+import { ARENA_R, BONUS, FEATS, MISSION_CYCLE, PERKS, RESUPPLY, choosePerk, continueRun, createGame, fwdOf, slotPos, spawnEnemy, step, waveSpec, featsOf, applyDamage } from '../src/game.js';
 import { AIRCRAFT, AIRCRAFT_ORDER } from '../src/aircraft.js';
 import { DEG, add, forwardOf, scale, v3, wrapAngle, yawPitchOf, rotateToward, angleBetween } from '../src/math.js';
 
@@ -883,4 +883,25 @@ test('thua rồi bấm chơi tiếp: hồi sinh đầy máu, đầy tên lửa, 
   const l = createGame({ mode: 'landing', level: 0 });
   l.over = true;
   assert.equal(continueRun(l), false);
+});
+
+test('chiến công khi hạ: đối đầu bằng pháo, tầm xa bằng tên lửa, thoát hiểm, mở màn được cộng điểm', () => {
+  const g = quietGame();
+  const p = g.player;
+  const e = enemyAhead(g, 500, 'fighter', { yaw: p.yaw + Math.PI });
+  const ids = featsOf(g, e, 'gun').map((f) => f.id);
+  assert.ok(ids.includes('headOn') && ids.includes('first'), ids.join());
+  g.kills = 3;
+  const far = enemyAhead(g, 3000, 'fighter');
+  assert.deepEqual(featsOf(g, far, 'missile').map((f) => f.id), ['long']);
+  p.hp = p.maxHp * 0.1;
+  assert.ok(featsOf(g, far, 'missile').some((f) => f.id === 'clutch'));
+  // điểm thưởng vào tổng điểm và hiện trên HUD
+  g.kills = 0;
+  p.hp = p.maxHp;
+  const before = g.score;
+  applyDamage(g, e, 1e6, 'gun');
+  assert.ok(g.killFeats.length >= 2);
+  assert.ok(g.score - before >= FEATS.headOn.pts + FEATS.first.pts);
+  assert.deepEqual(featsOf(g, e, 'allyGun'), []);
 });

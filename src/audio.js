@@ -431,6 +431,8 @@ export function createAudio() {
     kill(e) {
       const base = 660 * (1 + Math.min(4, (e.mult ?? 1) - 1) * 0.12);
       [base, base * 1.5].forEach((f, i) => tone(f, { dur: 0.12, vol: 0.1, type: 'triangle', at: 0.15 + i * 0.08 }));
+      // mỗi chiến công kèm theo một tiếng chuông cao, ngân theo nhịp dòng chữ trượt vào
+      for (let i = 0; i < (e.feats ?? 0); i++) tone(base * 2 * (1 + i * 0.25), { dur: 0.18, vol: 0.06, type: 'sine', at: 0.32 + i * 0.14 });
     },
     // Giao đầu: máy bay địch vụt qua, tiếng gầm quét từ trước ra sau, tụt tông (Doppler).
     merge(e) {

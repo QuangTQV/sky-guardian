@@ -272,6 +272,7 @@ Clearing a wave gives bonus points, restores 30% health and reloads your missile
 - **Combat feel:**
   - an X on the reticle when your rounds hit;
   - a "KILL" stamp with the combo multiplier;
+  - **feats** slide in under the stamp with bonus points and a chime each: HEAD-ON (gun kill nose to nose, +250), POINT BLANK (gun kill inside 160 m, +150), LONG SHOT (missile kill beyond 2.6 km, +200), LOW LEVEL (under 120 m above ground or sea, +150), CLUTCH (below 25% health, +200), FIRST BLOOD (first kill of the match, +100);
   - a beat of slow motion for missile kills, ace kills or the last kill of a wave;
   - screen shake when you're hit or something explodes nearby.
 
@@ -469,6 +470,7 @@ The enemy flies the same types, painted charcoal grey with red tail edges.
 - **Clouds and effects:**
   - Cumulus clouds have flat bases at the condensation level, cauliflower tops and wispy, eroded edges. Their bases are grey and their tops white, and they get a silver lining when backlit.
   - Smoke, fire, explosions and debris are instanced particle systems. Damaged aircraft trail smoke.
+  - Downed aircraft don't vanish: the wreck keeps its momentum, loses lift and falls under gravity while airframe drag bleeds off its speed (falling at up to about 70 m/s). It rolls into a spiral (fighters fast, bombers slowly), engines out, trailing fire and thick black smoke. It sends up a white spray column and a foam ring when it hits the sea, and explodes when it hits land.
 - **Heat haze behind the nozzles:** the scene behind the hot exhaust shimmers, more strongly on boost.
 - **Post-processing:**
   - bloom and god rays through the clouds;
