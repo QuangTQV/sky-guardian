@@ -168,6 +168,9 @@ export function createAudio() {
       return { f, g };
     };
     const rumble = layer(loop(B.brown), filt('lowpass', 160));
+    // Dải rền thân máy bay: lấp khoảng trống giữa tiếng rung trầm và tiếng phụt cao,
+    // để động cơ phản lực có khối lượng thay vì chỉ nghe như tiếng nhiễu.
+    const growl = layer(loop(B.pink, 0.82), filt('bandpass', 260, 0.9));
     const roar = layer(loop(B.pink), filt('bandpass', 700, 0.6));
     const burnCrack = layer(loop(B.crack), filt('bandpass', 1400, 0.5));
     const burnLow = layer(loop(B.brown, 0.7), filt('lowpass', 90));
@@ -204,7 +207,7 @@ export function createAudio() {
     loop(B.pink, 1.3).connect(filt('highpass', 900)).connect(filt('lowpass', 6500)).connect(rain.g).connect(bus);
     const patter = { g: gainN(0) };
     loop(B.crack, 2.2).connect(filt('bandpass', 2600, 0.7)).connect(patter.g).connect(bus);
-    V = { cabin, rumble, roar, burnCrack, burnLow, whineG, whineF, wind, buffet, gun, fly, inbound, rain, patter };
+    V = { cabin, rumble, growl, roar, burnCrack, burnLow, whineG, whineF, wind, buffet, gun, fly, inbound, rain, patter };
     return true;
   }
 
@@ -417,9 +420,11 @@ export function createAudio() {
       [523, 784, 1047].forEach((f, i) => tone(f, { dur: 0.16, vol: 0.12, type: 'triangle', at: i * 0.08 }));
     },
     radio() {
-      // bấm phát bộ đàm: tiếng tách + rè ngắn
-      tone(1400, { dur: 0.015, vol: 0.06, type: 'square' });
-      noise({ dur: 0.14, vol: 0.07, freq: 2500, Q: 1.2, type: 'bandpass', at: 0.01 });
+      // Bộ đàm: tiếng mở sóng, nền nhiễu hẹp và tiếng đóng sóng cuối câu.
+      tone(1180, { dur: 0.018, vol: 0.045, type: 'square' });
+      noise({ dur: 0.11, vol: 0.045, freq: 2100, Q: 1.6, type: 'bandpass', at: 0.02, attack: 0.004 });
+      noise({ dur: 0.045, vol: 0.035, freq: 1700, Q: 1.8, type: 'bandpass', at: 0.16, attack: 0.003 });
+      tone(820, { dur: 0.025, vol: 0.025, type: 'square', at: 0.16 });
     },
     enemyHit() {
       // tiếng "tách" khi đạn trúng địch, gộp tối đa mỗi 0,07 s
@@ -528,6 +533,7 @@ export function createAudio() {
     u.volume = 0.95;
     // câu khẩn cấp hơn cắt ngang câu đang đọc
     S.cancel();
+    SFX.radio();
     S.speak(u);
   }
 
@@ -556,7 +562,7 @@ export function createAudio() {
   }
 
   function silence() {
-    for (const k of ['rumble', 'roar', 'burnCrack', 'burnLow', 'wind', 'buffet', 'inbound', 'rain', 'patter']) set(V[k].g.gain, 0, 0.2);
+    for (const k of ['rumble', 'growl', 'roar', 'burnCrack', 'burnLow', 'wind', 'buffet', 'inbound', 'rain', 'patter']) set(V[k].g.gain, 0, 0.2);
     set(V.whineG.gain, 0, 0.2);
     for (const f of V.fly) set(f.g.gain, 0, 0.2);
   }
@@ -644,7 +650,8 @@ export function createAudio() {
       const gl = p.gl ?? 1;
       const pull = clamp01((gl - 4.5) / 4);
 
-      set(V.cabin.frequency, inside ? 1500 : 16000, 0.15);
+      // Kính và thân máy bay làm dịu âm cao, nhưng vẫn để tiếng tua-bin còn rõ trong buồng lái.
+      set(V.cabin.frequency, inside ? 2800 : 16000, 0.15);
       // Nghe từ bên ngoài, tiếng động cơ đổi theo hướng: phía trước là tiếng hú của quạt nén ở cửa hút gió
       // (vài kHz, chói), phía sau là tiếng gầm của luồng phụt (mạnh nhất lệch ~40° sau đuôi, trầm và lách tách
       // khi bật đốt sau). Rền tần số thấp lan đều mọi hướng.
@@ -653,6 +660,8 @@ export function createAudio() {
       const rear = clamp01(1 - Math.abs(fr + 0.77) * 1.3);
       const jet = inside ? 1 : 0.5 + rear * 0.65;
       set(V.rumble.g.gain, 0.3 + thr * 0.35 + ab * 0.5);
+      set(V.growl.g.gain, (0.11 + thr * 0.14 + ab * 0.17) * jet);
+      set(V.growl.f.frequency, 180 + thr * 150 + ab * 120);
       set(V.roar.g.gain, (0.08 + thr * 0.22 + ab * 0.28) * jet);
       set(V.roar.f.frequency, (350 + thr * 850 + ab * 450) * (1 - rear * 0.18));
       set(V.burnCrack.g.gain, ab * (inside ? 0.6 : 1.1 * (0.35 + rear * 0.75)));

@@ -9,7 +9,9 @@ const INVERT_KEY = 'sky-guardian:invert';
 const GYRO_KEY = 'sky-guardian:gyro';
 const DEADZONE = 2;
 // Trục lên xuống: vùng chết hơi rộng hơn trục lăn để tay run không làm mũi nhấp nhô.
-const PITCH_DEADZONE = 2.5;
+const PITCH_DEADZONE = 3;
+// Lọc theo thời gian thay vì theo từng mẫu: cảm biến chạy 30 hay 120 Hz đều cho cảm giác gần như nhau.
+const FILTER_TAU = 0.05;
 const STICK_PX = 60;
 const r2d = 180 / Math.PI;
 
@@ -53,6 +55,7 @@ export function createInput() {
   let base = { roll: 0, pitch: 0 };
   let filt = { roll: 0, pitch: 0 };
   let hasData = false;
+  let lastSampleTime = null;
   const recent = [];
   let lastAngle = null;
   let maxDeg = SENSITIVITY[localStorage.getItem(SENS_KEY)] ?? SENSITIVITY.mid;
@@ -67,13 +70,13 @@ export function createInput() {
   const keys = new Set();
   const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
 
-  // Sau vùng chết: đường cong mềm ở giữa (nghiêng nhẹ để chỉnh tinh, như cần lái thật có độ "expo"), mạnh dần ra mép.
+  // Sau vùng chết: đường cong mượt, bắt đầu nhẹ để dễ chỉnh tinh rồi mạnh dần ra mép.
   const shape = (deg, range = maxDeg, dz = DEADZONE) => {
     const m = Math.min(1, Math.max(0, Math.abs(deg) - dz) / (range - dz));
-    return Math.sign(deg) * m * (0.75 + 0.25 * m);
+    return Math.sign(deg) * m * m * (3 - 2 * m);
   };
-  // Cổ tay gập lên xuống được ít hơn xoay vô lăng: trục lên xuống đạt hết cần ở góc nhỏ hơn.
-  const PITCH_RANGE = 0.8;
+  // Cổ tay gập lên xuống thường kém thoải mái hơn xoay máy, nên cần góc rộng hơn để đạt hết cần.
+  const PITCH_RANGE = 0.9;
 
   window.addEventListener('deviceorientation', (e) => {
     if (e.beta == null || e.gamma == null) return;
@@ -84,6 +87,7 @@ export function createInput() {
       lastAngle = ang;
       recent.length = 0;
       filt = { roll: 0, pitch: 0 };
+      lastSampleTime = null;
       tilt.x = tilt.y = 0;
       if (gyro) pendingCal = true;
     }
@@ -110,8 +114,14 @@ export function createInput() {
     // Không tự dời tư thế giữa: giữ nghiêng bao lâu thì máy bay giữ lệnh bấy lâu (tự dời làm máy bay "tự trôi" về
     // ngang trong lúc người chơi vẫn đang nghiêng). Lệch tư thế thì bấm "Đặt lại tư thế giữa".
     const dp = a.pitch - base.pitch;
-    filt.roll += (dr * a.rollSure - filt.roll) * 0.5;
-    filt.pitch += (dp - filt.pitch) * 0.5;
+    const sampleTime = Number.isFinite(e.timeStamp) ? e.timeStamp : null;
+    const sampleDt = sampleTime != null && lastSampleTime != null
+      ? Math.max(1 / 240, Math.min(0.1, (sampleTime - lastSampleTime) / 1000))
+      : 1 / 60;
+    lastSampleTime = sampleTime;
+    const alpha = 1 - Math.exp(-sampleDt / FILTER_TAU);
+    filt.roll += (dr * a.rollSure - filt.roll) * alpha;
+    filt.pitch += (dp - filt.pitch) * alpha;
     tilt.x = shape(filt.roll);
     // Mặc định: nghiêng mép trên về phía mình (kéo tay cầm) thì ngóc mũi lên, đẩy mép trên ra xa thì chúi xuống.
     tilt.y = shape(-filt.pitch, maxDeg * PITCH_RANGE, PITCH_DEADZONE) * (invert ? -1 : 1);
@@ -146,6 +156,7 @@ export function createInput() {
     };
     calSince = null;
     filt = { roll: 0, pitch: 0 };
+    lastSampleTime = null;
     tilt.x = tilt.y = 0;
     pendingCal = false;
   }
