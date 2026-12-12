@@ -400,7 +400,7 @@ function touchdown(g, L, p, sinkRate, R) {
   const td = { sink: sinkRate, along: R.along, cross: R.cross, bank: bankD, hdg: hdgD, speed: p.speed, drift, pitch: pitchD };
   L.td = td;
   if (p.gear < 0.95) return crash(g, L, carrier ? 'Chưa thả càng và móc hãm!' : 'Hạ cánh bằng bụng: chưa thả càng!');
-  if (sinkRate > (carrier ? 7.5 : 5)) return crash(g, L, 'Chạm quá mạnh, gãy càng!');
+  if (sinkRate > (carrier ? 8.5 : 5)) return crash(g, L, 'Chạm quá mạnh, gãy càng!');
   if (bankD > 12) return crash(g, L, 'Đầu cánh quệt xuống mặt đất!');
   if (hdgD > 15) return crash(g, L, 'Lệch hướng quá nhiều khi chạm đất!');
   if (Math.abs(drift) > 6) return crash(g, L, 'Trôi ngang khi chạm, gãy càng!');
