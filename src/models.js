@@ -245,7 +245,8 @@ function jet(spec) {
       const parts = n.poly
         ? polygonNozzle(x, n.y, n.z, n.poly[0], n.poly[1], n.len, n.integrated)
         : n.flat ? flatNozzle(x, n.y, n.z, n.flat[0], n.flat[1], n.len) : roundNozzle(x, n.y, n.z, n.r, n.len, n.petals ?? 16);
-      (n.integrated && n.poly ? P.paint : P.nozzle).push(parts.shell);
+      // Vòi phụt phải dùng vật liệu kim loại riêng: sơn thân có lớp muội phía đuôi sẽ làm đen cả cánh phụt.
+      P.nozzle.push(parts.shell);
       if (parts.rim) P.nozzle.push(parts.rim);
       if (parts.petals) P.nozzle.push(parts.petals);
       if (parts.rails) P.nozzle.push(parts.rails);
@@ -848,7 +849,7 @@ const hailuu = () => jet({
   frames: [-7.8, -5.35], seats: [-6.3],
   wings: [...HAILUU_WINGS, HAILUU_TAIL],
   fins: [{ sec: HAILUU_FIN, x: 1.68, y: 0.0, cant: 0.4, mirror: true }],
-  nozzles: [{ x: 1.4, y: -0.35, z: 8.55, len: 1.35, poly: [0.86, 0.42], integrated: true }],
+  nozzles: [{ x: 1.4, y: -0.35, z: 8.55, len: 1.85, poly: [0.86, 0.42], integrated: true }],
   sensors: [{ kind: 'chin', z: -8.8 }],
   extra(P) {
     const mirrored = (geo) => {
@@ -1551,7 +1552,8 @@ export function aircraftModel(type, color, enemy = false) {
   setDetail(1);
   const g = new THREE.Group();
   // Sơn: muội khói bắt đầu từ miệng phụt (hoặc đuôi thân), mép đuôi đỏ của địch ở 30% trên cùng của đuôi đứng.
-  const rear = nozzles.length ? Math.min(...nozzles.map((n) => n.z)) - 0.3 : 99;
+  // Hải Lưu có đuôi dài ôm sát hai vòi phụt; giữ phần vỏ quanh đuôi sạch màu, tránh muội shader phủ đen cả cụm.
+  const rear = type === 'hailuu' ? 12 : nozzles.length ? Math.min(...nozzles.map((n) => n.z)) - 0.3 : 99;
   let topY = 0;
   for (const geo of parts.paint) {
     geo.computeBoundingBox();

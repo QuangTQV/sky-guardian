@@ -270,7 +270,7 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const inner = loft([
     [z + len * 0.08, w * 0.94, h * 0.92, h * 0.92, 0, 4],
     [z + len * 0.98, w * 0.9, h * 0.86, h * 0.86, 0, 4],
-  ], { capStart: true, capEnd: false, sub: 1, seg: 40 });
+  ], { capStart: true, capEnd: false, sub: 1, seg: 8 });
   inner.translate(x, y, 0);
   // Vòng chuyển tiếp nối biên dạng tròn của bầu động cơ với họng bát giác của vòi xả.
   const rimPos = [];
