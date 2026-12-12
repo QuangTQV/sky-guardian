@@ -833,6 +833,11 @@ const HAILUU_TAIL = [
   // Cánh lái ngang bắt đầu trên bầu phụt, nở thành vai đuôi rồi thu nhọn về mép sau.
   [1.56, 7.05, 8.82, 0.035, 0.06], [2.35, 7.65, 9.2, 0.0, 0.05], [3.25, 8.28, 9.53, -0.05, 0.035],
 ];
+const HAILUU_TAIL_BRIDGE = [
+  // Bệ đuôi chạy liền từ sống thân qua nóc hai bầu động cơ, kết thúc trước mặt phẳng phụt.
+  [0.28, 6.92, 8.62, 0.08, 0.055], [0.78, 7.08, 8.86, 0.065, 0.055],
+  [1.42, 7.22, 8.88, 0.04, 0.05], [1.86, 7.38, 8.76, 0.015, 0.04],
+];
 const HAILUU_FIN = [[-0.7, 5.25, 8.45, 0.065], [0.55, 5.65, 9.1, 0.055], [1.8, 6.3, 9.52, 0.04], [2.85, 7.15, 9.65, 0.026]];
 
 /** V-61 Hải Lưu: tiêm kích tàng hình hai động cơ, cánh xuôi và đuôi nghiêng kép. */
@@ -844,6 +849,7 @@ const hailuu = () => jet({
   seats: [-5.8],
   wings: [
     ...HAILUU_WINGS,
+    HAILUU_TAIL_BRIDGE,
     HAILUU_TAIL,
   ],
   fins: [{ sec: HAILUU_FIN, x: 1.78, y: 0.02, cant: 0.52, mirror: true }],
