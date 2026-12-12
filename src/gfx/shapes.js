@@ -257,20 +257,23 @@ export function flatNozzle(x, y, z, w, h, len) {
 
 /** Vòi phụt bát giác dẹt: thành nhiều múi chịu nhiệt và ống lót tối màu bên trong. */
 export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
-  const shell = loft([
-    [z, w * 0.94, h * 0.92, h * 0.92, 0, 4],
-    [z + len * 0.22, w * 0.99, h * 0.98, h * 0.98, 0, 4],
-    [z + len * 0.68, w, h, h, 0, 4],
-    [z + len, w, h, h, 0, 4],
-  ], { capStart: false, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.065 });
+  // Vòi phụt hội tụ: gốc bằng đúng miệng bầu động cơ (w, h), thu hẹp dần về miệng xả như cánh phụt thật
+  // khi bay hành trình; không loe ra thành ống hộp.
+  const profile = (t) => {
+    const k = THREE.MathUtils.smoothstep(t, 0.2, 1);
+    return [w * (1 - 0.17 * k), h * (1 - 0.1 * k)];
+  };
+  const station = (t, scale = 1) => {
+    const [rw, rh] = profile(t);
+    return [z + len * t, rw * scale, rh * scale, rh * scale, 0, 4];
+  };
+  const shell = loft([station(0), station(0.3), station(0.65), station(1)],
+    { capStart: false, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.05 });
   const faceted = shell.toNonIndexed();
   faceted.computeVertexNormals();
   faceted.translate(x, y, 0);
   heatTint(faceted, z, z + len, integrated ? '#ffffff' : '#3d4b55');
-  const inner = loft([
-    [z + len * 0.08, w * 0.94, h * 0.92, h * 0.92, 0, 4],
-    [z + len * 0.98, w * 0.9, h * 0.86, h * 0.86, 0, 4],
-  ], { capStart: true, capEnd: false, sub: 1, seg: 8 });
+  const inner = loft([station(0.08, 0.93), station(0.98, 0.93)], { capStart: true, capEnd: false, sub: 1, seg: 8 });
   inner.translate(x, y, 0);
   // Vòng chuyển tiếp nối biên dạng tròn của bầu động cơ với họng bát giác của vòi xả.
   const rimPos = [];
@@ -302,10 +305,6 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   rim.setAttribute('color', new THREE.BufferAttribute(rimColors, 3));
 
   // Tám tấm chỉnh phụt riêng: để khe tối giữa từng tấm và mép sau răng cưa có chủ ý.
-  const profile = (t) => {
-    const s = t < 0.22 ? t / 0.22 : t < 0.68 ? 1 : 1 - (t - 0.68) * 0.025;
-    return [w * (0.94 + 0.06 * s), h * (0.92 + 0.08 * s)];
-  };
   const surfacePoint = (angle, t, scale = 1) => {
     const [rw, rh] = profile(t);
     const c = Math.cos(angle), s = Math.sin(angle);

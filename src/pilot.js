@@ -41,6 +41,12 @@ export const PILOT = {
   feel: 450, // gần thế này thì kiểu gì cũng biết
   forget: 7, // mất dấu quá lâu: chuyển sang tìm kiếm
   gci: 9, // giây sau khi mất dấu, đài chỉ huy mặt đất báo lại vị trí (có máy bay cảnh báo sớm thì nhanh hơn)
+  // Mục tiêu tàng hình (mức s 0..1): radar trên máy bay chỉ thấy trong eyeR·(1 − stealthEye·s), nhưng mắt thường vẫn
+  // thấy trong eyeVis; đài chỉ huy báo chậm gấp (1 + gciStealth·s) và lệch tới gciErr·s mét.
+  eyeVis: 1100,
+  stealthEye: 0.75,
+  gciStealth: 2.5,
+  gciErr: 1500,
   bugoutHp: 0.35, // máu dưới mức này thì kẻ nhát có thể bỏ chạy
   gunR: 750, // tầm pháo hiệu quả
 };
@@ -96,28 +102,37 @@ const fwd = (o) => forwardOf(o.yaw, o.pitch);
 const rightOf = (o) => v3(Math.cos(o.yaw), 0, Math.sin(o.yaw));
 
 /** Đối thủ có nằm trong tầm nhìn không (không tính ngoái lại). */
-function canSee(e, T, m, d, alerted) {
+function canSee(e, T, m, d, alerted, stealth) {
   if (d < PILOT.feel) return true;
   const ata = angleBetween(fwd(e), sub(T.pos, e.pos));
-  const stealth = T.stealth ?? 0;
-  const eyeR = PILOT.eyeR * m.eye * (1 - 0.45 * stealth) * (alerted ? 1.3 : 1);
+  const radar = PILOT.eyeR * (1 - PILOT.stealthEye * stealth);
+  const eyeR = Math.max(PILOT.eyeVis, radar) * m.eye * (alerted ? 1.3 : 1);
   if (ata < PILOT.frontCone && d < eyeR) return true;
-  // Đang ngoái lại: thấy được phía sau ở cự ly vừa phải.
-  return m.glanceT > 0 && d < PILOT.sixR * m.eye;
+  // Đang ngoái lại: thấy được phía sau ở cự ly vừa phải (mục tiêu tàng hình thì radar đuôi không giúp, phải gần hơn).
+  return m.glanceT > 0 && d < PILOT.sixR * m.eye * (1 - 0.5 * stealth);
 }
 
 /**
  * Nhận biết: cập nhật hình ảnh đối thủ trong đầu phi công (trễ theo `react`), ngoái lại kiểm tra sau đuôi.
- * `alerts.awacs`: có máy bay cảnh báo sớm dẫn đường; `alerts.rwr`: đang bị khoá radar hoặc bị bắn.
+ * `alerts.awacs`: có máy bay cảnh báo sớm dẫn đường; `alerts.rwr`: đang bị khoá radar hoặc bị bắn;
+ * `alerts.stealth`: mức tàng hình hiện tại của đối thủ (stealthOf, đã tính khoang vũ khí đang mở).
  * Trả về hình ảnh { pos, vel, fresh } hoặc null nếu đã mất dấu hoàn toàn.
  */
 export function perceive(g, e, T, dt, alerts = {}) {
   const m = e.mind;
   const d = len(sub(T.pos, e.pos));
+  const stealth = alerts.stealth ?? 0;
+  // Đài chỉ huy báo vị trí: đối thủ tàng hình thì báo lệch (radar mặt đất chỉ bắt được chập chờn).
+  const report = () => {
+    if (!stealth) return { pos: { ...T.pos }, vel: velOf(T), at: g.t };
+    const err = PILOT.gciErr * stealth * Math.sqrt(g.rng());
+    const a = g.rng() * Math.PI * 2;
+    return { pos: { x: T.pos.x + Math.cos(a) * err, y: T.pos.y + (g.rng() - 0.5) * err * 0.3, z: T.pos.z + Math.sin(a) * err }, vel: velOf(T), at: g.t };
+  };
   // Đổi mục tiêu (hay vừa xuất phát): đài chỉ huy chỉ cho vị trí ban đầu.
   if (m.seenOf !== T) {
     m.seenOf = T;
-    m.seen = { pos: { ...T.pos }, vel: velOf(T), at: g.t };
+    m.seen = report();
     m.seenAt = g.t;
     m.lostT = 0;
   }
@@ -130,7 +145,7 @@ export function perceive(g, e, T, dt, alerts = {}) {
   // Bị bắn trúng hay nghe máy cảnh báo radar: giật mình ngoái lại ngay.
   const hit = e.hitT != null && g.t - e.hitT < 0.1;
   if ((hit || alerts.rwr) && m.glanceT <= 0) m.glanceT = PILOT.glance;
-  const visible = canSee(e, T, m, d, alerts.rwr || hit);
+  const visible = canSee(e, T, m, d, alerts.rwr || hit, stealth);
   m.lookT -= dt;
   if (visible) {
     // Mắt người không cập nhật liên tục: chỉ "chụp" lại mỗi react giây, lần đầu thấy lại thì cần thêm chút để nhận ra.
@@ -144,8 +159,8 @@ export function perceive(g, e, T, dt, alerts = {}) {
   } else {
     m.lostT += dt;
     // Đài chỉ huy (hay máy bay cảnh báo sớm) báo lại vị trí sau một lúc.
-    if (m.lostT > (alerts.awacs ? PILOT.gci * 0.3 : PILOT.gci)) {
-      m.seen = { pos: { ...T.pos }, vel: velOf(T), at: g.t };
+    if (m.lostT > (alerts.awacs ? PILOT.gci * 0.3 : PILOT.gci) * (1 + PILOT.gciStealth * stealth)) {
+      m.seen = report();
       m.lostT = 0;
     }
   }

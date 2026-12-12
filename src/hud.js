@@ -1,7 +1,7 @@
 // HUD vẽ trên lớp canvas 2D phủ lên cảnh 3D, theo px CSS (w × h), kiểu kính ngắm trên buồng lái.
 
 import { INTRO_S, MISSIONS } from './campaign.js';
-import { ACE_NAMES, ARENA_R, ENEMY_LOCK, MODS, PERKS, RESUPPLY, STREAK_WINDOW, fwdOf, radarRange } from './game.js';
+import { ACE_NAMES, ARENA_R, ENEMY_LOCK, MODS, PERKS, RESUPPLY, STREAK_WINDOW, fwdOf, radarRange, spotted } from './game.js';
 import { ESCORTEES } from './war.js';
 import { DEG, add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
@@ -148,6 +148,11 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
 
   // Nhiệm vụ của đợt: việc cần làm, thứ cần bảo vệ, mục tiêu chính.
   const obj = objectives(g);
+  // Mục tiêu chính là máy bay tàng hình chưa bị phát hiện: không chỉ hướng, không đánh dấu (chỉ báo trong bảng nhiệm vụ).
+  if (obj.primary && !spotted(obj.primary, g)) {
+    obj.ghost = obj.primary;
+    obj.primary = null;
+  }
   const pulse = 0.5 + 0.5 * Math.sin(g.t * 6);
   // Đánh dấu địch.
   const v = fwdOf(p);
@@ -155,7 +160,8 @@ export function drawHud(ctx, g, { w, h, project, stick, mode, hint, view, scene,
   const dist2 = (e) => (e.pos.x - p.pos.x) ** 2 + (e.pos.z - p.pos.z) ** 2;
   const rank = (e) => (e === obj.primary ? 0 : e === p.lock.target ? 1 : 2);
   // bệ phóng đang ẩn nấp: chưa ai thấy nên không có khung đánh dấu
-  const order = g.enemies.filter((e) => !e.hidden).sort((a, b) => rank(a) - rank(b) || dist2(a) - dist2(b));
+  // địch tàng hình chưa vào tầm radar hay tầm mắt: không có khung, không có mũi tên chỉ hướng
+  const order = g.enemies.filter((e) => !e.hidden && spotted(e, g)).sort((a, b) => rank(a) - rank(b) || dist2(a) - dist2(b));
   const taken = [];
   const free = (x, y, wd, ht) => {
     if (taken.some((r) => x < r[0] + r[2] && x + wd > r[0] && y < r[1] + r[3] && y + ht > r[1])) return false;
@@ -577,6 +583,11 @@ function drawTopBar(ctx, g, w, k) {
   if (p.stealth && p.bayUntil > g.t) {
     ctx.fillStyle = '#fb923c';
     ctx.fillText(t('MỞ KHOANG · LỘ RADAR'), 20, 18 + 42 * k);
+  } else if (p.stealth >= 0.5) {
+    // Cho người chơi thấy tàng hình đang có tác dụng: bao nhiêu tiêm kích nhắm vào mình đang mất dấu.
+    const lost = g.enemies.filter((e) => e.mind && (e.target ?? p) === p && g.t - e.mind.seenAt > 1.5).length;
+    ctx.fillStyle = '#86efac';
+    ctx.fillText(lost ? t('TÀNG HÌNH · {n} địch mất dấu', { n: lost }) : t('TÀNG HÌNH'), 20, 18 + 42 * k);
   }
   // Nâng cấp đã có (biểu tượng + cấp) và pháo quá tải còn bao lâu.
   const icons = Object.entries(g.perks).filter(([, l]) => l > 0).map(([id, l]) => PERKS[id].icon + (l > 1 ? l : '')).join(' ');
@@ -691,6 +702,8 @@ function drawObjectives(ctx, g, obj, k) {
   if (obj.primary) {
     const { clock, d } = clockTo(p, obj.primary.pos);
     rows.push({ txt: t('➤ {name}: hướng {c} giờ · {dist} km', { name: enemyLabel(obj.primary), c: clock, dist: (d / 1000).toFixed(1) }), col: GOLD, bold: true });
+  } else if (obj.ghost) {
+    rows.push({ txt: t('➤ {name}: tàng hình, radar chưa bắt được', { name: enemyLabel(obj.ghost) }), col: '#94a3b8', bold: true });
   }
   // Tiếp tế tên lửa: đếm ngược tới lúc thả, rồi chỉ hướng tới kiện hàng (nhấp nháy cho dễ để ý).
   const sup = g.pickups.find((it) => it.supply);
@@ -720,7 +733,7 @@ function drawObjectives(ctx, g, obj, k) {
   // ngay dưới dòng cuối của ô máu (dòng lộ radar, biểu tượng nâng cấp, pháo quá tải có thể có hoặc không)
   const icons = Object.values(g.perks).some((l) => l > 0);
   const over = g.t < p.overUntil;
-  let last = p.stealth && p.bayUntil > g.t ? 42 : 28;
+  let last = p.stealth >= 0.5 || (p.stealth && p.bayUntil > g.t) ? 42 : 28;
   if (icons) last = 52;
   if (over) last = icons ? 68 : 52;
   const y0 = 18 + (last + 22) * k;

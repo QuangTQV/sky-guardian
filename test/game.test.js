@@ -168,7 +168,7 @@ test('tự chơi ngẫu nhiên 3 phút ở đợt cao không lỗi chương trì
 test('máy bay tàng hình: địch khó khoá hơn; người chơi tàng hình thì địch phóng tên lửa ở cự ly gần hơn', () => {
   const g = quietGame('f22');
   assert.equal(g.spec.stealth, 1);
-  const e = enemyAhead(g, 1200, 'fighter', { stealth: 1 });
+  const e = enemyAhead(g, 1000, 'fighter', { stealth: 1 });
   e.stats.turn = 0;
   e.missileCd = 1e9;
   run(g, 1.5);
@@ -746,7 +746,7 @@ test('mồi nhiệt không giới hạn số lượng, chỉ nghỉ ngắn giữ
 });
 
 // ---------- tàng hình theo mức: F-22 > F-35 > Su-57 > máy bay thường ----------
-import { STEALTH, radarRange, rollPerks, stealthOf } from '../src/game.js';
+import { STEALTH, radarRange, rollPerks, spotted, stealthOf } from '../src/game.js';
 
 test('tàng hình theo mức: F-22 tốt nhất, F-35 tốt, Su-57 hạn chế', () => {
   const s = (id) => AIRCRAFT[id].stealth ?? 0;
@@ -776,6 +776,43 @@ test('tàng hình theo mức: F-22 tốt nhất, F-35 tốt, Su-57 hạn chế',
   const e57 = enemyAhead(g, 1000, 'fighter', { stealth: s('su57') });
   const e16 = enemyAhead(g, 1000, 'fighter');
   assert.ok(radarRange(e22, g) < radarRange(e57, g) && radarRange(e57, g) < radarRange(e16, g));
+});
+
+test('địch tàng hình: HUD chỉ đánh dấu khi đã vào tầm radar / tầm mắt, mở khoang phóng tên lửa thì lộ', () => {
+  const g = quietGame('f16');
+  const far22 = enemyAhead(g, 3000, 'fighter', { stealth: 1 });
+  const far16 = enemyAhead(g, 3000, 'fighter', { stealth: 0 });
+  const near22 = enemyAhead(g, 1200, 'fighter', { stealth: 1 });
+  assert.equal(spotted(far22, g), false, 'F-22 địch ở 3 km chưa hiện');
+  assert.equal(spotted(far16, g), true);
+  assert.equal(spotted(near22, g), true, 'trong tầm mắt');
+  far22.bayUntil = g.t + STEALTH.bay;
+  assert.equal(spotted(far22, g), true, 'vừa mở khoang phóng tên lửa');
+});
+
+test('người chơi tàng hình: tiêm kích địch mất dấu nhiều hơn, ít bị bắn trúng hơn', () => {
+  const trial = (plane) => {
+    let seen = 0, n = 0, dmg = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const g = createGame({ plane, seed, perks: false, cine: false, landings: false });
+      g.nextWaveAt = Infinity;
+      g.wave = 5;
+      g.player.hp = g.player.maxHp = 1e6;
+      for (let i = 0; i < 3; i++) spawnEnemy(g, 'fighter');
+      for (let t = 0; t < 40; t += 1 / 60) {
+        const p = g.player;
+        const hp = p.hp;
+        step(g, { ...idle, stickX: Math.sin(t * 0.37 + seed) * 0.6, stickY: (p.pos.y < 600 ? 0.7 : 0) + Math.sin(t * 0.23) * 0.3 }, 1 / 60);
+        dmg += hp - p.hp;
+        for (const e of g.enemies) if (e.mind) { n++; if (g.t - e.mind.seenAt < 1.5) seen++; }
+      }
+    }
+    return { seen: seen / n, dmg };
+  };
+  const f16 = trial('f16');
+  const f22 = trial('f22');
+  assert.ok(f22.seen < f16.seen - 0.2, JSON.stringify({ f16, f22 }));
+  assert.ok(f22.dmg < f16.dmg * 0.75, JSON.stringify({ f16, f22 }));
 });
 
 test('mở khoang vũ khí: máy bay tàng hình lộ diện một lúc rồi tàng hình lại', () => {

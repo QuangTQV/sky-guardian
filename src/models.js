@@ -849,7 +849,7 @@ const hailuu = () => jet({
   frames: [-7.8, -5.35], seats: [-6.3],
   wings: [...HAILUU_WINGS, HAILUU_TAIL],
   fins: [{ sec: HAILUU_FIN, x: 1.68, y: 0.0, cant: 0.4, mirror: true }],
-  nozzles: [{ x: 1.4, y: -0.35, z: 8.55, len: 1.85, poly: [0.86, 0.42], integrated: true }],
+  nozzles: [{ x: 1.4, y: -0.35, z: 8.55, len: 1.3, poly: [0.82, 0.4], integrated: true }],
   sensors: [{ kind: 'chin', z: -8.8 }],
   extra(P) {
     const mirrored = (geo) => {

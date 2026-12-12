@@ -61,10 +61,12 @@ export const ENEMY_LOCK = { normal: 1.6, ace: 1.1, warn: 0.25 };
  * Tàng hình theo mức 0..1 (aircraft.js `stealth`), xếp theo diện tích phản xạ radar ước tính:
  * F-22 (1) > F-35 (0,75) > Su-57 (0,35); máy bay thường là 0. Mỗi hệ số là phần bị giảm/tăng ở mức 1:
  * `launch` tầm địch phóng tên lửa, `lock` thời gian địch khoá thêm, `spot` tầm máy bay cảnh báo sớm thấy,
- * `radar` tầm hiện trên radar / khoá của người chơi khi địch tàng hình. Mở khoang vũ khí để phóng tên lửa
- * thì lộ diện: mức tàng hình còn `bayK` trong `bay` giây.
+ * `radar` tầm hiện trên radar / khoá của người chơi khi địch tàng hình, `seeker` phần tốc độ bẻ lái tên lửa bị giảm
+ * khi đuổi mục tiêu tàng hình (radar đầu dò bám kém). Ngoài tầm radar, địch tàng hình chỉ hiện trên HUD khi
+ * đã trong tầm mắt `eye` m hoặc vừa trúng đạn. Mở khoang vũ khí để phóng tên lửa thì lộ diện (cả hai phe):
+ * mức tàng hình còn `bayK` trong `bay` giây. Phía địch nhận biết người chơi tàng hình thế nào: xem `PILOT` ở pilot.js.
  */
-export const STEALTH = { launch: 0.6, lock: 1.2, spot: 0.55, radar: 0.55, lockTime: 1.0, bay: 1.5, bayK: 0.4, radarRange: 5000 };
+export const STEALTH = { launch: 0.6, lock: 1.2, spot: 0.55, radar: 0.65, lockTime: 1.0, bay: 1.5, bayK: 0.4, radarRange: 5000, seeker: 0.3, eye: 1500 };
 /** Mức tàng hình hiện tại của một máy bay (người chơi, đồng đội hay địch). */
 export function stealthOf(o, g) {
   const s = o.stealth ?? 0;
@@ -72,6 +74,12 @@ export function stealthOf(o, g) {
 }
 /** Tầm radar phe ta thấy được một địch (tàng hình thì phải tới gần mới hiện). */
 export const radarRange = (e, g) => STEALTH.radarRange * (1 - STEALTH.radar * stealthOf(e, g));
+/** Phe ta đã phát hiện địch này chưa (HUD chỉ đánh dấu, chỉ hướng địch đã phát hiện). Máy bay thường luôn thấy. */
+export function spotted(e, g) {
+  if (!e.stealth) return true;
+  const d = dist(e.pos, g.player.pos);
+  return d < Math.max(radarRange(e, g), STEALTH.eye) || (e.hitT != null && g.t - e.hitT < 4);
+}
 /** Thao diễn né của người chơi: thả mồi nhiệt khi tên lửa địch ở gần (hoặc phím Q), nghỉ giữa hai lần. */
 const EVADE = { range: 1200, cooldown: 5 };
 /** Khoảng nghỉ tối thiểu giữa hai phân cảnh camera (giây trận). */
@@ -903,7 +911,9 @@ function updateMissiles(g, dt) {
       // Ngắm vượt trước một chút theo hướng bay của mục tiêu.
       const d = dist(tgt.pos, m.pos);
       const lead = tgt.vel ? scale(tgt.vel, Math.min(1, d / m.speed)) : tgt.yaw != null ? scale(fwdOf(tgt), tgt.speed * Math.min(1, d / m.speed)) : v3();
-      m.dir = rotateToward(m.dir, sub(add(tgt.pos, lead), m.pos), (m.sam ? SAM.turn : m.enemy ? MISSILE.turnEnemy : MISSILE.turnPlayer) * dt);
+      // Mục tiêu tàng hình: đầu dò bám kém, tên lửa bẻ lái chậm hơn nên dễ trượt khi mục tiêu rẽ gắt.
+      const seeker = 1 - STEALTH.seeker * stealthOf(tgt, g);
+      m.dir = rotateToward(m.dir, sub(add(tgt.pos, lead), m.pos), (m.sam ? SAM.turn : m.enemy ? MISSILE.turnEnemy : MISSILE.turnPlayer) * seeker * dt);
       // Máy bay địch thả mồi nhiệt khi tên lửa của người chơi tới gần.
       if (!m.enemy && (tgt.kind === 'fighter' || tgt.kind === 'awacs') && !m.checked && d < 900) {
         m.checked = true;
@@ -1394,7 +1404,7 @@ function updateEnemy(g, e, dt) {
   // Người lái chỉ biết những gì nó thấy: phía trước mũi, lúc ngoái lại, hoặc khi máy cảnh báo radar kêu.
   const awacs = g.enemies.some((o) => o.kind === 'awacs' && o.hp > 0);
   const rwr = T === p && p.lock.target === e && (p.lock.locked || mind.skill > 0.7);
-  const P = perceive(g, e, T, dt, { awacs, rwr });
+  const P = perceive(g, e, T, dt, { awacs, rwr, stealth: stealthOf(T, g) });
   const wingmanOn = g.enemies.some((o) => o !== e && o.target === T && o.mind?.mode === 'offense');
   const prevMode = mind.mode;
   const c = pilotFly(g, e, T, P, dt, { wingmanOn, missile: incoming, arenaR: ARENA_R });
@@ -1454,6 +1464,7 @@ function updateEnemy(g, e, dt) {
   if (canShoot && ang < 15 * DEG && d > 600 && e.lockT >= lockNeed && goodShot(e, T, P, range)) {
     e.lockT = 0;
     e.missileCd = e.ace ? rand(g, 6, 9) : rand(g, 10, 16);
+    if (e.stealth) e.bayUntil = g.t + STEALTH.bay; // địch tàng hình mở khoang: lộ trên radar phe ta
     const dir = fwdOf(e);
     g.missiles.push({ id: g.nextId++, enemy: true, pos: add(e.pos, scale(dir, 8)), dir, speed: e.speed, target: T, life: MISSILE.life, atPlayer: T === p });
     g.events.push({ type: 'missile', enemy: true });
