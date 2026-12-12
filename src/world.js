@@ -4,6 +4,7 @@
 import { INTRO_S } from './campaign.js';
 import * as THREE from '../vendor/three/three.module.js';
 import { fwdOf } from './game.js';
+import { forwardOf } from './math.js';
 import { CAS, GROUND, frontIslands } from './war.js';
 import { AIRCRAFT } from './aircraft.js';
 import * as Mo from './models.js';
@@ -1493,7 +1494,9 @@ export function createWorld(canvas) {
       return;
     }
     // Camera bám đuôi: phía sau, hơi cao, nghiêng theo cánh một nửa cho cảm giác lượn mà không chóng mặt.
-    const v = fwdOf(p);
+    // Lúc hạ cánh mũi ngóc cao hơn đường bay một góc tấn: camera bám theo đường bay để luôn thấy đường băng / boong.
+    const Lg = g.landing;
+    const v = Lg && Lg.phase === 'air' && Lg.gam != null ? forwardOf(p.yaw, Lg.gam) : fwdOf(p);
     const fwd = new THREE.Vector3(v.x, v.y, v.z);
     // Làm mượt khoảng lệch so với máy bay chứ không làm mượt vị trí tuyệt đối: máy bay bay hàng trăm m/s nên nếu
     // camera đuổi theo vị trí, độ trễ (≈ vận tốc × dt / 2) đổi theo từng khung hình và máy bay giật trên màn hình.
@@ -1756,7 +1759,8 @@ export function createWorld(canvas) {
     cock.group.quaternion.copy(playerModel.quaternion);
     const k = Math.min(1, dt * 3);
     // Hạ cánh: cúi nhìn qua mũi máy bay xuống đường băng / boong tàu (đích nằm ngay dưới mũi).
-    const down = g.landing && g.landing.phase !== 'done' ? -0.13 : 0;
+    // Mũi ngóc theo góc tấn nên cúi thêm chừng ấy (một phần) để thấy đích.
+    const down = g.landing && g.landing.phase !== 'done' ? -0.13 - (g.landing.phase === 'air' ? (g.landing.aoa ?? 0) * 0.6 : 0) : 0;
     // Màn hình rộng mà thấp (điện thoại cầm ngang ~2,2:1): ngẩng nhìn lên vài độ, như phi công nhìn hơi cao hơn mũi,
     // để táp-lô không chiếm nửa màn hình. Tâm ngắm, kính HUD và cảnh cùng dịch theo nên vẫn khớp nhau.
     const up = THREE.MathUtils.degToRad(Math.min(7, Math.max(0, (camera.aspect - 1.5) * 8)));
@@ -1904,8 +1908,30 @@ export function createWorld(canvas) {
 
   /** Màn hình chính: máy bay đang chọn bay chậm trên tầng mây giữa trưa (thấy rõ màu sơn), camera quay vòng quanh. */
   let hangarLast = null;
-  /** Kiểm thử: cố định góc camera ở màn chọn máy bay (?debug → __sg.world.hangarView.angle = rad). */
-  const hangarView = { angle: null, dist: 1.6 };
+  /**
+   * Camera màn chọn máy bay. Kiểm thử: cố định góc bằng `angle` (?debug → __sg.world.hangarView.angle = rad).
+   * Người chơi kéo để xoay: `drag(dx, dy, now)` (px, ms), thả tay thì `release(now)` giữ quán tính;
+   * ngừng tay vài giây thì tự quay tiếp.
+   */
+  const hangarView = {
+    angle: null, dist: 1.6, spin: 0, tilt: 0.35, vel: 0, held: false, idleT: 99, lastMove: 0,
+    drag(dx, dy, now) {
+      const k = 0.008;
+      const dt = Math.max(0.008, Math.min(0.1, (now - this.lastMove) / 1000));
+      this.spin -= dx * k;
+      this.tilt = Math.max(-0.5, Math.min(1.6, this.tilt + dy * 0.006));
+      // vận tốc góc làm mượt qua vài sự kiện, để thả tay thì máy bay quay tiếp theo đà
+      this.vel += (-dx * k / dt - this.vel) * 0.5;
+      this.lastMove = now;
+      this.held = true;
+      this.idleT = 0;
+    },
+    release(now) {
+      this.held = false;
+      // dừng tay rồi mới nhấc lên thì không có đà
+      this.vel = now - this.lastMove > 80 ? 0 : Math.max(-6, Math.min(6, this.vel));
+    },
+  };
   function renderHangar(type, t) {
     overlayOn = false;
     if (post) post.speed = 0;
@@ -1930,8 +1956,20 @@ export function createWorld(canvas) {
     for (const m of playerModel.children) if (m.userData.part === 'pilot' || m.userData.part === 'visor' || m.userData.part === 'hud') m.visible = true;
     setFlames(flames, 0.55 + 0.45 * Math.max(0, Math.sin(t * 0.4)), playerFlame);
     const L = AIRCRAFT[type].length;
-    const a = hangarView.angle ?? t * 0.25;
-    camera.position.set(pos.x + Math.sin(a) * L * hangarView.dist, pos.y + L * 0.35, pos.z + Math.cos(a) * L * hangarView.dist);
+    const hv = hangarView;
+    if (!hv.held) {
+      // quán tính sau khi thả tay, tắt dần; ngừng tay 4 giây thì tự quay chậm trở lại
+      hv.spin += hv.vel * dt;
+      hv.vel *= Math.exp(-dt * 3);
+      hv.idleT += dt;
+      hv.spin += dt * 0.25 * Math.min(1, Math.max(0, (hv.idleT - 4) / 2));
+    }
+    const a = hv.angle ?? hv.spin;
+    // tilt: tang góc nhìn từ trên xuống (âm = nhìn từ dưới bụng lên); khoảng cách giữ nguyên khi đổi góc
+    const el = Math.atan(hv.tilt);
+    const D = L * hv.dist * Math.hypot(1, 0.35);
+    const h = D * Math.cos(el);
+    camera.position.set(pos.x + Math.sin(a) * h, pos.y + D * Math.sin(el), pos.z + Math.cos(a) * h);
     camera.up.set(0, 1, 0);
     // Nhìn lệch sang phải để máy bay nằm ở nửa trái màn hình (bảng thông tin ở nửa phải).
     const right = new THREE.Vector3().subVectors(new THREE.Vector3(pos.x, pos.y, pos.z), camera.position).cross(Y).normalize();

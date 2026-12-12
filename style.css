@@ -506,3 +506,10 @@ body:not(.touch) .touch-only, body:not(.gyro) .gyro-only { display: none !import
   font-size: 20px;
   cursor: pointer;
 }
+
+/* Màn chính: kéo trên khoảng trống để xoay máy bay 3D. */
+/* Màn chính cuộn được nên trình duyệt sẽ giành thao tác kéo để cuộn: chặn ở khoảng trống, bảng bên phải vẫn cuộn dọc. */
+#start { cursor: grab; touch-action: none; }
+#start .panel { touch-action: pan-y; }
+#start:active { cursor: grabbing; }
+#start .panel, #start .hangar-zoom { cursor: auto; }

@@ -22,17 +22,29 @@ function autopilot(g, opts = {}) {
     if (!opts.noGear && p.gearCmd === 0 && G.dist < 3600) input.gear = true;
     // Hướng: chỉnh về tâm (lệch phải thì rẽ trái), bù gió ngang bằng tích phân độ lệch (góc cua chéo).
     L.apI = Math.max(-0.2, Math.min(0.2, (L.apI ?? 0) + G.cross * 0.00002));
-    const want = wrapAngle(G.S.h - Math.max(-0.35, Math.min(0.35, G.cross * 0.004)) - L.apI + (opts.yawBias ?? 0));
+    // Tốc độ trôi ngang so với tâm (boong chéo của tàu đang chạy cũng trôi ngang): chỉnh sớm trước khi lệch xa.
+    const crossRate = L.apCross == null ? 0 : (G.cross - L.apCross) * 60;
+    L.apCross = G.cross;
+    const want = wrapAngle(G.S.h - Math.max(-0.35, Math.min(0.35, G.cross * 0.004 + crossRate * 0.012)) - L.apI + (opts.yawBias ?? 0));
     const err = wrapAngle(want - p.yaw);
     const bankWant = Math.max(-25, Math.min(25, err / DEG * 3)) * DEG;
     input.stickX = Math.max(-1, Math.min(1, (bankWant - p.bank) / (12 * DEG) + bankWant / (35 * DEG)));
-    // Góc ngóc: theo góc trượt chuẩn, sửa lệch đường trượt.
+    // Góc đường bay: theo góc trượt chuẩn, sửa lệch đường trượt. Mũi ngóc cao hơn đường bay một góc tấn,
+    // nên muốn đổi đường bay thì xoay mũi đúng chừng ấy cộng góc tấn hiện tại.
     const gs = (L.kind === 'carrier' ? DECK.gs : RUNWAY.gs);
-    let pitchWant = -gs - (G.gsDev * DEG) * 3 + (opts.pitchBias ?? 0);
+    // Tích phân độ lệch: tàu chạy ra xa nên đường bay so với không khí phải thoải hơn góc trượt một chút.
+    L.apG = Math.max(-1.5, Math.min(1.5, (L.apG ?? 0) + G.gsDev * DT * 0.5));
+    // Sát đuôi tàu thì góc lệch phóng đại (lệch 1 m ở 30 m đã là 2°): chỉnh theo độ lệch chiều cao, không chúi mũi tìm boong.
+    const dev = L.kind === 'carrier' ? G.gsDev * Math.min(1, Math.max(0, G.dist) / 300) : G.gsDev;
+    let gamWant = -gs - (dev * 3 + L.apG) * DEG + (opts.pitchBias ?? 0);
+    // Gần tàu không bao giờ chúi dốc hơn góc trượt quá 1° (cao thì chấp nhận trượt cáp, còn hơn gãy càng).
+    if (L.kind === 'carrier' && G.dist < 400) gamWant = Math.max(gamWant, -gs - 1 * DEG);
     const h = G.height - 1.8;
-    if (L.kind === 'runway' && h < 5 && G.along > -50 && !opts.noFlare) pitchWant = -1.3 * DEG;
+    // Nâng mũi (flare) ngay trên đường băng để chạm nhẹ.
+    if (L.kind === 'runway' && h < 6 && G.along > -50 && !opts.noFlare) gamWant = -0.9 * DEG;
     // Cố tình lái sai từ một điểm trên đường tiếp cận (để kiểm tra các kiểu rơi / trượt cáp).
-    if (opts.forcePitch != null && G.along > (opts.forceAfter ?? -300)) pitchWant = opts.forcePitch;
+    if (opts.forcePitch != null && G.along > (opts.forceAfter ?? -300)) gamWant = opts.forcePitch;
+    const pitchWant = gamWant + L.aoa + (gamWant - L.gam) * 1.5;
     input.stickY = Math.max(-1, Math.min(1, (pitchWant - p.pitch) / (3 * DEG)));
     const vErr = L.vApp * (opts.speedK ?? 1) - p.speed;
     if (vErr > 1) input.boost = true;

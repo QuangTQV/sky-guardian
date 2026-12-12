@@ -3,10 +3,10 @@
 import { INTRO_S, MISSIONS } from './campaign.js';
 import { ACE_NAMES, ARENA_R, ENEMY_LOCK, MODS, PERKS, RESUPPLY, STREAK_WINDOW, fwdOf, radarRange } from './game.js';
 import { ESCORTEES } from './war.js';
-import { add, forwardOf, scale } from './math.js';
+import { DEG, add, forwardOf, scale } from './math.js';
 import { MANEUVERS } from './maneuvers.js';
 import { t } from './i18n.js';
-import { guidance } from './landing.js';
+import { AERO, guidance } from './landing.js';
 import { clockTo, objectives } from './objectives.js';
 import { hudStyle, hudUnits, machOf } from './hudstyle.js';
 
@@ -1239,8 +1239,8 @@ function drawScene(ctx, g, w, h, k, scene) {
 // ---------- màn hạ cánh ----------
 
 const LAND_HINT = {
-  touch: ['Giữ GA + / GA − để chỉnh ga, bấm CÀNG để thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong giảm ga hết để phanh'],
-  keys: ['Shift tăng ga · F hoặc Ctrl giảm ga · G hoặc Space thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong giảm ga hết để phanh'],
+  touch: ['Giữ GA + / GA − để chỉnh ga, bấm CÀNG để thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong hạ mũi, giữ GA − để phanh'],
+  keys: ['Shift tăng ga · F hoặc Ctrl giảm ga · G hoặc Space thả càng', 'Bám đèn: 2 trắng 2 đỏ là đúng góc trượt. Chạm đất xong hạ mũi, giữ GA − để phanh'],
 };
 const CARRIER_HINT = 'Tàu sân bay: không nâng mũi lúc chạm, giữ quả cầu cam ngang vạch xanh để móc sợi cáp số 3';
 
@@ -1261,8 +1261,11 @@ function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
   ctx.strokeStyle = col;
   ctx.fillStyle = col;
 
-  // Vạch đường bay: nơi máy bay đang hướng tới.
-  const fp = project(add(p.pos, scale(fwdOf(p), 600)), w, h);
+  // Vạch đường bay: nơi máy bay thật sự đang bay tới (theo véc-tơ vận tốc, kể cả gió và góc tấn), không phải nơi mũi
+  // đang chỉ. Mũi ngóc lên còn vạch nằm dưới: đúng như HUD thật khi tiếp cận.
+  const vel = air && L.vel ? L.vel : null;
+  const vl = vel ? Math.hypot(vel.x, vel.y, vel.z) || 1 : 1;
+  const fp = project(add(p.pos, vel ? scale(vel, 600 / vl) : scale(fwdOf(p), 600)), w, h);
   if (!fp.behind) {
     ctx.beginPath();
     ctx.arc(fp.x, fp.y, 7 * k, 0, Math.PI * 2);
@@ -1329,6 +1332,14 @@ function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
   ctx.fillText(`${Math.round(p.speed * 3.6)} km/h`, cx - 70 * k, cy);
   ctx.font = `700 ${10 * k}px ${FONT}`;
   ctx.fillText(air ? (vErr < -0.06 ? t('▲ CHẬM: TĂNG GA') : vErr > 0.06 ? t('▼ NHANH: GIẢM GA') : t('● ĐÚNG TỐC ĐỘ')) : '', cx - 70 * k, cy + 17 * k);
+  // Chỉ báo góc tấn (như đèn chỉ báo cạnh HUD thật): ▽ góc tấn cao = chậm, ● đúng, △ góc tấn thấp = nhanh.
+  if (air && L.aoa != null) {
+    const a = L.aoa / DEG;
+    const on = Math.abs(a - AERO.aoa / DEG) < 1;
+    const slow = a > AERO.aoa / DEG;
+    ctx.fillStyle = L.stall ? RED : on ? GREEN : GOLD;
+    ctx.fillText(`${on ? '●' : slow ? '▽' : '△'} ${t('GÓC TẤN {a}°', { a: a.toFixed(1) })}`, cx - 70 * k, cy + 32 * k);
+  }
   ctx.textAlign = 'left';
   ctx.font = `800 ${15 * k}px ${FONT}`;
   ctx.fillStyle = GREEN;
@@ -1397,6 +1408,11 @@ function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
   ctx.fillRect(bx + 12 * k, by, 14 * k, 54 * k);
   ctx.fillStyle = p.thr > 0.85 ? GOLD : GREEN;
   ctx.fillRect(bx + 12 * k, by + 54 * k * (1 - p.thr), 14 * k, 54 * k * p.thr);
+  // Lực đẩy thật (vạch trắng) đuổi theo cần ga chậm vài giây: động cơ phản lực cần thời gian tăng tốc.
+  if (L.thrust != null) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(bx + 8 * k, by + 54 * k * (1 - L.thrust) - 1, 22 * k, 2);
+  }
   ctx.shadowBlur = 4;
   ctx.textAlign = 'left';
   ctx.font = `800 ${11 * k}px ${FONT}`;
@@ -1417,7 +1433,8 @@ function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
   else if (air && vErr > 0.25) warns.push(t('QUÁ NHANH!'));
   if (needGear && G.dist < 1500) warns.push(t('THẢ CÀNG!'));
   if (air && hardSink && agl < 40) warns.push(t('CHÌM QUÁ NHANH, KÉO LÊN!'));
-  if (L.phase === 'roll' && p.thr > 0.15) warns.push(t('GIẢM GA ĐỂ PHANH'));
+  if (L.phase === 'roll' && !L.braking) warns.push(t('GIỮ NÚT GIẢM GA ĐỂ PHANH'));
+  else if (L.phase === 'roll' && p.pitch > 1 * DEG && p.speed > L.vApp * 0.5) warns.push(t('HẠ MŨI ĐỂ PHANH ĂN HƠN'));
   if (L.phase === 'bolter' && p.thr < 0.95) warns.push(t('TĂNG GA HẾT!'));
   ctx.textAlign = 'center';
   warns.forEach((txt, i) => {

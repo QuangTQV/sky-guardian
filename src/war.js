@@ -166,7 +166,7 @@ function opIsland(g) {
 
 /** Chế áp phòng không: radar cảnh giới, các bệ tên lửa, pháo phòng không trên một đảo. */
 export function startSead(g, w) {
-  const isl = opIsland(g);
+  const isl = w.city || g.story?.m.city ? CITY : opIsland(g);
   const kinds = ['radar', ...Array(w.sams).fill('sam'), 'aaa', 'aaa'];
   placeGround(g, isl, kinds);
   g.op = { kind: 'sead', x: isl.x, z: isl.z, R: isl.R };
@@ -174,7 +174,7 @@ export function startSead(g, w) {
 
 /** Tấn công mặt đất: sở chỉ huy, kho nhiên liệu, nhà chứa máy bay; có pháo và tên lửa phòng không bảo vệ. */
 export function startStrike(g, w) {
-  const isl = opIsland(g);
+  const isl = w.city || g.story?.m.city ? CITY : opIsland(g);
   const kinds = ['command', 'depot', 'depot', 'hangar', ...Array(w.targets - 4).fill('depot'), 'aaa', 'aaa', ...Array(w.sams).fill('sam')];
   placeGround(g, isl, kinds);
   g.op = { kind: 'strike', x: isl.x, z: isl.z, R: isl.R };

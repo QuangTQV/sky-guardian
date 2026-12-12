@@ -2,15 +2,34 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MISSIONS, nextMission, saveStars, starsFor, starText, totalStars } from '../src/campaign.js';
 import { createGame, step } from '../src/game.js';
+import { CITY, groundHeight } from '../src/islands.js';
 
 const R = { time: 100, hp: 90, acc: 50, dodges: 4, base: 100, gun: 5, missile: 5, low: 3, ground: 8, lost: 0, hold: 100 };
 
-test('28 nhiệm vụ ba chương, mỗi nhiệm vụ có đợt, mục tiêu và đúng 2 điều kiện sao có chữ mô tả', () => {
-  assert.equal(MISSIONS.length, 28);
+test('31 nhiệm vụ bốn chương, mỗi nhiệm vụ có đợt, mục tiêu và đúng 2 điều kiện sao có chữ mô tả', () => {
+  assert.equal(MISSIONS.length, 31);
   for (const m of MISSIONS) {
     assert.ok(m.waves.length >= 1 && m.goals.length >= 1, m.id);
     assert.equal(m.stars.length, 2, m.id);
     for (const s of m.stars) assert.notEqual(starText(s)[0], 'Hoàn thành nhiệm vụ', `${m.id}: ${s.kind}`);
+  }
+});
+
+test('ba màn đô thị xuất phát trên thành phố, có địch trên không và mục tiêu mặt đất nằm trong khu đô thị', () => {
+  const cityMissions = MISSIONS.map((m, i) => ({ m, i })).filter(({ m }) => m.city);
+  assert.equal(cityMissions.length, 3);
+  for (const { m, i } of cityMissions) {
+    const g = createGame({ plane: 'f16', seed: 17, story: i, map: m.map, cine: false, perks: false });
+    assert.ok(Math.hypot(g.player.pos.x - CITY.x, g.player.pos.z - CITY.z) < 1, m.id);
+    assert.ok(g.player.pos.y > groundHeight(CITY.x, CITY.z) + 300, m.id);
+    for (let n = 0; n < 120 && g.wave === 0; n++) step(g, { stickX: 0, stickY: 0 }, 0.05);
+    assert.equal(g.wave, 1, m.id);
+    assert.ok(g.enemies.some((e) => !e.ground && Math.hypot(e.pos.x - CITY.x, e.pos.z - CITY.z) <= CITY.R), `${m.id}: địch bay ngoài thành phố`);
+    if (['sead', 'strike'].includes(g.mission)) {
+      assert.equal(g.op.x, CITY.x, m.id);
+      assert.equal(g.op.z, CITY.z, m.id);
+      assert.ok(g.enemies.filter((e) => e.ground).every((e) => Math.hypot(e.pos.x - CITY.x, e.pos.z - CITY.z) <= CITY.R), m.id);
+    }
   }
 });
 

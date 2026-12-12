@@ -32,7 +32,7 @@ Cảm biến nghiêng chỉ chạy trên HTTPS (hoặc localhost). Khi thử tr�
 
 ### Chiến dịch "Bầu trời Lam Hải" và "Cát đỏ, băng trắng"
 
-Có 28 nhiệm vụ cốt truyện chia ba chương, chống phe Liên minh Thép (hư cấu). Chương 1 (11 nhiệm vụ) ở quần đảo hư cấu Lam Hải, phản diện xuyên suốt là át chủ bài "Bão Thép". Chương 2 (9 nhiệm vụ) chuyển sang vịnh sa mạc Xích Sa và núi tuyết Băng Nguyên, đối đầu hai át chủ bài mới: "Bọ Cạp Đỏ" lái Su-30 và "Sói Tuyết" lái Su-47, rồi Su-57. Chương 3 (8 nhiệm vụ) là lúc lệnh ngừng bắn gãy đổ: phe ly khai do phi công trinh sát "Bóng Ma" cầm đầu, đánh bằng sáu kiểu nhiệm vụ mới không có ở đâu khác trong game. Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
+Có 31 nhiệm vụ cốt truyện chia ba chương và một phụ lục, chống phe Liên minh Thép (hư cấu). Chương 1 (11 nhiệm vụ) ở quần đảo hư cấu Lam Hải, phản diện xuyên suốt là át chủ bài "Bão Thép". Chương 2 (9 nhiệm vụ) chuyển sang vịnh sa mạc Xích Sa và núi tuyết Băng Nguyên, đối đầu hai át chủ bài mới: "Bọ Cạp Đỏ" lái Su-30 và "Sói Tuyết" lái Su-47, rồi Su-57. Chương 3 (8 nhiệm vụ) là lúc lệnh ngừng bắn gãy đổ: phe ly khai do phi công trinh sát "Bóng Ma" cầm đầu, đánh bằng sáu kiểu nhiệm vụ mới không có ở đâu khác trong game. Phụ lục có ba màn tác chiến đô thị: chế áp radar, đánh kho quân sự và không chiến giữa các cao ốc Lam Hải. Vào bằng nút **🎖️ Chiến dịch** ở màn hình đầu. Mọi nhiệm vụ đều mở sẵn, nhiệm vụ nên chơi tiếp được viền vàng.
 
 | # | Nhiệm vụ | Loại | Sao thử thách |
 |---|---|---|---|

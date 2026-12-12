@@ -8,7 +8,7 @@ import {
 } from './math.js';
 import { MANEUVERS, startManeuver, stepManeuver } from './maneuvers.js';
 import { busyDefending, goodShot, gunTrigger, makePilot, perceive, pickStyle, pilotFly } from './pilot.js';
-import { MAP, groundHeight, setMap } from './islands.js';
+import { CITY, MAP, groundHeight, setMap } from './islands.js';
 import { mapOf } from './maps.js';
 import { createWeather, gustAt, updateWeather } from './weather.js';
 import { CINE, vtolPose } from './vtol.js';
@@ -35,6 +35,15 @@ const MISSILE = { speed: 430, life: 10, hitR: 16, turnPlayer: 60 * DEG, turnEnem
 const FLARE = { gap: 0.8, decoy: 0.8 };
 const BOOST_DRAIN = 0.2;
 const BOOST_REGEN = 0.12;
+
+/** Điểm xuất phát trên đảo thành phố cho các nhiệm vụ đô thị; cao hơn nóc nhà cao nhất một khoảng an toàn. */
+function cityStart(urban = true) {
+  if (!urban) return { pos: v3(0, 900, 600), yaw: 0 };
+  return {
+    pos: v3(CITY.x, groundHeight(CITY.x, CITY.z) + 380, CITY.z),
+    yaw: yawPitchOf(v3(-CITY.x, 0, -CITY.z)).yaw,
+  };
+}
 
 const DRONE = { speed: 110, turn: 18, hp: 25, score: 100 };
 const FIGHTER_SCORE = 300;
@@ -170,7 +179,7 @@ export const LAND_EVERY = 3;
 
 export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perks = true, mod = null, mode = 'campaign', level = 0, landings = true, story = null, map = null } = {}) {
   // bản đồ: chọn trước khi dựng trận (va chạm, đảo địch, chỗ đặt mục tiêu đều đọc từ bộ đảo đang chọn)
-  if (map) setMap(map);
+  if (map || (story != null && MISSIONS[story]?.map)) setMap(map ?? MISSIONS[story].map);
   const spec = AIRCRAFT[plane] ?? AIRCRAFT.f16;
   const s = spec.stats;
   const g = {
@@ -278,7 +287,8 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
   if (story != null && MISSIONS[story]) {
     g.story = { i: story, m: MISSIONS[story], won: false, time: 0, lost: 0, hold: 100 };
     g.landingsOn = false;
-    g.nextWaveAt = 5;
+    g.nextWaveAt = g.story.m.city ? 1 : 5;
+    if (g.story.m.city) Object.assign(g.player, cityStart());
   }
   /** Thời điểm trong ngày, mây, mưa, gió giật, sét (weather.js). */
   g.map = MAP;
@@ -286,7 +296,7 @@ export function createGame({ plane = 'f16', seed = Date.now(), cine = true, perk
   /** Câu bộ đàm hẹn giờ: [{ at, who, text }] */
   g.radioQ = [];
   g.revealOn = cine;
-  if (spec.stovl && cine) startCine(g, 'takeoff');
+  if (spec.stovl && cine && !g.story?.m.city) startCine(g, 'takeoff');
   if (spec.noGun) toast(g, 'Không có pháo: chỉ dùng tên lửa', 'info');
   return g;
 }
@@ -576,14 +586,14 @@ export function continueRun(g) {
   g.escortBroke = false;
   g.base.hp = Math.max(g.base.hp, Math.round(g.base.max * 0.5));
   Object.assign(p, {
-    pos: v3(0, 900, 600), yaw: 0, pitch: 0, bank: 0, rollRate: 0, pitchRate: 0, levelRate: 0, speed: s.cruise,
+    ...cityStart(g.story?.m.city), pitch: 0, bank: 0, rollRate: 0, pitchRate: 0, levelRate: 0, speed: s.cruise,
     hp: p.maxHp, missiles: p.maxMissiles, boost: 1, boosting: false, man: null, manCd: 0, firing: false,
     lock: { target: null, t: 0, locked: false },
   });
   g.lowSaid = false;
   g.supplyAt = null;
   g.wave = Math.max(0, g.wave - 1);
-  g.nextWaveAt = g.t + 3;
+  g.nextWaveAt = g.t + (g.story?.m.city ? 1 : 3);
   toast(g, 'Chơi tiếp: đánh lại đợt {wave}', 'good', { wave: g.wave + 1 });
   g.events.push({ type: 'continue' });
   return true;
@@ -978,8 +988,13 @@ function skill(wave) {
 export function spawnEnemy(g, kind, props = {}) {
   const p = g.player;
   const bearing = rand(g, 0, Math.PI * 2);
-  const r = rand(g, 2400, 3400);
-  const pos = v3(p.pos.x + Math.sin(bearing) * r, rand(g, 500, 1500), p.pos.z - Math.cos(bearing) * r);
+  const urban = !!g.story?.m.city;
+  const r = urban ? rand(g, 160, 420) : rand(g, 2400, 3400);
+  const originX = urban ? CITY.x : p.pos.x;
+  const originZ = urban ? CITY.z : p.pos.z;
+  const x = originX + Math.sin(bearing) * r;
+  const z = originZ - Math.cos(bearing) * r;
+  const pos = v3(x, urban ? groundHeight(x, z) + rand(g, 250, 600) : rand(g, 500, 1500), z);
   // Giữ trong vùng tác chiến.
   const h = Math.hypot(pos.x, pos.z);
   if (h > ARENA_R - 300) {

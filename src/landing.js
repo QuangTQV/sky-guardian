@@ -39,6 +39,19 @@ export const carrierCapable = (spec) => !!spec?.carrier;
 /** Máy bay luyện màn tàu sân bay khi máy bay đang chọn không hạ được trên tàu. */
 export const NAVY_PLANE = 'fa18e';
 
+/**
+ * Khí động học khi tiếp cận (càng, cánh tà đã thả), tính theo đơn vị g. Máy bay bay theo góc đường bay (gam),
+ * còn mũi (pitch) ngóc cao hơn một góc tấn alpha = pitch - gam. Lực nâng = (v / vApp)² · (alpha - a0) / (aoa - a0):
+ * ở đúng tốc độ tiếp cận, đúng góc tấn `aoa` thì lực nâng vừa bằng trọng lượng.
+ * - Chậm hơn thì phải ngóc mũi nhiều hơn; vượt `stall` thì lực nâng sụt, mũi chúi (thất tốc).
+ * - Lực cản: cản hình dạng tăng theo v², cản cảm ứng tăng khi chậm (lực nâng² / v²), càng thêm `gear`. Bay chậm
+ *   quá thì càng chậm càng cản ("phía sau đường cong lực đẩy"): phải thêm ga, không chỉ kéo mũi.
+ * - Lực đẩy tối đa `tmax` g (không đốt sau); động cơ phản lực tăng / giảm lực đẩy trễ chừng `spool` giây.
+ * - Sát mặt đất (dưới nửa sải cánh) có đệm khí: lực nâng tăng tới `ge`, cản cảm ứng giảm, máy bay "lướt" thêm.
+ */
+export const AERO = { aoa: 8 * DEG, a0: -2 * DEG, stall: 16 * DEG, cdp: 0.07, cdi: 0.07, gear: 0.04, tmax: 0.33, spool: 1.2, ge: 0.14, roll: 0.02, brake: 0.46, aeroBrake: 0.2 };
+/** Lực đẩy (0..1) cần để giữ đường trượt ở tốc độ tiếp cận khi càng đã thả. */
+export const THR_APP = (AERO.cdp + AERO.cdi + AERO.gear - Math.sin(3 * DEG)) / AERO.tmax;
 const START_D = 4200;
 const MAX_TRIES = 3;
 const fwdH = (h) => ({ x: Math.sin(h), z: -Math.cos(h) });
@@ -56,20 +69,24 @@ function shipPoint(ship, lx, lz) {
   return { x: ship.x + lx * c - lz * s, z: ship.z + lx * s + lz * c };
 }
 
-/** Ngưỡng hạ cánh hiện tại { x, y, z, h, vy } (tàu chạy và boong nhấp nhô nên tính lại mỗi bước). */
-export function siteOf(L) {
+/**
+ * Ngưỡng hạ cánh hiện tại { x, y, z, h, vy } (tàu chạy và boong nhấp nhô nên tính lại mỗi bước).
+ * stab: bỏ phần nhấp nhô (đèn quang học trên tàu được ổn định bằng con quay, chỉ đường trượt trung bình).
+ */
+export function siteOf(L, stab = false) {
   if (L.kind === 'runway') return { x: RUNWAY.x, y: RUNWAY.y, z: RUNWAY.z, h: RUNWAY.h, vy: 0 };
   const s = L.ship;
   const p = shipPoint(s, DECK.lx, DECK.lz);
   const w = (2 * Math.PI) / 9;
-  return { x: p.x, z: p.z, y: s.y + DECK.top + s.heave * Math.sin(L.t * w), h: wrapAngle(s.yaw + DECK.angle), vy: s.heave * w * Math.cos(L.t * w) };
+  const k = stab ? 0 : 1;
+  return { x: p.x, z: p.z, y: s.y + DECK.top + k * s.heave * Math.sin(L.t * w), h: wrapAngle(s.yaw + DECK.angle), vy: k * s.heave * w * Math.cos(L.t * w) };
 }
 
 const geo = (L) => (L.kind === 'runway' ? RUNWAY : DECK);
 
 /** Vị trí máy bay so với ngưỡng: along (dọc hướng hạ cánh), cross (lệch phải), height (trên mặt hạ cánh). */
-export function relOf(L, pos) {
-  const S = siteOf(L);
+export function relOf(L, pos, stab = false) {
+  const S = siteOf(L, stab);
   const f = fwdH(S.h);
   const r = rightH(S.h);
   const dx = pos.x - S.x;
@@ -83,7 +100,7 @@ export function relOf(L, pos) {
  */
 export function guidance(L, pos) {
   const G = geo(L);
-  const R = relOf(L, pos);
+  const R = relOf(L, pos, true);
   const d = Math.max(1, G.aim - R.along);
   const angle = Math.atan2(R.height - GEAR_H, d) / DEG;
   const gsDev = angle - G.gs / DEG;
@@ -127,6 +144,13 @@ export function startLanding(g, kind, opts = {}) {
   g.tracers = [];
   placeOnApproach(g, L, g.rng);
   toast(g, kind === 'carrier' ? 'Hạ cánh trên tàu sân bay: thả càng và móc hãm, bám đèn quang học' : 'Hạ cánh xuống đường băng: thả càng, bám đèn PAPI, giảm ga khi chạm đất', 'warn');
+  if (kind === 'runway') {
+    // Đài kiểm soát: đường băng hướng 180° nên gọi là đường băng 18; gió báo theo hướng gió thổi tới (độ la bàn).
+    const w = windAt(L);
+    const v = Math.hypot(w.x, w.z);
+    const from = Math.round(((Math.atan2(-w.x, w.z) / DEG + 360) % 360) / 10) * 10 || 360;
+    toast(g, v < 0.5 ? 'Đài: đường băng 18, lặng gió, được phép hạ cánh' : 'Đài: đường băng 18, gió {dir}° {v} m/s, được phép hạ cánh', 'info', { dir: String(from).padStart(3, '0'), v: Math.round(v) });
+  } else toast(g, 'LSO: tàu ngay phía trước, gió trên boong {v} m/s. Gọi bóng khi thấy đèn', 'info', { v: Math.round(L.ship.speed + L.wind) });
   g.events.push({ type: 'landStart', kind });
   return L;
 }
@@ -143,10 +167,16 @@ function placeOnApproach(g, L, rng, d = START_D) {
   const p = g.player;
   p.pos = { x: S.x - f.x * back + r.x * off, y: S.y + Math.tan(G.gs) * d + GEAR_H + (rng() - 0.3) * L.off * 0.2, z: S.z - f.z * back + r.z * off };
   p.yaw = wrapAngle(S.h - side * L.hdg);
-  p.pitch = -G.gs;
+  L.gam = -G.gs;
+  p.pitch = L.gam + AERO.aoa * 0.9;
   p.bank = 0;
   p.speed = L.vApp * 1.05;
-  p.thr = 0.55;
+  p.thr = THR_APP;
+  L.thrust = THR_APP;
+  L.aoa = p.pitch - L.gam;
+  L.vel = null;
+  L.calls = {};
+  L.callT = 0;
   p.gear = 0;
   p.gearCmd = 0;
   p.boosting = false;
@@ -206,42 +236,78 @@ export function updateLanding(g, input, dt) {
   else if (L.phase === 'trap') trap(g, L, p, dt);
 }
 
-/** Bay trên không: mô hình tiếp cận chậm, thật hơn so với khi không chiến. */
+/** Lực đẩy thật đuổi theo cần ga với độ trễ của động cơ phản lực. */
+function spool(L, p, dt) {
+  L.thrust += (p.thr - L.thrust) * Math.min(1, dt / AERO.spool);
+}
+/** Gia tốc lực đẩy (g); ga nhỏ nhất vẫn còn chút lực đẩy (động cơ chạy không tải). */
+const thrustG = (L) => Math.max(0.07, L.thrust) * AERO.tmax;
+
+/** Hệ số lực nâng theo góc tấn (1 ở góc tấn tiếp cận chuẩn), sụt sau góc thất tốc. */
+export function liftK(alpha) {
+  const k = (alpha - AERO.a0) / (AERO.aoa - AERO.a0);
+  if (alpha <= AERO.stall) return k;
+  const kS = (AERO.stall - AERO.a0) / (AERO.aoa - AERO.a0);
+  return kS * Math.max(0.45, 1 - (alpha - AERO.stall) / (8 * DEG));
+}
+
+/**
+ * Luồng khí xoáy sau đuôi tàu (burble): khí bị đảo tàu và thân tàu xé ra, chừng 150–600 m sau đuôi thì giáng xuống
+ * (máy bay "chìm" bất ngờ, phải thêm ga), sát đuôi tàu thì đẩy lên nhẹ. Mạnh theo gió trên boong.
+ */
+function burbleAt(L, along) {
+  if (L.kind !== 'carrier') return 0;
+  const wod = L.ship.speed + L.wind;
+  const k = wod / 14;
+  if (along < -600 || along > 20) return 0;
+  if (along < -150) return -k * 1.4 * Math.sin(((along + 600) / 450) * Math.PI);
+  return k * 0.3 * Math.sin(((along + 150) / 170) * Math.PI);
+}
+
+/** Bay trên không: lực nâng theo góc tấn và tốc độ, lực đẩy trễ, đệm khí sát đất. */
 function flyAir(g, L, p, input, dt) {
   const vA = L.vApp;
   const sx = clamp(input.stickX ?? 0, -1, 1);
   const sy = clamp(input.stickY ?? 0, -1, 1);
   const tb = sx * 35 * DEG;
   p.bank += clamp(tb - p.bank, -45 * DEG * dt, 45 * DEG * dt);
-  // Vòng liệng đúng chuẩn: tốc độ đổi hướng = g·tan(nghiêng)/v.
-  p.yaw = wrapAngle(p.yaw + (9.81 * Math.tan(p.bank)) / Math.max(30, p.speed) * dt);
-  // Thả cần thì giữ nguyên góc ngóc (đã trim), không tự về ngang như khi không chiến.
-  p.pitch = clamp(p.pitch + sy * 7 * DEG * dt, -20 * DEG, 20 * DEG);
-  const gearDrag = 1 - 0.1 * p.gear;
-  const target = vA * (0.45 + 1.15 * p.thr) * gearDrag;
-  p.speed += ((target - p.speed) * 0.3 - Math.sin(p.pitch) * 9.81) * dt;
+  // Cần lên xuống xoay mũi (đã trim: thả cần thì giữ nguyên góc ngóc, không tự về ngang như khi không chiến).
+  p.pitch = clamp(p.pitch + sy * 7 * DEG * dt, -20 * DEG, 25 * DEG);
+  spool(L, p, dt);
+  const R0 = relOf(L, p.pos);
+  // Đệm khí: dưới nửa sải cánh (ước theo chiều dài thân) lực nâng tăng, cản cảm ứng giảm.
+  const span = (g.spec.length ?? 15) * 0.65;
+  const hW = Math.max(0, p.pos.y - (p.gear > 0.5 ? GEAR_H : 1) - Math.max(SEA_Y, groundHeight(p.pos.x, p.pos.z), Math.abs(R0.cross) < 40 && R0.along > -20 && R0.along < geo(L).len ? R0.S.y : -1e9));
+  const ge = 1 + AERO.ge * clamp(1 - hW / (span * 0.5), 0, 1) ** 2;
+  const q = (p.speed / vA) ** 2;
+  let alpha = p.pitch - L.gam;
+  const nL = q * liftK(alpha) * ge;
+  L.stall = alpha > AERO.stall;
+  if (L.stall) p.pitch -= 5 * DEG * dt; // thất tốc: mũi tự chúi xuống
+  // Góc đường bay đổi theo phần lực nâng dư (nghiêng cánh thì phần nâng thẳng đứng giảm).
+  L.gam += (9.81 / Math.max(25, p.speed)) * (nL * Math.cos(p.bank) - Math.cos(L.gam)) * dt;
+  L.gam = clamp(L.gam, -35 * DEG, 30 * DEG);
+  alpha = p.pitch - L.gam;
+  L.aoa = alpha;
+  // Vòng liệng: tốc độ đổi hướng = g · lực nâng · sin(nghiêng) / v.
+  p.yaw = wrapAngle(p.yaw + (9.81 * nL * Math.sin(p.bank)) / Math.max(30, p.speed * Math.cos(L.gam)) * dt);
+  // Tốc độ: lực đẩy - cản hình dạng - cản cảm ứng - cản càng - thành phần trọng lực dọc đường bay.
+  const drag = AERO.cdp * q + (AERO.cdi * nL * nL) / Math.max(0.2, q) / ge + AERO.gear * p.gear;
+  p.speed += 9.81 * (thrustG(L) - drag - Math.sin(L.gam)) * dt;
   p.speed = clamp(p.speed, 20, vA * 2.6);
-  // Thiếu lực nâng khi chậm: chìm thêm; dưới tốc độ thất tốc thì rơi nhanh và mũi chúi xuống.
-  const soft = vA * 0.92;
-  let sink = Math.max(0, (soft - p.speed) / (soft - L.vStall)) ** 2 * 3;
-  L.stall = p.speed < L.vStall;
-  if (L.stall) {
-    sink += (L.vStall - p.speed) * 0.9 + 2;
-    p.pitch -= 4 * DEG * dt;
-  }
-  const turbV = L.turb * Math.sin(L.t * 1.3) * Math.sin(L.t * 0.37 + 2) * 2;
+  // Nhiễu động và luồng xoáy sau đuôi tàu làm máy bay chìm / nổi (gió thẳng đứng, m/s).
+  const turbV = L.turb * Math.sin(L.t * 1.3) * Math.sin(L.t * 0.37 + 2) * 1.4 + burbleAt(L, R0.along);
   const w = windAt(L);
-  const f = forwardOf(p.yaw, p.pitch);
+  const f = forwardOf(p.yaw, L.gam);
   const y0 = p.pos.y;
-  p.pos = {
-    x: p.pos.x + (f.x * p.speed + w.x) * dt,
-    y: p.pos.y + (f.y * p.speed - sink + turbV) * dt,
-    z: p.pos.z + (f.z * p.speed + w.z) * dt,
-  };
+  L.vel = { x: f.x * p.speed + w.x, y: f.y * p.speed + turbV, z: f.z * p.speed + w.z };
+  p.pos = { x: p.pos.x + L.vel.x * dt, y: p.pos.y + L.vel.y * dt, z: p.pos.z + L.vel.z * dt };
   // Tốc độ chìm (m/s, dương là đi xuống), làm mượt để hiển thị.
   const vs = dt > 0 ? (y0 - p.pos.y) / dt : 0;
   L.sink += (vs - L.sink) * Math.min(1, dt * 6);
-  p.gl = 1 + Math.abs(Math.tan(p.bank)) * 0.4;
+  p.gl = nL;
+  if (L.kind === 'carrier') lso(g, L, p);
+  if (g.landing !== L || L.phase !== 'air') return;
   checkContact(g, L, p, vs);
   if (g.landing !== L || L.phase !== 'air') return;
   // Bay vòng lại (cố ý hoặc lỡ): qua hết đường băng mà chưa chạm, hay lệch xa khỏi đường tiếp cận.
@@ -249,6 +315,46 @@ function flyAir(g, L, p, input, dt) {
   const G = geo(L);
   if (R.along > G.len + 150 || Math.abs(R.cross) > 1800 || R.along < -(START_D + 2500) || p.pos.y > 1500) {
     missed(g, L, R.along > G.len ? 'Bay vòng lại' : 'Lệch khỏi đường tiếp cận');
+  }
+}
+
+/**
+ * Sĩ quan hướng dẫn hạ cánh (LSO) trên tàu: gọi chỉnh khi lệch, và ra lệnh bay vòng lại (wave-off) khi ở gần mà
+ * vẫn lệch nguy hiểm, chưa thả càng hay quá chậm: lúc đó cố đáp là đâm vào đuôi tàu.
+ */
+export const LSO = { ball: 1400, waveOff: 450, gs: 1.2, low: 1.5, high: 9, lineup: 8, every: 2.4 };
+function lso(g, L, p) {
+  const G = guidance(L, p.pos);
+  if (G.dist < 0) return;
+  if (G.dist < LSO.ball && !L.calls.ball) {
+    L.calls.ball = true;
+    toast(g, 'LSO: thấy bóng. Giữ góc tấn, bám quả cầu', 'info');
+    return;
+  }
+  const slow = p.speed < L.vApp * 0.9 || L.aoa > AERO.aoa + 3 * DEG;
+  if (G.dist < LSO.waveOff && G.dist > 40 && !L.calls.waveOff) {
+    // Lệch so với đường trượt tính bằng mét (góc lệch phóng đại khi tới gần đuôi tàu nên không dùng góc).
+    const errH = Math.tan(G.gsDev * DEG) * G.dist;
+    const low = (G.gsDev < -LSO.gs && errH < -LSO.low) || (slow && errH < -LSO.low * 0.6);
+    const why = p.gear < 0.95 ? 'chưa thả càng' : low ? 'quá thấp' : Math.abs(G.cross) > LSO.lineup ? 'lệch tâm boong' : errH > LSO.high ? 'quá cao' : null;
+    if (why) {
+      L.calls.waveOff = true;
+      g.events.push({ type: 'waveOff' });
+      return missed(g, L, 'LSO: BAY VÒNG LẠI! ({why})', { why: { k: why } });
+    }
+  }
+  if (L.t < L.callT || G.dist > LSO.ball) return;
+  let call = null;
+  if (G.gsDev < -0.45 && slow) call = 'LSO: thấp và chậm, TĂNG GA!';
+  else if (G.gsDev < -0.45) call = 'LSO: hơi thấp, thêm ga';
+  else if (G.gsDev > 0.6) call = 'LSO: hơi cao, đừng chúi mũi, bớt ga';
+  else if (G.locDev > 1) call = 'LSO: lệch phải, về trái cho vào tâm';
+  else if (G.locDev < -1) call = 'LSO: lệch trái, về phải cho vào tâm';
+  else if (slow) call = 'LSO: chậm, thêm ga';
+  else if (p.speed > L.vApp * 1.12) call = 'LSO: nhanh quá, bớt ga';
+  if (call) {
+    toast(g, call, 'warn');
+    L.callT = L.t + LSO.every;
   }
 }
 
@@ -284,25 +390,39 @@ function touchdown(g, L, p, sinkRate, R) {
   const hdgD = Math.abs(wrapAngle(p.yaw - R.S.h)) / DEG;
   const shipV = carrier ? L.ship.speed * Math.cos(DECK.angle) : 0;
   const vRel = p.speed - shipV;
-  const td = { sink: sinkRate, along: R.along, cross: R.cross, bank: bankD, hdg: hdgD, speed: p.speed };
+  // Trôi ngang so với mặt hạ cánh (m/s): gió ngang chưa bù hết thì bánh xe bị kéo ngang lúc chạm.
+  const vel = L.vel ?? { x: 0, z: 0 };
+  const rr = rightH(R.S.h);
+  // Trên tàu thì tính so với boong đang chạy (boong chéo nên tàu chạy cũng làm boong trượt ngang).
+  const sf = carrier ? forwardOf(L.ship.yaw, 0) : null;
+  const drift = vel.x * rr.x + vel.z * rr.z - (carrier ? (sf.x * rr.x + sf.z * rr.z) * L.ship.speed : 0);
+  const pitchD = p.pitch / DEG;
+  const td = { sink: sinkRate, along: R.along, cross: R.cross, bank: bankD, hdg: hdgD, speed: p.speed, drift, pitch: pitchD };
   L.td = td;
   if (p.gear < 0.95) return crash(g, L, carrier ? 'Chưa thả càng và móc hãm!' : 'Hạ cánh bằng bụng: chưa thả càng!');
-  if (sinkRate > (carrier ? 7 : 5)) return crash(g, L, 'Chạm quá mạnh, gãy càng!');
+  if (sinkRate > (carrier ? 7.5 : 5)) return crash(g, L, 'Chạm quá mạnh, gãy càng!');
   if (bankD > 12) return crash(g, L, 'Đầu cánh quệt xuống mặt đất!');
   if (hdgD > 15) return crash(g, L, 'Lệch hướng quá nhiều khi chạm đất!');
+  if (Math.abs(drift) > 6) return crash(g, L, 'Trôi ngang khi chạm, gãy càng!');
   if (vRel > L.vApp * 1.4) return crash(g, L, 'Quá nhanh, càng không chịu nổi!');
+  // Bánh mũi chạm trước (mũi chúi): càng mũi yếu, chạm mạnh là gãy, nhẹ thì máy bay nảy chồm chồm.
+  if (!carrier && pitchD < -0.5 && sinkRate > 2) return crash(g, L, 'Bánh mũi chạm trước, gãy càng mũi!');
   p.pos.y = R.S.y + GEAR_H;
   p.bank = 0;
   L.sink = 0;
   g.events.push({ type: 'touchdown', sink: sinkRate, carrier, pos: { x: p.pos.x, y: R.S.y, z: p.pos.z } });
   if (!carrier) {
-    // Chạm mạnh nhưng chưa gãy: hỏng nhẹ.
-    if (sinkRate > 3.5) {
-      p.hp = Math.max(1, p.hp - p.maxHp * 0.25);
-      toast(g, 'Chạm đất mạnh! Càng bị hư hại', 'warn');
-    }
+    const hurt = (k, msg) => {
+      p.hp = Math.max(1, p.hp - p.maxHp * k);
+      toast(g, msg, 'warn');
+    };
+    // Chạm mạnh nhưng chưa gãy, quệt đuôi, bánh mũi chạm trước hay trôi ngang: hỏng nhẹ.
+    if (sinkRate > 3.5) hurt(0.25, 'Chạm đất mạnh! Càng bị hư hại');
+    if (pitchD > 15) hurt(0.2, 'Ngóc mũi quá cao, quệt đuôi xuống đường băng!');
+    if (pitchD < -0.5) hurt(0.1, 'Bánh mũi chạm trước, máy bay nảy chồm!');
+    if (Math.abs(drift) > 3) hurt(0.1, 'Trôi ngang khi chạm, lốp bị miết!');
     L.phase = 'roll';
-    toast(g, 'Chạm đất! Giảm ga hết để phanh', 'info');
+    toast(g, 'Chạm đất! Hạ mũi, giảm ga hết để phanh', 'info');
     return;
   }
   // Móc hãm ở sau bánh chính nên bắt sợi cáp đầu tiên phía trước điểm chạm (cách ít hơn 4 m về sau).
@@ -320,26 +440,48 @@ function touchdown(g, L, p, sinkRate, R) {
   g.events.push({ type: 'trap', wire: wire + 1 });
 }
 
-/** Lăn trên đường băng (phanh khi giảm ga) hoặc trượt cáp trên boong (phải tăng ga để cất lên lại). */
+/**
+ * Lăn trên đường băng hoặc trượt cáp trên boong. Đường băng: sau khi chạm, mũi còn ngóc; kéo cần giữ mũi cao thì cánh
+ * hãm bằng khí động (hiệu quả khi còn nhanh), thả cần thì mũi hạ dần. Bánh mũi chạm đất rồi phanh bánh mới ăn hết sức
+ * và mới lái bánh mũi được. Gió ngang đẩy máy bay trôi khi còn nhanh. Trượt cáp: phải tăng ga hết để cất lên lại.
+ */
 function rollOut(g, L, p, input, dt) {
   const R = relOf(L, p.pos);
   const G = geo(L);
   const carrier = L.kind === 'carrier';
   const shipV = carrier ? L.ship.speed * Math.cos(DECK.angle) : 0;
   let vRel = p.speed - shipV;
+  spool(L, p, dt);
+  const q = (p.speed / L.vApp) ** 2;
+  let crossV = 0;
   if (L.phase === 'roll') {
-    const brake = p.thr < 0.15 ? 6.5 : p.thr < 0.4 ? 2.5 : 0.6;
-    vRel = Math.max(0, vRel - brake * dt);
-    p.yaw = wrapAngle(p.yaw + clamp(input.stickX ?? 0, -1, 1) * 5 * DEG * Math.min(1, vRel / 20) * dt);
+    const sy = clamp(input.stickY ?? 0, -1, 1);
+    // Giữ mũi cao (tối đa 13°) khi kéo cần và còn đủ tốc độ; không thì mũi hạ 4°/giây.
+    const holdMax = 13 * DEG * clamp((vRel / L.vApp - 0.35) / 0.4, 0, 1);
+    if (sy > 0.1 && p.pitch > 0.5 * DEG) p.pitch = Math.min(holdMax, p.pitch + sy * 4 * DEG * dt);
+    else p.pitch = Math.max(0, p.pitch - 4 * DEG * dt);
+    const noseDown = p.pitch < 1 * DEG;
+    // Phanh bánh: giữ nút giảm ga khi đã chạm đất (ga về hết thì phanh hết sức). Chỉ về ga hết mà không phanh thì
+    // máy bay vẫn lăn rất xa vì động cơ phản lực ở mức ga nhỏ nhất vẫn còn lực đẩy.
+    L.braking = !!input.down;
+    const brakeK = input.down ? (p.thr < 0.15 ? 1 : 0.4) : 0;
+    const decel = 9.81 * (AERO.roll + AERO.cdp * q + AERO.aeroBrake * q * Math.sin(p.pitch) / Math.sin(13 * DEG) + brakeK * AERO.brake * (noseDown ? 1 : 0.3) - thrustG(L));
+    vRel = Math.max(0, vRel - decel * dt);
+    // Lái bằng bánh mũi (khi mũi đã hạ) hoặc bằng bánh lái hướng (khi còn nhanh).
+    const steer = noseDown ? 5 : 2.5 * clamp(vRel / L.vApp, 0, 1);
+    p.yaw = wrapAngle(p.yaw + clamp(input.stickX ?? 0, -1, 1) * steer * DEG * Math.min(1, vRel / 20) * dt);
+    const w = windAt(L);
+    const rr = rightH(R.S.h);
+    crossV = (w.x * rr.x + w.z * rr.z) * 0.12 * clamp(vRel / L.vApp, 0, 1);
   } else {
-    const target = L.vApp * (0.45 + 1.15 * p.thr);
-    vRel += (target - vRel) * 0.35 * dt;
+    vRel += 9.81 * (thrustG(L) - AERO.roll - AERO.cdp * q) * dt;
+    p.pitch += (0 - p.pitch) * Math.min(1, dt * 2);
   }
   p.speed = vRel + shipV;
-  p.pitch += (0 - p.pitch) * Math.min(1, dt * 2);
   p.bank = 0;
   const f = fwdH(p.yaw);
-  p.pos = { x: p.pos.x + f.x * p.speed * dt, y: R.S.y + GEAR_H, z: p.pos.z + f.z * p.speed * dt };
+  const rr = rightH(R.S.h);
+  p.pos = { x: p.pos.x + (f.x * p.speed + rr.x * crossV) * dt, y: R.S.y + GEAR_H, z: p.pos.z + (f.z * p.speed + rr.z * crossV) * dt };
   const R2 = relOf(L, p.pos);
   if (L.phase === 'roll') {
     if (Math.abs(R2.cross) > G.halfW && vRel > 12) return crash(g, L, 'Lao khỏi đường băng!');
@@ -350,7 +492,8 @@ function rollOut(g, L, p, input, dt) {
   // Trượt cáp: tới mũi boong thì đủ tốc độ là bay tiếp, thiếu là rơi xuống biển.
   if (R2.along > G.len || Math.abs(R2.cross) > G.halfW + 2) {
     if (vRel < L.vStall) return crash(g, L, 'Không đủ tốc độ, rơi khỏi mũi tàu!');
-    p.pitch = 6 * DEG;
+    p.pitch = 6 * DEG + AERO.aoa;
+    L.gam = 6 * DEG;
     missed(g, L, 'Trượt cáp! Bay vòng lại');
   }
 }
@@ -376,10 +519,10 @@ function followDeck(L, p) {
 }
 
 /** Bay vòng lại: mất một lượt (nhiên liệu chỉ đủ MAX_TRIES lượt), đưa về đường tiếp cận. */
-function missed(g, L, why) {
+function missed(g, L, why, params) {
   L.tries += 1;
   if (L.tries > MAX_TRIES) return crash(g, L, 'Hết nhiên liệu! Phi công phải nhảy dù', 'fuel');
-  toast(g, why, 'warn');
+  toast(g, why, 'warn', params);
   toast(g, 'Lượt tiếp cận {n}/{max}', 'info', { n: L.tries, max: MAX_TRIES });
   L.phase = 'reset';
   L.resetAt = L.t + 2.5;
@@ -389,8 +532,9 @@ function missed(g, L, why) {
 /** Chấm điểm kiểu sĩ quan hướng dẫn hạ cánh (LSO): điểm chạm, tốc độ chìm, lệch tâm, nghiêng, tốc độ. */
 export function gradeLanding(kind, td, vApp) {
   const G = kind === 'runway' ? RUNWAY : DECK;
-  let pen = Math.abs(td.cross) / (kind === 'runway' ? 5 : 3) + td.bank / 5 + Math.max(0, Math.abs(td.speed - vApp) / vApp - 0.08) * 10;
-  if (kind === 'runway') pen += Math.abs(td.along - G.aim) / 120 + Math.max(0, td.sink - 1.5) * 0.6;
+  let pen = Math.abs(td.cross) / (kind === 'runway' ? 5 : 3) + td.bank / 5 + Math.max(0, Math.abs(td.speed - vApp) / vApp - 0.08) * 10 + Math.max(0, Math.abs(td.drift ?? 0) - 1) / 2;
+  // Đường băng: nâng mũi rồi lướt trên đệm khí nên bánh chạm sau điểm ngắm; vùng chạm tốt là 50–250 m sau điểm ngắm.
+  if (kind === 'runway') pen += Math.max(0, Math.abs(td.along - G.aim - 150) - 100) / 120 + Math.max(0, td.sink - 1.5) * 0.6;
   else pen += [1.8, 0.8, 0, 0.8][td.wire - 1] + Math.max(0, td.sink - 4.5) * 0.5;
   const grade = pen < 0.8 ? 'XUẤT SẮC' : pen < 1.8 ? 'TỐT' : pen < 3 ? 'ĐẠT' : 'NGUY HIỂM';
   return { pen, grade };

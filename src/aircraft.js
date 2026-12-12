@@ -459,12 +459,32 @@ export const AIRCRAFT = {
     stats: { cruise: 185, max: 290, turn: 56, roll: 240, hp: 110, missiles: 8, gun: 10 },
     color: '#858e96',
   },
+  hailuu: {
+    id: 'hailuu',
+    name: 'V-61 Hải Lưu',
+    origin: 'Quần đảo Lam Hải (hư cấu)',
+    maker: 'Xưởng thiết kế Hải Lưu (hư cấu)',
+    firstFlight: 2036,
+    role: 'Tiêm kích tàng hình thế hệ 6 (giả tưởng)',
+    topSpeed: 'Mach 2,4+',
+    length: 20.8,
+    stealth: 0.92,
+    supermaneuver: true,
+    facts: [
+      'Mẫu máy bay hoàn toàn hư cấu: thân cánh liền hình cánh diều, không có đuôi đứng và hai miệng phụt dẹt khép kín.',
+      'Động cơ chu trình biến thiên và điều hướng phụt giúp vừa bay hành trình tiết kiệm, vừa tăng tốc và lượn gắt khi giao chiến.',
+      'Tên lửa và pháo đặt trong khoang kín; các dải cảm biến phân tán ôm sát mũi và hai bên thân để giữ bề mặt tàng hình liền mạch.',
+      'Thiết kế hướng tới phối hợp với máy bay không người lái hộ tống, nhưng trong game Hải Lưu vẫn do người chơi trực tiếp điều khiển.',
+    ],
+    stats: { cruise: 192, max: 305, turn: 57, roll: 250, hp: 115, missiles: 10, gun: 11 },
+    color: '#667c91',
+  },
 };
 
 /** Thứ tự trong nhà chứa: từ thế hệ cũ đến mới. */
 export const AIRCRAFT_ORDER = [
   'f5e', 'mig21', 'jf17', 'f16', 'gripen', 'j10c', 'mig29', 'mirage2000', 'fa18e', 'f14', 'f15c', 'su27', 'su30',
-  'mig31', 'su34', 'typhoon', 'rafale', 'kf21', 'su35', 'f117', 'f35', 'f35b', 'j20', 'su57', 'su47', 'f22',
+  'mig31', 'su34', 'typhoon', 'rafale', 'kf21', 'su35', 'f117', 'f35', 'f35b', 'j20', 'su57', 'su47', 'f22', 'hailuu',
 ];
 
 /** Phe địch hư cấu, không gắn với quốc gia có thật. */

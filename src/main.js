@@ -176,6 +176,31 @@ addEventListener('touchmove', (e) => {
   pinch = d;
 }, { passive: true });
 addEventListener('touchend', () => (pinch = null));
+// kéo một ngón / chuột trên cảnh ở màn chọn máy bay: ngang xoay quanh máy bay, dọc đổi góc nhìn trên / dưới
+const spinPtrs = new Map();
+addEventListener('pointerdown', (e) => {
+  if (game || !onScene(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  spinPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const hv = world.hangarView;
+  hv.vel = 0;
+  hv.held = true;
+  hv.idleT = 0;
+  hv.lastMove = e.timeStamp;
+});
+addEventListener('pointermove', (e) => {
+  const s = spinPtrs.get(e.pointerId);
+  if (!s) return;
+  // hai ngón là đang chụm để thu phóng, không xoay
+  if (spinPtrs.size === 1 && !game) world.hangarView.drag(e.clientX - s.x, e.clientY - s.y, e.timeStamp);
+  s.x = e.clientX;
+  s.y = e.clientY;
+});
+const spinEnd = (e) => {
+  if (!spinPtrs.delete(e.pointerId)) return;
+  if (spinPtrs.size === 0) world.hangarView.release(e.timeStamp);
+};
+addEventListener('pointerup', spinEnd);
+addEventListener('pointercancel', spinEnd);
 const audio = createAudio();
 window.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 // sinh sẵn âm thanh khi trình duyệt rảnh (sau khi màn chọn máy bay đã hiện)
@@ -923,13 +948,16 @@ function trainingOver() {
 }
 
 const LAND_TIPS = [
-  'Ga chỉnh tốc độ, góc ngóc chỉnh độ cao: chậm thì tăng ga, cao thì hạ mũi một chút.',
+  'Mũi luôn ngóc cao hơn đường bay một góc tấn (khoảng 8°): xem vạch đường bay trên HUD chứ đừng nhìn mũi. Chậm thì tăng ga, cao thì hạ mũi một chút.',
   'Thả càng sớm, từ khoảng 3 km: càng thả ra thì máy bay chậm lại, cần thêm chút ga.',
   'Gió ngang đẩy máy bay lệch tâm: quay mũi chếch về phía gió một chút để bay thẳng theo đường băng.',
-  'Đường băng: ngay trước khi chạm (dưới 5 m), nâng mũi nhẹ để giảm tốc độ chìm. Chạm xong giảm ga hết để phanh.',
+  'Đường băng: dưới 6 m thì nâng mũi nhẹ (flare), máy bay sẽ lướt trên đệm khí rồi chạm êm. Chạm xong hạ mũi rồi giữ nút giảm ga để phanh.',
   'Tàu sân bay: không nâng mũi lúc chạm, cứ giữ góc trượt tới boong để móc hãm bắt cáp.',
   'Trượt cáp thì tăng ga hết ngay: hết boong mà chưa đủ tốc độ là rơi xuống biển.',
   'Bốn đèn PAPI: 2 trắng 2 đỏ là đúng góc trượt; toàn đỏ là quá thấp, toàn trắng là quá cao.',
+  'Động cơ phản lực tăng lực đẩy chậm vài giây (vạch trắng cạnh thanh ga): thêm ga sớm, đừng đợi tới lúc đã thấp.',
+  'Tàu sân bay: vài trăm mét sau đuôi tàu có luồng khí giáng xuống làm máy bay chìm bất ngờ, chuẩn bị thêm ga.',
+  'LSO hô BAY VÒNG LẠI là phải bay vòng: cố đáp khi quá thấp hay lệch tâm là đâm vào đuôi tàu.',
 ];
 
 /**

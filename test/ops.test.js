@@ -156,7 +156,7 @@ test('săn bệ phóng: ẩn thì không đánh dấu được, dựng tên lử
 
 test('chương 3: tám nhiệm vụ, mỗi nhiệm vụ dùng ít nhất một lối chơi mới', () => {
   const NEW = ['salvo', 'dash', 'holdout', 'duel', 'convoy', 'hunt'];
-  const ch3 = MISSIONS.slice(MISSIONS.findIndex((m) => m.id === 'm20'));
+  const ch3 = MISSIONS.slice(MISSIONS.findIndex((m) => m.id === 'm20'), MISSIONS.findIndex((m) => m.id === 'm28'));
   assert.equal(ch3.length, 8);
   for (const m of ch3) assert.ok(m.waves.some((w) => NEW.includes(w.type)), m.id);
   for (const k of NEW) assert.ok(ch3.some((m) => m.waves.some((w) => w.type === k)), k);
