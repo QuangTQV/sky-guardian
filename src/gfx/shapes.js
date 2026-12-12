@@ -272,7 +272,31 @@ export function polygonNozzle(x, y, z, w, h, len) {
     [z + len * 0.88, w * 0.78, h * 0.68, h * 0.68, 0, 4],
   ], { capStart: true, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.02 });
   inner.translate(x, y, 0);
-  return { shell: faceted, inner };
+  // Vòng chuyển tiếp nối biên dạng tròn của bầu động cơ với họng bát giác của vòi xả.
+  const rimPos = [];
+  const rimIndex = [];
+  const point = (i, count) => {
+    const th = (i / count) * Math.PI * 2;
+    const c = Math.cos(th), s = Math.sin(th);
+    return [x + Math.sign(c) * Math.pow(Math.abs(c), 0.5) * w * 0.94,
+      y + Math.sign(s) * Math.pow(Math.abs(s), 0.5) * h * 0.92, z];
+  };
+  for (let i = 0; i < 40; i++) rimPos.push(...point(i, 40));
+  for (let i = 0; i < 8; i++) rimPos.push(...point(i, 8));
+  for (let side = 0; side < 8; side++) {
+    const start = side * 5, innerStart = 40 + side, innerEnd = 40 + ((side + 1) % 8);
+    for (let i = 0; i < 5; i++) {
+      const a = start + i, b = start + i + 1;
+      rimIndex.push(innerStart, a, b);
+    }
+    rimIndex.push(innerStart, start + 5, innerEnd);
+  }
+  const rim = new THREE.BufferGeometry();
+  rim.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
+  rim.setIndex(rimIndex);
+  rim.computeVertexNormals();
+  heatTint(rim, z - 0.1, z + 0.1);
+  return { shell: faceted, inner, rim };
 }
 
 /** Tô màu theo đỉnh cho kim loại nóng: titan xám → nâu đồng → xanh tím ở miệng. */

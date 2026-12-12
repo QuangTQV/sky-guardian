@@ -244,6 +244,7 @@ function jet(spec) {
         ? polygonNozzle(x, n.y, n.z, n.poly[0], n.poly[1], n.len)
         : n.flat ? flatNozzle(x, n.y, n.z, n.flat[0], n.flat[1], n.len) : roundNozzle(x, n.y, n.z, n.r, n.len, n.petals ?? 16);
       P.nozzle.push(parts.shell);
+      if (parts.rim) P.nozzle.push(parts.rim);
       P.inner.push(parts.inner);
       if (!n.flat && !n.poly) {
         // vòng giữ lửa buồng đốt tăng lực và nón đuôi tua-bin ở đáy lòng ống phụt
@@ -814,11 +815,12 @@ const HAILUU_BODY = chined([
     [8.4, 0.42, 0.3, 0.25, -0.02, 2.5], [9.25, 0.12, 0.1, 0.08, 0, 2.6],
   ], -6.1, 1.18);
 const HAILUU_ENGINES = [
-  // Bầu động cơ loe dần ở đuôi để khớp tiết diện và liền thành ống phụt.
+  // Bầu động cơ loe thành chụp đuôi phủ quanh gốc vòi phụt, rồi thu gọn đúng đường thoát khí.
   [[-4.6, 0.46, 0.42, 0.43, -0.38, 4], [-3.5, 0.56, 0.5, 0.52, -0.39, 4],
     [-1.4, 0.59, 0.55, 0.58, -0.4, 3], [3.8, 0.58, 0.55, 0.58, -0.42, 2.5],
     [7.0, 0.56, 0.5, 0.52, -0.4, 2.2], [7.8, 0.63, 0.45, 0.47, -0.4, 2.2],
-    [8.28, 0.72, 0.39, 0.41, -0.4, 3], [8.58, 0.7708, 0.368, 0.368, -0.4, 4]],
+    [8.28, 0.72, 0.39, 0.41, -0.4, 3], [8.58, 0.7708, 0.368, 0.368, -0.4, 4],
+    [8.88, 0.79, 0.385, 0.385, -0.4, 4], [9.05, 0.58, 0.24, 0.24, -0.4, 4]],
 ];
 const HAILUU_WINGS = [
   // Gốc cánh kéo dài thành LERX; mép trước có hai góc gãy rõ như cánh tiêm kích Nga.
@@ -830,7 +832,7 @@ const HAILUU_WINGS = [
 /** V-61 Hải Lưu: tiêm kích tàng hình hai động cơ, cánh xuôi và đuôi nghiêng kép. */
 const hailuu = () => jet({
   body: HAILUU_BODY,
-  pods: [{ st: HAILUU_ENGINES[0], mirror: true, open: true, capEnd: false, x: 1.48, seg: 36 }],
+  pods: [{ st: HAILUU_ENGINES[0], mirror: true, open: true, capEnd: false, x: 1.48, seg: 40 }],
   canopy: [[-7.8, 0.02, 0.02, 0.02, 0.46], [-7.15, 0.34, 0.34, 0.035, 0.47], [-6.2, 0.43, 0.5, 0.04, 0.49], [-5.1, 0.4, 0.47, 0.04, 0.52], [-4.1, 0.22, 0.25, 0.03, 0.56]],
   frames: [-7.1],
   seats: [-5.8],
