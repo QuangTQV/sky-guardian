@@ -87,18 +87,23 @@ const SHIP = {
 const ARMOR = { gun: 0.4, missile: 3 };
 const FLAK = { range: 2600, rate: 0.5, dmg: 7, blast: 30, low: 120 };
 const CRUISE = { speed: 230, hp: 12, score: 250, alt: 35, baseDamage: 12 };
+/**
+ * Độ mạnh các nâng cấp (mỗi cấp): pháo +25% sát thương, giáp +15% máu tối đa, mỗi lần hạ địch hồi 4% máu,
+ * tự sửa chữa sau `delay` giây không trúng đạn hồi `rate` máu tối đa mỗi giây, chỉ tới mức trần `cap[cấp]`.
+ */
+export const PERK_K = { gun: 0.25, armor: 0.15, vamp: 0.04, regen: { delay: 6, rate: 0.008, cap: [0, 0.6, 0.75] } };
 /** Nâng cấp chọn sau mỗi đợt (mỗi ván một bộ khác nhau). max: số lần chọn tối đa. */
 export const PERKS = {
   missiles: { name: 'Khoang tên lửa mở rộng', desc: '+2 tên lửa mang theo', max: 3, icon: '🚀' },
   lock: { name: 'Radar nâng cấp', desc: 'Khoá nhanh hơn 30%, tầm khoá xa hơn 25%', max: 2, icon: '📡' },
-  gun: { name: 'Đạn xuyên giáp', desc: 'Pháo +35% sát thương', max: 3, icon: '🎯' },
-  armor: { name: 'Giáp gia cường', desc: '+25% máu tối đa và hồi đầy máu', max: 3, icon: '🛡️' },
+  gun: { name: 'Đạn xuyên giáp', desc: 'Pháo +25% sát thương', max: 3, icon: '🎯' },
+  armor: { name: 'Giáp gia cường', desc: '+15% máu tối đa', max: 3, icon: '🛡️' },
   flares: { name: 'Mồi nhiệt cải tiến', desc: 'Đánh lừa tên lửa chắc hơn (+8%) và thả nhanh hơn', max: 2, icon: '✨' },
   salvo: { name: 'Loạt kép', desc: 'Mỗi lần phóng bắn thêm một quả miễn phí vào mục tiêu thứ hai', max: 1, icon: '💥' },
   wingman: { name: 'Đồng đội yểm trợ', desc: 'Một tiêm kích phe ta bay cùng và tự đánh địch', max: 2, icon: '🤝' },
-  regen: { name: 'Tự sửa chữa', desc: 'Không trúng đạn 4 giây thì tự hồi máu', max: 2, icon: '🔧' },
+  regen: { name: 'Tự sửa chữa', desc: 'Không trúng đạn 6 giây thì từ từ hồi máu, tới 60% máu (cấp 2: 75%)', max: 2, icon: '🔧' },
   engine: { name: 'Động cơ cải tiến', desc: 'Tăng tốc lâu hơn 60%, tốc độ tối đa +8%', max: 2, icon: '🔥' },
-  vamp: { name: 'Chiến lợi phẩm', desc: 'Mỗi lần hạ địch hồi 6% máu', max: 2, icon: '❤️' },
+  vamp: { name: 'Chiến lợi phẩm', desc: 'Mỗi lần hạ địch hồi 4% máu', max: 2, icon: '❤️' },
   magnet: { name: 'Thu hồi tầm xa', desc: 'Nhặt vật phẩm từ xa gấp 3, địch rơi đồ nhiều hơn', max: 1, icon: '🧲' },
 };
 /** Vật phẩm rơi khi hạ địch: bay qua để nhặt. */
@@ -664,7 +669,7 @@ function updateGun(g, dt) {
   g.shots += 1;
   if (hit) {
     g.hits += 1;
-    damageEnemy(g, c.e, g.spec.stats.gun * (1 + 0.35 * lv(g, 'gun')) * (over ? 2 : 1), 'gun');
+    damageEnemy(g, c.e, g.spec.stats.gun * (1 + PERK_K.gun * lv(g, 'gun')) * (over ? 2 : 1), 'gun');
   }
 }
 
@@ -843,7 +848,7 @@ function damageEnemy(g, e, amount, by) {
     return;
   }
   const vamp = lv(g, 'vamp');
-  if (vamp) g.player.hp = Math.min(g.player.maxHp, g.player.hp + g.player.maxHp * 0.06 * vamp);
+  if (vamp) g.player.hp = Math.min(g.player.maxHp, g.player.hp + g.player.maxHp * PERK_K.vamp * vamp);
   // Liên hoàn: hạ tiếp trong STREAK_WINDOW giây thì hệ số điểm tăng (tối đa x5).
   const s = g.streak;
   s.n = g.t < s.until ? s.n + 1 : 1;
@@ -1744,8 +1749,10 @@ export function choosePerk(g, id) {
     p.maxMissiles = s.missiles + 2 * L;
     p.missiles = p.maxMissiles;
   } else if (id === 'armor') {
-    p.maxHp = Math.round(s.hp * (g.mod === 'glass' ? 0.6 : 1) * (1 + 0.25 * L));
-    p.hp = p.maxHp;
+    // Máu tối đa tăng; máu hiện có chỉ cộng thêm đúng phần tăng (không hồi đầy như trước).
+    const before = p.maxHp;
+    p.maxHp = Math.round(s.hp * (g.mod === 'glass' ? 0.6 : 1) * (1 + PERK_K.armor * L));
+    p.hp = Math.min(p.maxHp, p.hp + (p.maxHp - before));
   } else if (id === 'engine') {
     g.pstats = { ...s, max: s.max * (1 + 0.08 * L) };
   } else if (id === 'wingman') ensureAllies(g);
@@ -1772,7 +1779,10 @@ function afterChoice(g) {
 function updatePerkEffects(g, dt) {
   const p = g.player;
   const regen = lv(g, 'regen');
-  if (regen && g.t - (g.lastHitT ?? -99) > 4) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.02 * regen * dt);
+  const R = PERK_K.regen;
+  // Hồi chậm và chỉ tới một mức trần: vá tạm giữa trận chứ không thay được vật phẩm sửa chữa hay hồi máu cuối đợt.
+  const cap = p.maxHp * R.cap[regen];
+  if (regen && g.t - (g.lastHitT ?? -99) > R.delay && p.hp < cap) p.hp = Math.min(cap, p.hp + p.maxHp * R.rate * regen * dt);
 }
 
 // ---------- đồng đội ----------

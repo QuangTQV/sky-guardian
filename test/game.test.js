@@ -494,7 +494,7 @@ test('nâng cấp giáp tăng máu tối đa; F-35B chọn xong mới về hạ 
   assert.equal(g.cine, null, 'chưa hạ cánh khi đang chọn');
   g.choice.options = ['armor', 'gun', 'lock'];
   choosePerk(g, 'armor');
-  assert.equal(g.player.maxHp, Math.round(AIRCRAFT.f35b.stats.hp * 1.25));
+  assert.equal(g.player.maxHp, Math.round(AIRCRAFT.f35b.stats.hp * 1.15));
   assert.equal(g.cine.kind, 'land');
 });
 
@@ -611,7 +611,7 @@ test('thử thách hằng ngày: vỏ mỏng giảm độ bền, bầy đàn th�
   assert.equal(glass.player.maxHp, Math.round(s.hp * 0.6));
   glass.choice = { options: ['armor'] };
   choosePerk(glass, 'armor');
-  assert.equal(glass.player.maxHp, Math.round(s.hp * 0.6 * 1.25), 'giáp vẫn giữ biến thể vỏ mỏng');
+  assert.equal(glass.player.maxHp, Math.round(s.hp * 0.6 * 1.15), 'giáp vẫn giữ biến thể vỏ mỏng');
   const count = (mod) => {
     const g = createGame({ plane: 'f16', seed: 1, mod, perks: false });
     run(g, 2.5);
