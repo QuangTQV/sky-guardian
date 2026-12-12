@@ -278,8 +278,8 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const point = (i, count) => {
     const th = (i / count) * Math.PI * 2;
     const c = Math.cos(th), s = Math.sin(th);
-    return [x + Math.sign(c) * Math.pow(Math.abs(c), 0.5) * w * 0.94,
-      y + Math.sign(s) * Math.pow(Math.abs(s), 0.5) * h * 0.92, z];
+    return [x + Math.sign(c) * Math.pow(Math.abs(c), 0.5) * w * 1.025,
+      y + Math.sign(s) * Math.pow(Math.abs(s), 0.5) * h * 1.025, z];
   };
   for (let i = 0; i < 40; i++) rimPos.push(...point(i, 40));
   for (let i = 0; i < 8; i++) rimPos.push(...point(i, 8));
@@ -295,7 +295,7 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   rim.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
   rim.setIndex(rimIndex);
   rim.computeVertexNormals();
-  const rimColor = new THREE.Color(integrated ? '#ffffff' : '#3d4b55');
+  const rimColor = new THREE.Color(integrated ? '#dbe1e4' : '#65717a');
   const rimColors = new Float32Array(rimPos.length);
   for (let i = 0; i < rimColors.length; i += 3) rimColors.set([rimColor.r, rimColor.g, rimColor.b], i);
   rim.setAttribute('color', new THREE.BufferAttribute(rimColors, 3));
@@ -308,27 +308,56 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const surfacePoint = (angle, t, scale = 1) => {
     const [rw, rh] = profile(t);
     const c = Math.cos(angle), s = Math.sin(angle);
-    const serration = t > 0.96 ? 0.035 * Math.cos(angle * 4) : 0;
+    const serration = t > 0.96 ? 0.05 * Math.cos(angle * 4) : 0;
     return [x + Math.sign(c) * Math.pow(Math.abs(c), 0.5) * rw * scale,
       y + Math.sign(s) * Math.pow(Math.abs(s), 0.5) * rh * scale,
       z + len * t + serration];
   };
   const petalPos = [];
+  const petalColor = [];
   const angles = [0.12, 0.38, 0.66, 0.94];
+  const writePetalTri = (a, b, c, base, heat) => {
+    petalPos.push(...a, ...b, ...c);
+    for (const p of [a, b, c]) {
+      const t = THREE.MathUtils.clamp((p[2] - z) / len, 0, 1);
+      const warm = THREE.MathUtils.smoothstep(t, 0.45, 0.98);
+      const color = base.clone().lerp(heat, warm);
+      petalColor.push(color.r, color.g, color.b);
+    }
+  };
+  const metals = [new THREE.Color('#b5c0c5'), new THREE.Color('#75858d')];
+  const heatColors = [new THREE.Color('#876747'), new THREE.Color('#586b82')];
   for (let i = 0; i < 8; i++) {
-    const a0 = (i / 8) * Math.PI * 2 + 0.025;
-    const a1 = ((i + 1) / 8) * Math.PI * 2 - 0.025;
+    const a0 = (i / 8) * Math.PI * 2 + 0.04;
+    const a1 = ((i + 1) / 8) * Math.PI * 2 - 0.04;
+    const base = metals[i % 2], heat = heatColors[i % 2];
     for (let row = 0; row < angles.length - 1; row++) {
       const t0 = angles[row], t1 = angles[row + 1] + (row === angles.length - 2 ? (i % 2 ? -0.035 : 0.035) : 0);
       const p00 = surfacePoint(a0, t0, 1.012), p01 = surfacePoint(a1, t0, 1.012);
       const p10 = surfacePoint(a0, t1, 1.012), p11 = surfacePoint(a1, t1, 1.012);
-      petalPos.push(...p00, ...p10, ...p01, ...p01, ...p10, ...p11);
+      writePetalTri(p00, p10, p01, base, heat);
+      writePetalTri(p01, p10, p11, base, heat);
     }
   }
   const petals = new THREE.BufferGeometry();
   petals.setAttribute('position', new THREE.Float32BufferAttribute(petalPos, 3));
+  petals.setAttribute('color', new THREE.Float32BufferAttribute(petalColor, 3));
   petals.computeVertexNormals();
-  heatTint(petals, z, z + len, integrated ? '#c2c8ca' : '#687179');
+
+  // Gân chấp hành nổi trên từng cánh, bắt sáng dọc theo chiều mở của vòi phụt.
+  const railPos = [], railColor = [];
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    const c0 = surfacePoint(a - 0.022, 0.66, 1.04), c1 = surfacePoint(a + 0.022, 0.66, 1.04);
+    const c2 = surfacePoint(a - 0.022, 0.92, 1.04), c3 = surfacePoint(a + 0.022, 0.92, 1.04);
+    railPos.push(...c0, ...c2, ...c1, ...c1, ...c2, ...c3);
+    const color = new THREE.Color(i % 2 ? '#7d8d94' : '#b49a76');
+    for (let k = 0; k < 6; k++) railColor.push(color.r, color.g, color.b);
+  }
+  const rails = new THREE.BufferGeometry();
+  rails.setAttribute('position', new THREE.Float32BufferAttribute(railPos, 3));
+  rails.setAttribute('color', new THREE.Float32BufferAttribute(railColor, 3));
+  rails.computeVertexNormals();
 
   // Hai vòng đai giữ cánh phụt và các gân hướng tâm chia đều quanh vành.
   const bandPos = [];
@@ -374,17 +403,17 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   for (let i = 0; i < 8; i++) {
     const angle = (i / 8) * Math.PI * 2;
     for (let j = 0; j < seamRows.length - 1; j++) {
-      const a = surfacePoint(angle - 0.009, seamRows[j], 1.026);
-      const b = surfacePoint(angle + 0.009, seamRows[j], 1.026);
-      const c = surfacePoint(angle - 0.009, seamRows[j + 1], 1.026);
-      const d = surfacePoint(angle + 0.009, seamRows[j + 1], 1.026);
+      const a = surfacePoint(angle - 0.022, seamRows[j], 1.026);
+      const b = surfacePoint(angle + 0.022, seamRows[j], 1.026);
+      const c = surfacePoint(angle - 0.022, seamRows[j + 1], 1.026);
+      const d = surfacePoint(angle + 0.022, seamRows[j + 1], 1.026);
       seamPos.push(...a, ...c, ...b, ...b, ...c, ...d);
     }
   }
   const seams = new THREE.BufferGeometry();
   seams.setAttribute('position', new THREE.Float32BufferAttribute(seamPos, 3));
   seams.computeVertexNormals();
-  return { shell: faceted, inner, rim, petals, bands, seams, throat };
+  return { shell: faceted, inner, rim, petals, rails, bands, seams, throat };
 }
 
 /** Tô màu theo đỉnh cho kim loại nóng: titan xám → nâu đồng → xanh tím ở miệng. */

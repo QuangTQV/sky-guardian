@@ -28,7 +28,7 @@ const MATS = {
   armor: () => mat('#465661', { roughness: 0.38, metalness: 0.62, side: THREE.DoubleSide }),
   energy: () => mat('#5beaff', { roughness: 0.22, metalness: 0.1, emissive: '#18cfff', emissiveIntensity: 2.2, side: THREE.DoubleSide }),
   dark: () => mat('#0d0f11', { roughness: 0.95, metalness: 0 }),
-  nozzle: () => mat('#ffffff', { roughness: 0.32, metalness: 0.9, vertexColors: true, side: THREE.DoubleSide }),
+  nozzle: () => mat('#ffffff', { roughness: 0.42, metalness: 0.72, vertexColors: true, side: THREE.DoubleSide }),
   inner: () => mat('#17130f', { roughness: 0.8, metalness: 0.5 }),
   missile: MISSILE,
   pilot: () => mat('#3c4031', { roughness: 0.85, metalness: 0 }),
@@ -246,8 +246,9 @@ function jet(spec) {
         ? polygonNozzle(x, n.y, n.z, n.poly[0], n.poly[1], n.len, n.integrated)
         : n.flat ? flatNozzle(x, n.y, n.z, n.flat[0], n.flat[1], n.len) : roundNozzle(x, n.y, n.z, n.r, n.len, n.petals ?? 16);
       (n.integrated && n.poly ? P.paint : P.nozzle).push(parts.shell);
-      if (parts.rim) (n.integrated ? P.paint : P.nozzle).push(parts.rim);
+      if (parts.rim) P.nozzle.push(parts.rim);
       if (parts.petals) P.nozzle.push(parts.petals);
+      if (parts.rails) P.nozzle.push(parts.rails);
       if (parts.bands) P.nozzle.push(parts.bands);
       if (parts.throat) P.nozzle.push(parts.throat);
       if (parts.seams) P.dark.push(parts.seams);
