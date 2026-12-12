@@ -481,11 +481,11 @@ export const AIRCRAFT = {
     firstFlight: 2036,
     role: 'Tiêm kích tàng hình thế hệ 6 (giả tưởng)',
     topSpeed: 'Mach 2,4+',
-    length: 20.8,
+    length: 18.5,
     stealth: 0.92,
     supermaneuver: true,
     facts: [
-      'Mẫu máy bay hoàn toàn hư cấu: thân cánh liền hai tầng, cánh mũi thấp và hai đuôi đứng nghiêng ra ngoài.',
+      'Tiêm kích cánh bay liền, buồng lái thấp, mép sau răng cưa và không có đuôi đứng.',
       'Động cơ chu trình biến thiên và điều hướng phụt giúp vừa bay hành trình tiết kiệm, vừa tăng tốc và lượn gắt khi giao chiến.',
       'Vũ khí nằm trong khoang kín; cảm biến quang điện tử dưới mũi và hai bên thân giữ bề mặt ngoài gọn, ít gờ lồi.',
       'Thiết kế hướng tới phối hợp với máy bay không người lái hộ tống, nhưng trong game Hải Lưu vẫn do người chơi trực tiếp điều khiển.',
