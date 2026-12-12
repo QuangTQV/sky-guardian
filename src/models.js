@@ -7,7 +7,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { glowTexture } from './gfx/textures.js';
 import { LIVERY, liveryMaterial } from './gfx/livery.js';
-import { fin, flatNozzle, loft, mergeGeos, missileGeo, mirrorX, naca, roundNozzle, setDetail, wing } from './gfx/shapes.js';
+import { fin, flatNozzle, loft, mergeGeos, missileGeo, mirrorX, naca, polygonNozzle, roundNozzle, setDetail, wing } from './gfx/shapes.js';
 
 const matCache = new Map();
 export function mat(color, opts = {}) {
@@ -240,15 +240,18 @@ function jet(spec) {
   const nozzles = [];
   for (const n of spec.nozzles ?? []) {
     for (const x of n.x ? [n.x, -n.x] : [0]) {
-      const parts = n.flat ? flatNozzle(x, n.y, n.z, n.flat[0], n.flat[1], n.len) : roundNozzle(x, n.y, n.z, n.r, n.len, n.petals ?? 16);
+      const parts = n.poly
+        ? polygonNozzle(x, n.y, n.z, n.poly[0], n.poly[1], n.len)
+        : n.flat ? flatNozzle(x, n.y, n.z, n.flat[0], n.flat[1], n.len) : roundNozzle(x, n.y, n.z, n.r, n.len, n.petals ?? 16);
       P.nozzle.push(parts.shell);
       P.inner.push(parts.inner);
-      if (!n.flat) {
+      if (!n.flat && !n.poly) {
         // vòng giữ lửa buồng đốt tăng lực và nón đuôi tua-bin ở đáy lòng ống phụt
         P.inner.push(new THREE.TorusGeometry(n.r * 0.52, n.r * 0.035, 6, 28).translate(x, n.y, n.z + n.len * 0.38));
         P.inner.push(new THREE.ConeGeometry(n.r * 0.26, n.r * 0.45, 14).rotateX(Math.PI / 2).translate(x, n.y, n.z + n.len * 0.2 + n.r * 0.22));
       }
-      nozzles.push({ x, y: n.y, z: n.z + n.len, r: n.flat ? Math.min(n.flat[0], n.flat[1] * 1.4) : n.r * 0.85 });
+      const r = n.poly ? Math.min(n.poly[0], n.poly[1] * 1.4) : n.flat ? Math.min(n.flat[0], n.flat[1] * 1.4) : n.r * 0.85;
+      nozzles.push({ x, y: n.y, z: n.z + n.len, r });
     }
   }
 
@@ -819,8 +822,8 @@ const HAILUU_ENGINES = [
 const HAILUU_WINGS = [
   // Cánh gãy khúc xuôi vừa, gốc cánh hòa vào cửa hút khí và đầu cánh thuôn.
   [[0.52, -7.4, 2.75, -0.12, 0.055], [2.2, -5.3, 3.15, -0.18, 0.052],
-    [4.45, -2.35, 3.65, -0.23, 0.045], [6.55, 0.35, 4.1, -0.29, 0.037],
-    [7.25, 1.65, 4.3, -0.3, 0.031]],
+    [4.35, -2.35, 3.65, -0.23, 0.045], [5.9, 0.25, 4.1, -0.29, 0.037],
+    [6.35, 1.45, 4.3, -0.3, 0.031]],
 ];
 
 /** V-61 Hải Lưu: tiêm kích tàng hình hai động cơ, cánh xuôi và đuôi nghiêng kép. */
@@ -836,8 +839,8 @@ const hailuu = () => jet({
     [[1.05, 5.7, 8.85, -0.18, 0.042], [3.35, 7.3, 9.05, -0.2, 0.033]],
   ],
   fins: [{ sec: [[-0.55, 4.25, 8.75, 0.045], [2.8, 6.75, 9.0, 0.038]], x: 1.72, y: -0.02, cant: 0.42, mirror: true }],
-  // Vòi phụt dẹt chữ nhật, mỗi động cơ một miệng xả nằm gọn dưới mép sau.
-  nozzles: [{ x: 1.48, y: -0.4, z: 8.65, len: 0.76, flat: [0.42, 0.18] }],
+  // Vòi phụt bát giác dẹt, đường kính lớn, mỗi động cơ một miệng xả dưới mép sau.
+  nozzles: [{ x: 1.48, y: -0.4, z: 8.58, len: 0.82, poly: [0.53, 0.23] }],
   sensors: [{ kind: 'chin', z: -8.0 }],
   extra(P) {
     const bellyY = (x, z) => {

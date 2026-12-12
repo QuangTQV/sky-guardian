@@ -255,6 +255,26 @@ export function flatNozzle(x, y, z, w, h, len) {
   return { shell, inner };
 }
 
+/** Vòi phụt bát giác dẹt: thành nhiều múi chịu nhiệt và ống lót tối màu bên trong. */
+export function polygonNozzle(x, y, z, w, h, len) {
+  const shell = loft([
+    [z, w * 0.94, h * 0.92, h * 0.92, 0, 4],
+    [z + len * 0.22, w, h, h, 0, 4],
+    [z + len * 0.68, w * 0.98, h * 0.95, h * 0.95, 0, 4],
+    [z + len, w * 0.9, h * 0.8, h * 0.8, 0, 4],
+  ], { capStart: false, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.035 });
+  const faceted = shell.toNonIndexed();
+  faceted.computeVertexNormals();
+  faceted.translate(x, y, 0);
+  heatTint(faceted, z, z + len);
+  const inner = loft([
+    [z + len * 0.34, w * 0.78, h * 0.68, h * 0.68, 0, 4],
+    [z + len * 0.88, w * 0.74, h * 0.62, h * 0.62, 0, 4],
+  ], { capStart: true, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.02 });
+  inner.translate(x, y, 0);
+  return { shell: faceted, inner };
+}
+
 /** Tô màu theo đỉnh cho kim loại nóng: titan xám → nâu đồng → xanh tím ở miệng. */
 function heatTint(g, z0, z1) {
   const p = g.attributes.position;
