@@ -241,10 +241,10 @@ function jet(spec) {
   for (const n of spec.nozzles ?? []) {
     for (const x of n.x ? [n.x, -n.x] : [0]) {
       const parts = n.poly
-        ? polygonNozzle(x, n.y, n.z, n.poly[0], n.poly[1], n.len)
+        ? polygonNozzle(x, n.y, n.z, n.poly[0], n.poly[1], n.len, n.integrated)
         : n.flat ? flatNozzle(x, n.y, n.z, n.flat[0], n.flat[1], n.len) : roundNozzle(x, n.y, n.z, n.r, n.len, n.petals ?? 16);
-      P.nozzle.push(parts.shell);
-      if (parts.rim) P.nozzle.push(parts.rim);
+      (n.integrated && n.poly ? P.paint : P.nozzle).push(parts.shell);
+      if (parts.rim) (n.integrated ? P.paint : P.nozzle).push(parts.rim);
       P.inner.push(parts.inner);
       if (!n.flat && !n.poly) {
         // vòng giữ lửa buồng đốt tăng lực và nón đuôi tua-bin ở đáy lòng ống phụt
@@ -819,8 +819,7 @@ const HAILUU_ENGINES = [
   [[-4.6, 0.46, 0.42, 0.43, -0.38, 4], [-3.5, 0.56, 0.5, 0.52, -0.39, 4],
     [-1.4, 0.59, 0.55, 0.58, -0.4, 3], [3.8, 0.58, 0.55, 0.58, -0.42, 2.5],
     [7.0, 0.56, 0.5, 0.52, -0.4, 2.2], [7.8, 0.63, 0.45, 0.47, -0.4, 2.2],
-    [8.28, 0.72, 0.39, 0.41, -0.4, 3], [8.58, 0.7708, 0.368, 0.368, -0.4, 4],
-    [8.88, 0.79, 0.385, 0.385, -0.4, 4], [9.05, 0.58, 0.24, 0.24, -0.4, 4]],
+    [8.28, 0.7708, 0.368, 0.368, -0.4, 4]],
 ];
 const HAILUU_WINGS = [
   // Gốc cánh kéo dài thành LERX; mép trước có hai góc gãy rõ như cánh tiêm kích Nga.
@@ -838,12 +837,12 @@ const hailuu = () => jet({
   seats: [-5.8],
   wings: [
     ...HAILUU_WINGS,
-    // Đuôi ngang nhỏ, đặt cao giữa hai vòi phụt để tăng lực điều khiển ở góc tấn lớn.
-    [[1.05, 5.7, 8.85, -0.18, 0.042], [3.35, 7.3, 9.05, -0.2, 0.033]],
+    // Đuôi ngang đặt ngoài mép vòi, nối vào vai hai bầu động cơ thay vì chạy khuất sau cửa xả.
+    [[2.28, 5.7, 8.75, -0.18, 0.042], [3.9, 7.3, 9.05, -0.2, 0.033]],
   ],
   fins: [{ sec: [[-0.55, 4.25, 8.75, 0.045], [2.8, 6.75, 9.0, 0.038]], x: 1.72, y: -0.02, cant: 0.42, mirror: true }],
   // Vòi phụt bát giác dẹt khổ lớn kiểu F-22, bè rộng gần hết bầu động cơ.
-  nozzles: [{ x: 1.48, y: -0.4, z: 8.58, len: 1.0, poly: [0.82, 0.4] }],
+  nozzles: [{ x: 1.48, y: -0.4, z: 8.28, len: 1.55, poly: [0.82, 0.4], integrated: true }],
   sensors: [{ kind: 'chin', z: -8.0 }],
   extra(P) {
     const bellyY = (x, z) => {

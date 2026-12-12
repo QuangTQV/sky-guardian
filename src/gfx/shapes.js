@@ -256,21 +256,21 @@ export function flatNozzle(x, y, z, w, h, len) {
 }
 
 /** Vòi phụt bát giác dẹt: thành nhiều múi chịu nhiệt và ống lót tối màu bên trong. */
-export function polygonNozzle(x, y, z, w, h, len) {
+export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const shell = loft([
     [z, w * 0.94, h * 0.92, h * 0.92, 0, 4],
-    [z + len * 0.22, w, h, h, 0, 4],
-    [z + len * 0.68, w * 0.98, h * 0.95, h * 0.95, 0, 4],
-    [z + len, w * 0.9, h * 0.8, h * 0.8, 0, 4],
+    [z + len * 0.22, w * 0.99, h * 0.98, h * 0.98, 0, 4],
+    [z + len * 0.68, w, h, h, 0, 4],
+    [z + len, w, h, h, 0, 4],
   ], { capStart: false, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.065 });
   const faceted = shell.toNonIndexed();
   faceted.computeVertexNormals();
   faceted.translate(x, y, 0);
-  heatTint(faceted, z, z + len);
+  heatTint(faceted, z, z + len, integrated ? '#ffffff' : '#3d4b55');
   const inner = loft([
-    [z + len * 0.08, w * 0.84, h * 0.76, h * 0.76, 0, 4],
-    [z + len * 0.88, w * 0.78, h * 0.68, h * 0.68, 0, 4],
-  ], { capStart: true, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.02 });
+    [z + len * 0.08, w * 0.94, h * 0.92, h * 0.92, 0, 4],
+    [z + len * 0.98, w * 0.9, h * 0.86, h * 0.86, 0, 4],
+  ], { capStart: true, capEnd: false, sub: 1, seg: 40 });
   inner.translate(x, y, 0);
   // Vòng chuyển tiếp nối biên dạng tròn của bầu động cơ với họng bát giác của vòi xả.
   const rimPos = [];
@@ -295,15 +295,18 @@ export function polygonNozzle(x, y, z, w, h, len) {
   rim.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
   rim.setIndex(rimIndex);
   rim.computeVertexNormals();
-  heatTint(rim, z - 0.1, z + 0.1);
+  const rimColor = new THREE.Color(integrated ? '#ffffff' : '#3d4b55');
+  const rimColors = new Float32Array(rimPos.length);
+  for (let i = 0; i < rimColors.length; i += 3) rimColors.set([rimColor.r, rimColor.g, rimColor.b], i);
+  rim.setAttribute('color', new THREE.BufferAttribute(rimColors, 3));
   return { shell: faceted, inner, rim };
 }
 
 /** Tô màu theo đỉnh cho kim loại nóng: titan xám → nâu đồng → xanh tím ở miệng. */
-function heatTint(g, z0, z1) {
+function heatTint(g, z0, z1, start = '#6f6c68') {
   const p = g.attributes.position;
   const col = [];
-  const a = new THREE.Color('#6f6c68');
+  const a = new THREE.Color(start);
   const b = new THREE.Color('#7a5a3c');
   const c = new THREE.Color('#3e4660');
   const t = new THREE.Color();
