@@ -268,7 +268,7 @@ export function polygonNozzle(x, y, z, w, h, len) {
   faceted.translate(x, y, 0);
   heatTint(faceted, z, z + len);
   const inner = loft([
-    [z + len * 0.34, w * 0.84, h * 0.76, h * 0.76, 0, 4],
+    [z + len * 0.08, w * 0.84, h * 0.76, h * 0.76, 0, 4],
     [z + len * 0.88, w * 0.78, h * 0.68, h * 0.68, 0, 4],
   ], { capStart: true, capEnd: false, sub: 1, seg: 8, petals: 8, petalAmp: 0.02 });
   inner.translate(x, y, 0);
