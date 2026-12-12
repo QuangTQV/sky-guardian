@@ -579,14 +579,16 @@ function showLandSel() {
 let landUi = null;
 const BTN_HTML = new Map();
 function syncLandButtons() {
-  const on = !!game?.landing;
-  if (on === landUi) return;
-  landUi = on;
-  const map = { boostBtn: 'GA +', flareBtn: 'GA −', fireBtn: 'CÀNG' };
+  const L = game?.landing;
+  // Lăn trên đường băng với máy bay có dù hãm: nút càng thành nút bung dù.
+  const role = !L ? false : L.phase === 'roll' && game.spec.chute && !L.chute ? 'chute' : 'land';
+  if (role === landUi) return;
+  landUi = role;
+  const map = { boostBtn: 'GA +', flareBtn: 'GA −', fireBtn: role === 'chute' ? 'DÙ HÃM' : 'CÀNG' };
   for (const [id, label] of Object.entries(map)) {
     const b = $(id);
     if (!BTN_HTML.has(id)) BTN_HTML.set(id, b.innerHTML);
-    if (on) b.textContent = t(label);
+    if (role) b.textContent = t(label);
     else b.innerHTML = BTN_HTML.get(id);
   }
 }

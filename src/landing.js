@@ -49,11 +49,18 @@ export const NAVY_PLANE = 'fa18e';
  * - Lực đẩy tối đa `tmax` g (không đốt sau); động cơ phản lực tăng / giảm lực đẩy trễ chừng `spool` giây.
  * - Sát mặt đất (dưới nửa sải cánh) có đệm khí: lực nâng tăng tới `ge`, cản cảm ứng giảm, máy bay "lướt" thêm.
  */
-export const AERO = { aoa: 8 * DEG, a0: -2 * DEG, stall: 16 * DEG, cdp: 0.07, cdi: 0.07, gear: 0.04, tmax: 0.33, spool: 1.2, ge: 0.14, roll: 0.02, brake: 0.46, aeroBrake: 0.2 };
+export const AERO = { aoa: 8 * DEG, a0: -2 * DEG, stall: 16 * DEG, cdp: 0.07, cdi: 0.07, gear: 0.04, tmax: 0.33, spool: 1.2, ge: 0.14, roll: 0.02, brake: 0.6, aeroBrake: 0.2 };
 /** Lực đẩy (0..1) cần để giữ đường trượt ở tốc độ tiếp cận khi càng đã thả. */
 export const THR_APP = (AERO.cdp + AERO.cdi + AERO.gear - Math.sin(3 * DEG)) / AERO.tmax;
 /** Tốc độ chìm lúc chạm (m/s): quá `runway` / `carrier` là gãy càng; quá `hurt*` thì hư hại (mất máu). */
 export const SINK = { runway: 8, carrier: 11, hurtRunway: 5, hurtCarrier: 8.5 };
+/**
+ * Dù hãm (máy bay có `chute` trong aircraft.js, chỉ dùng trên đường băng): bung sau khi chạm đất, cần `open` giây để
+ * phồng hết, lực hãm `drag` g ở tốc độ tiếp cận và giảm theo bình phương tốc độ. Bung khi còn nhanh hơn `maxV` lần
+ * tốc độ tiếp cận thì dù bị xé rách. Gió ngang thổi dù về phía xuôi gió nên mũi máy bay quay về phía gió (`wv` rad/s
+ * cho mỗi m/s gió ngang). Chậm dưới `off` m/s thì phi công cắt dù.
+ */
+export const CHUTE = { drag: 0.3, open: 0.8, maxV: 1.25, wv: 0.005, off: 10 };
 const START_D = 4200;
 const MAX_TRIES = 3;
 const fwdH = (h) => ({ x: Math.sin(h), z: -Math.cos(h) });
@@ -179,6 +186,7 @@ function placeOnApproach(g, L, rng, d = START_D) {
   L.vel = null;
   L.calls = {};
   L.callT = 0;
+  L.chute = null;
   p.gear = 0;
   p.gearCmd = 0;
   p.boosting = false;
@@ -231,7 +239,7 @@ export function updateLanding(g, input, dt) {
   if ((input.fire || input.gear) && L.phase === 'air') {
     p.gearCmd = p.gearCmd ? 0 : 1;
     g.events.push({ type: 'gear', down: !!p.gearCmd });
-  }
+  } else if ((input.fire || input.gear) && L.phase === 'roll' && g.spec.chute && !L.chute) deployChute(g, L, p);
   p.gear = clamp(p.gear + Math.sign(p.gearCmd - p.gear) * 0.5 * dt, 0, 1);
   if (L.phase === 'air') flyAir(g, L, p, input, dt);
   else if (L.phase === 'roll' || L.phase === 'bolter') rollOut(g, L, p, input, dt);
@@ -463,16 +471,18 @@ function rollOut(g, L, p, input, dt) {
   let crossV = 0;
   if (L.phase === 'roll') {
     const sy = clamp(input.stickY ?? 0, -1, 1);
-    // Giữ mũi cao (tối đa 13°) khi kéo cần và còn đủ tốc độ; không thì mũi hạ 4°/giây.
-    const holdMax = 13 * DEG * clamp((vRel / L.vApp - 0.35) / 0.4, 0, 1);
-    if (sy > 0.1 && p.pitch > 0.5 * DEG) p.pitch = Math.min(holdMax, p.pitch + sy * 4 * DEG * dt);
-    else p.pitch = Math.max(0, p.pitch - 4 * DEG * dt);
+    // Giữ mũi cao (tối đa 13°) để hãm gió chỉ khi kéo cần rõ ràng (điện thoại hơi ngửa không tính) và còn nhanh;
+    // dưới ~60% tốc độ tiếp cận thì cánh lái độ cao hết sức, mũi tự hạ. Đang phanh mà không kéo thì mũi hạ nhanh hơn.
+    const holdMax = 13 * DEG * clamp((vRel / L.vApp - 0.6) / 0.3, 0, 1);
+    if (sy > 0.4 && p.pitch > 0.5 * DEG && p.pitch <= holdMax) p.pitch = Math.min(holdMax, p.pitch + (sy - 0.4) * 4 * DEG * dt);
+    else p.pitch = Math.max(0, p.pitch - (input.down ? 6 : 4) * DEG * dt);
     const noseDown = p.pitch < 1 * DEG;
     // Phanh bánh: giữ nút giảm ga khi đã chạm đất (ga về hết thì phanh hết sức). Chỉ về ga hết mà không phanh thì
-    // máy bay vẫn lăn rất xa vì động cơ phản lực ở mức ga nhỏ nhất vẫn còn lực đẩy.
+    // máy bay vẫn lăn rất xa vì động cơ phản lực ở mức ga nhỏ nhất vẫn còn lực đẩy. Mũi còn ngóc thì cánh còn nâng,
+    // bánh chính bớt bám đường nên phanh chỉ ăn một nửa.
     L.braking = !!input.down;
     const brakeK = input.down ? (p.thr < 0.15 ? 1 : 0.4) : 0;
-    const decel = 9.81 * (AERO.roll + AERO.cdp * q + AERO.aeroBrake * q * Math.sin(p.pitch) / Math.sin(13 * DEG) + brakeK * AERO.brake * (noseDown ? 1 : 0.3) - thrustG(L));
+    const decel = 9.81 * (AERO.roll + AERO.cdp * q + AERO.aeroBrake * q * Math.sin(p.pitch) / Math.sin(13 * DEG) + brakeK * AERO.brake * (noseDown ? 1 : 0.5) + chuteDrag(g, L, p, q, vRel, dt) - thrustG(L));
     vRel = Math.max(0, vRel - decel * dt);
     // Lái bằng bánh mũi (khi mũi đã hạ) hoặc bằng bánh lái hướng (khi còn nhanh).
     const steer = noseDown ? 5 : 2.5 * clamp(vRel / L.vApp, 0, 1);
@@ -503,6 +513,33 @@ function rollOut(g, L, p, input, dt) {
     L.gam = 6 * DEG;
     missed(g, L, 'Trượt cáp! Bay vòng lại');
   }
+}
+
+/** Bung dù hãm (nút càng sau khi chạm đất). Còn quá nhanh thì dù rách, không hãm được. */
+function deployChute(g, L, p) {
+  const fast = p.speed > L.vApp * CHUTE.maxV;
+  L.chute = { state: fast ? 'torn' : 'open', t: 0, k: 0, n: g.spec.chute };
+  g.events.push({ type: 'chute', torn: fast });
+  toast(g, fast ? 'Dù hãm bị xé rách: bung khi còn quá nhanh!' : 'Bung dù hãm!', fast ? 'bad' : 'good');
+}
+
+/** Lực hãm của dù (g) ở tốc độ tương đối q; lo phồng dù, gió ngang và cắt dù khi đã chậm. */
+function chuteDrag(g, L, p, q, vRel, dt) {
+  const C = L.chute;
+  if (!C || C.state !== 'open') return 0;
+  C.t += dt;
+  C.k = clamp(C.t / CHUTE.open, 0, 1) ** 2;
+  if (vRel < CHUTE.off) {
+    C.state = 'off';
+    toast(g, 'Cắt dù hãm', 'info');
+    g.events.push({ type: 'chuteOff' });
+    return 0;
+  }
+  // Gió ngang đẩy dù về phía xuôi gió: đuôi bị kéo theo, mũi quay về phía gió thổi tới.
+  const w = windAt(L);
+  const rr = rightH(siteOf(L).h);
+  p.yaw = wrapAngle(p.yaw - (w.x * rr.x + w.z * rr.z) * CHUTE.wv * C.k * clamp(vRel / L.vApp, 0, 1) * dt);
+  return CHUTE.drag * q * C.k;
 }
 
 /** Đã móc cáp: dừng hẳn trong khoảng 2 giây, sau đó chấm điểm. */

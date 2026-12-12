@@ -1420,8 +1420,12 @@ function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
   ctx.fillText(t('GA {p}%', { p: Math.round(p.thr * 100) }), bx + 34 * k, by + 6 * k);
   const gearTxt = p.gear >= 0.99 ? (L.kind === 'carrier' ? t('CÀNG + MÓC: ĐÃ THẢ') : t('CÀNG: ĐÃ THẢ')) : p.gear > 0.01 ? t('CÀNG: ĐANG CHUYỂN') : t('CÀNG: ĐANG THU');
   const needGear = p.gear < 0.99 && G.dist < 2500 && air;
+  // Lăn trên đường băng: dòng càng đổi thành trạng thái dù hãm (máy bay có dù).
+  const C = L.chute;
+  const chuteTxt = !g.spec.chute || L.kind !== 'runway' || air ? null : !C ? t('DÙ HÃM: SẴN SÀNG') : C.state === 'open' ? t('DÙ HÃM: ĐÃ BUNG') : C.state === 'torn' ? t('DÙ HÃM: RÁCH') : t('DÙ HÃM: ĐÃ CẮT');
   ctx.fillStyle = p.gear >= 0.99 ? GREEN : needGear ? (blink ? RED : '#fff') : GOLD;
-  ctx.fillText(gearTxt, bx + 34 * k, by + 24 * k);
+  if (chuteTxt) ctx.fillStyle = C?.state === 'torn' ? RED : C ? GREEN : GOLD;
+  ctx.fillText(chuteTxt ?? gearTxt, bx + 34 * k, by + 24 * k);
   ctx.fillStyle = '#cbd5e1';
   ctx.font = `600 ${10.5 * k}px ${FONT}`;
   const km = Math.max(0, G.dist) / 1000;
@@ -1436,6 +1440,7 @@ function drawLanding(ctx, g, w, h, k, project, keys, mode, stick) {
   if (L.phase === 'roll' && !L.braking) warns.push(t('GIỮ NÚT GIẢM GA ĐỂ PHANH'));
   else if (L.phase === 'roll' && p.pitch > 1 * DEG && p.speed > L.vApp * 0.5) warns.push(t('HẠ MŨI ĐỂ PHANH ĂN HƠN'));
   if (L.phase === 'bolter' && p.thr < 0.95) warns.push(t('TĂNG GA HẾT!'));
+  if (L.phase === 'roll' && chuteTxt && !C && p.speed > L.vApp * 0.4) warns.push(t(keys ? 'BẤM G ĐỂ BUNG DÙ HÃM' : 'BẤM DÙ HÃM ĐỂ BUNG DÙ'));
   ctx.textAlign = 'center';
   warns.forEach((txt, i) => {
     if (!blink && i === 0) return;

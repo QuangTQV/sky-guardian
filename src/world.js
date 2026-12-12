@@ -525,6 +525,74 @@ export function createWorld(canvas) {
     scene.add(playerModel);
   }
 
+  // ---------- dù hãm khi lăn trên đường băng ----------
+  /**
+   * Tán dù nửa cầu sọc cam trắng (theo múi), mặt lồi quay ra sau, miệng dù hướng về máy bay; dây dù nối mép tán về
+   * đuôi máy bay. Dựng sẵn hai bộ (dòng Su-27 dùng hai dù), mỗi khung chỉ đặt vị trí, độ phồng và độ đung đưa.
+   */
+  const CHUTE_R = 3.2;
+  const CHUTE_RIM = 12;
+  const chutes = [];
+  function makeChute() {
+    const geo = new THREE.SphereGeometry(CHUTE_R, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    geo.rotateX(Math.PI / 2); // đỉnh nửa cầu (+y) quay ra sau (+z)
+    const pos = geo.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    const orange = new THREE.Color(0xf26b1d);
+    const white = new THREE.Color(0xf4f1ea);
+    for (let i = 0; i < pos.count; i++) {
+      const a = Math.atan2(pos.getY(i), pos.getX(i));
+      const c = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 8) % 2 ? orange : white;
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const canopy = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
+    const lines = new THREE.LineSegments(
+      new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(CHUTE_RIM * 6), 3)),
+      new THREE.LineBasicMaterial({ color: 0xd9d4c7, transparent: true, opacity: 0.7 }),
+    );
+    lines.frustumCulled = false;
+    const grp = new THREE.Group();
+    grp.add(canopy, lines);
+    grp.visible = false;
+    grp.userData = { canopy, lines };
+    scene.add(grp);
+    return grp;
+  }
+  function updateChute(g) {
+    const L = g.landing;
+    const C = L?.chute;
+    const on = !!C && C.state === 'open' && !g.over;
+    const n = on ? C.n : 0;
+    while (chutes.length < n) chutes.push(makeChute());
+    const p = g.player;
+    const len = AIRCRAFT[g.spec.id].length ?? 15;
+    chutes.forEach((grp, i) => {
+      grp.visible = i < n;
+      if (!grp.visible) return;
+      const k = C.k;
+      const side = n > 1 ? (i ? 1 : -1) : 0;
+      const riser = len * 0.85 + 3 + i * 1.5;
+      // gốc đặt ở đuôi máy bay, xoay theo hướng máy bay (đuôi về +z)
+      grp.position.set(p.pos.x, p.pos.y, p.pos.z);
+      grp.rotation.set(0, -p.yaw, 0, 'YXZ');
+      const { canopy, lines } = grp.userData;
+      const sway = Math.sin(time * 2.1 + i * 1.7) * 0.06 * k;
+      const s = 0.15 + 0.85 * k;
+      const tail = len * 0.5;
+      // dù phồng thì bay lên ngang đuôi đứng (chưa phồng thì kéo lê sát mặt đường)
+      canopy.position.set(side * 2.6 * k + sway * riser, -0.8 + 3.4 * k, tail + riser * (0.55 + 0.45 * k));
+      canopy.scale.set(s, s, 0.4 + 0.6 * k);
+      // dây dù: từ mép tán về điểm buộc ở đuôi
+      const arr = lines.geometry.attributes.position.array;
+      for (let j = 0; j < CHUTE_RIM; j++) {
+        const a = (j / CHUTE_RIM) * Math.PI * 2;
+        arr.set([canopy.position.x + Math.cos(a) * CHUTE_R * s, canopy.position.y + Math.sin(a) * CHUTE_R * s, canopy.position.z, 0, 0.3, tail], j * 6);
+      }
+      lines.geometry.attributes.position.needsUpdate = true;
+    });
+  }
+
   const objects = new Map();
   // Dựng mô hình mới tốn vài chục ms trên điện thoại: mỗi khung chỉ dựng một cái ở xa (địch xuất hiện cách 2-3 km
   // nên trễ một hai khung không ai thấy), cái ở gần (tên lửa vừa bắn, máy bay sát bên) thì dựng ngay.
@@ -1274,6 +1342,7 @@ export function createWorld(canvas) {
     setPlayer(g.spec.id);
     placePlane(playerModel, p, g.t);
     playerModel.visible = !g.over;
+    updateChute(g);
     overlayOn = false;
     // Bật đốt sau (sau khi đã tắt ít nhất ~1 giây): nhiên liệu phun vào luồng khí nóng bén lửa cùng lúc, ngọn lửa
     // loé dài ra một nhịp rồi ổn định, và một xung áp suất toả ra từ miệng phụt (vòng không khí méo, xem ringFx).
@@ -1503,7 +1572,9 @@ export function createWorld(canvas) {
     const pp = tmp2.set(p.pos.x, p.pos.y, p.pos.z);
     // Khoảng lùi gồm cả phần tụt theo tốc độ (≈ vận tốc / 7) mà cách cũ tạo ra, để khung hình giữ như trước.
     // chaseZoom: người chơi thu phóng (nhỏ hơn 1 là kéo camera lại gần máy bay)
-    const wantOff = tmp.copy(fwd).multiplyScalar((-21 - p.speed * 0.173) * chaseZoom).addScaledVector(Y5, Math.sqrt(chaseZoom));
+    // Dù hãm bung sau đuôi: lùi xa và nâng cao camera để thấy cả tán dù (nếu không tán dù trùm lên camera).
+    const chuteK = Lg?.chute?.state === 'open' ? Lg.chute.k : 0;
+    const wantOff = tmp.copy(fwd).multiplyScalar((-21 - p.speed * 0.173) * chaseZoom * (1 + 0.9 * chuteK)).addScaledVector(Y5, Math.sqrt(chaseZoom) * (1 + 1.6 * chuteK));
     if (!wasChase) camOff.subVectors(camPos, pp);
     if (g.t < 0.1 || dt === 0) camOff.copy(wantOff);
     else camOff.lerp(wantOff, 1 - Math.exp(-dt * 7));
@@ -1934,6 +2005,7 @@ export function createWorld(canvas) {
   };
   function renderHangar(type, t) {
     overlayOn = false;
+    for (const c of chutes) c.visible = false;
     if (post) post.speed = 0;
     kc = null;
     if (current) {

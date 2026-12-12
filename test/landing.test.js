@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, step } from '../src/game.js';
+import { AIRCRAFT } from '../src/aircraft.js';
 import { CARRIER_AT, DECK, RUNWAY, guidance, gradeLanding, relOf } from '../src/landing.js';
 import { groundHeight } from '../src/islands.js';
 import { DEG, wrapAngle } from '../src/math.js';
@@ -51,6 +52,7 @@ function autopilot(g, opts = {}) {
     if (vErr < -1) input.down = true;
   } else if (L.phase === 'roll') {
     input.down = !opts.noBrake;
+    if (opts.chute && !L.chute) input.gear = true;
     const err = wrapAngle(G.S.h - Math.max(-0.2, Math.min(0.2, G.cross * 0.02)) - p.yaw);
     input.stickX = Math.max(-1, Math.min(1, err / (3 * DEG)));
   }
@@ -182,4 +184,43 @@ test('chấm điểm: chạm đúng điểm, êm, giữa tâm là xuất sắc; 
   // relOf: ngưỡng đường băng là along 0.
   const g = createGame({ plane: 'f16', seed: 1, mode: 'landing' });
   assert.ok(Math.abs(relOf(g.landing, { x: 0, y: 30, z: RUNWAY.z }).along) < 1e-6);
+});
+
+/** Bay tới lúc dừng hẳn trên đường băng (chưa sang màn kế), trả về landing và quãng lăn từ điểm chạm. */
+function rollStop(plane, opts) {
+  const g = createGame({ plane, seed: 3, mode: 'landing', level: 0 });
+  const L = g.landing;
+  for (let i = 0; i < 140 / DT && !g.over && L.phase !== 'done'; i++) step(g, autopilot(g, opts), DT);
+  return { g, L, roll: relOf(L, g.player.pos).along - (L.td?.along ?? 0) };
+}
+
+test('dù hãm: máy bay có dù bung sau khi chạm thì dừng ngắn hơn, chậm lại thì cắt dù', () => {
+  const plain = rollStop('su27', {});
+  const chute = rollStop('su27', { chute: true });
+  assert.equal(chute.L.phase, 'done', JSON.stringify(chute.L.result));
+  assert.ok(chute.L.chute, 'đã bung dù');
+  assert.equal(chute.L.chute.state, 'off', 'chậm lại thì cắt dù');
+  assert.ok(chute.roll < plain.roll * 0.85, `có dù ${chute.roll.toFixed(0)} m, không dù ${plain.roll.toFixed(0)} m`);
+  assert.equal(AIRCRAFT.su27.chute, 2);
+});
+
+test('dù hãm: bung khi còn quá nhanh thì rách; máy bay không có dù thì bấm không có gì', () => {
+  const fast = rollStop('mig21', { chute: true, speedK: 1.4 });
+  assert.equal(fast.L.chute?.state, 'torn');
+  const f16 = rollStop('f16', { chute: true });
+  assert.equal(f16.L.chute, null);
+  assert.equal(f16.L.phase, 'done');
+});
+
+test('lăn: giữ giảm ga mà cần lái hơi kéo (điện thoại hơi ngửa) vẫn hạ mũi, phanh và dừng kịp', () => {
+  for (const sy of [0.3, 0.6, 1]) {
+    const g = createGame({ plane: 'f16', seed: 3, mode: 'landing', level: 0 });
+    const L = g.landing;
+    for (let i = 0; i < 140 / DT && !g.over && L.phase !== 'done'; i++) {
+      const inp = L.phase === 'roll' ? { down: true, stickY: sy, stickX: 0 } : autopilot(g, {});
+      step(g, inp, DT);
+    }
+    assert.equal(L.phase, 'done', `cần ${sy}: ${L.result?.why}`);
+    assert.ok(relOf(L, g.player.pos).along < RUNWAY.len - 150, `cần ${sy}: dừng quá sát cuối đường băng`);
+  }
 });

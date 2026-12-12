@@ -486,6 +486,11 @@ export function createAudio() {
       tone(80, { dur: 0.14, vol: 0.45, type: 'sine', at: 2.2 });
       noise({ dur: 0.08, vol: 0.4, freq: 900, type: 'bandpass', at: 2.2 });
     },
+    chute(e) {
+      // dù bung: tiếng vải phần phật rồi một cú giật khi dù phồng (rách thì chỉ có tiếng xé)
+      noise({ buf: 'pink', dur: e.torn ? 0.5 : 0.9, vol: 0.35, freq: e.torn ? 1800 : 700, Q: 0.8, type: 'bandpass', attack: 0.05 });
+      if (!e.torn) tone(60, { dur: 0.35, vol: 0.5, type: 'sine', slide: -20, at: 0.75 });
+    },
     touchdown(e) {
       // lốp miết đường băng + cú thịch theo tốc độ chìm
       const k = Math.max(0.4, Math.min(1.3, (e.sink ?? 2) / 3));
