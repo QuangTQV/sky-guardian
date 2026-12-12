@@ -210,6 +210,10 @@ export function pilotFly(g, e, T, P, dt, ctx = {}) {
       // vẫn đang chạy
     } else if (ctx.missile && g.rng() < 0.4 + m.skill * 0.6) {
       m.mode = 'missileDef';
+    } else if (ctx.rwr && G.d < 1900 && G.threat < 100 * DEG) {
+      // RWR báo bị khoá: bẻ gắt trước khi tên lửa rời ray, thay vì bay thẳng chờ trúng.
+      if (prev !== 'defense') m.side = Math.sign(dot(rightOf(e), G.los)) || m.side;
+      m.mode = 'defense';
     } else if (P.lost) {
       m.mode = 'search';
     } else if (G.threat < 40 * DEG && G.aa > 110 * DEG && G.d < 1600) {
@@ -220,6 +224,10 @@ export function pilotFly(g, e, T, P, dt, ctx = {}) {
         m.jinkT = 1.2 + g.rng() * 1.5;
       }
       m.mode = 'defense';
+    } else if (e.speed < e.stats.cruise * 0.68 && G.d > 700 && G.threat > 45 * DEG && m.aggr < 0.9) {
+      // Tốc độ thấp và chưa bị ép sát: kéo dài đường bay để hồi năng lượng trước lượt công kích kế tiếp.
+      m.mode = 'extend';
+      m.extT = g.t + 2.5 + (1 - m.skill) * 1.5;
     } else if (G.aa < 75 * DEG && G.ata < 100 * DEG) {
       m.mode = 'offense';
     } else if (m.mode === 'extend' && m.extT > g.t) {

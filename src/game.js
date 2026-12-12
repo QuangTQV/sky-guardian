@@ -1407,7 +1407,7 @@ function updateEnemy(g, e, dt) {
   const P = perceive(g, e, T, dt, { awacs, rwr, stealth: stealthOf(T, g) });
   const wingmanOn = g.enemies.some((o) => o !== e && o.target === T && o.mind?.mode === 'offense');
   const prevMode = mind.mode;
-  const c = pilotFly(g, e, T, P, dt, { wingmanOn, missile: incoming, arenaR: ARENA_R });
+  const c = pilotFly(g, e, T, P, dt, { wingmanOn, missile: incoming, rwr, arenaR: ARENA_R });
   // Bay xa xong: đôi khi lộn Immelmann để quay đầu tấn công lại.
   if (prevMode === 'extend' && c.mode !== 'extend' && g.rng() < 0.35 && enemyManeuver(g, e, 'immel')) return;
   // Bị bám đuôi ở cự ly gần: đôi khi giảm tốc đột ngột (lá vàng rơi, rắn hổ mang) cho kẻ bám đuôi vượt lên.
@@ -1437,11 +1437,13 @@ function updateEnemy(g, e, dt) {
   // Pháo: bắn theo loạt ngắn, xác suất trúng theo sai số ngắm, cự ly và việc mục tiêu đang rẽ gắt.
   e.gunCd -= dt;
   if (!e.noGun && e.gunCd <= 0 && !g.over) {
-    const hitP = gunTrigger(g, e, T, dt, e.skill.accuracy);
+    // Phi công chỉ bắn theo vị trí đã quan sát/ước lượng; mất dấu hoặc trí nhớ cũ thì không được ngắm bằng tọa độ thật.
+    const sight = P && !P.lost && P.age < 1.25 ? { ...T, pos: P.pos, vel: P.vel } : null;
+    const hitP = sight ? gunTrigger(g, e, sight, dt, e.skill.accuracy) : -1;
     if (hitP >= 0) {
       e.gunCd = 0.12;
       const hit = g.rng() < hitP;
-      g.tracers.push({ from: add(e.pos, scale(v, 10)), to: hit ? { ...T.pos } : add(e.pos, scale(fwdOf(e), 700)), life: 0.09, enemy: true });
+      g.tracers.push({ from: add(e.pos, scale(v, 10)), to: hit ? { ...sight.pos } : add(e.pos, scale(fwdOf(e), 700)), life: 0.09, enemy: true });
       g.events.push({ type: 'enemyGun', pos: { ...e.pos } });
       if (hit) (T === p ? damagePlayer(g, 3) : damageAlly(g, T, 3));
     }
@@ -1449,7 +1451,9 @@ function updateEnemy(g, e, dt) {
   // Tên lửa (từ đợt 3), mỗi lúc trên trời tối đa 2 quả bám người chơi.
   e.missileCd -= dt;
   const inAir = g.missiles.filter((m) => m.enemy).length;
-  const ang = angleBetween(fwdOf(e), toP);
+  const sightTo = P && !P.lost ? sub(P.pos, e.pos) : null;
+  const sightD = sightTo ? len(sightTo) : Infinity;
+  const ang = sightTo ? angleBetween(fwdOf(e), sightTo) : Infinity;
   // Mục tiêu tàng hình: địch chỉ phóng tên lửa được ở cự ly gần hơn và khoá lâu hơn (F-22 gần nhất, lâu nhất).
   // Máy bay cảnh báo sớm còn sống thì dẫn đường cho địch: tầm phóng xa hơn.
   const sT = stealthOf(T, g);
@@ -1458,10 +1462,10 @@ function updateEnemy(g, e, dt) {
   // Khoá radar: phải giữ mục tiêu trong vòng ngắm đủ lâu; người chơi rẽ gắt ra khỏi vòng là mất khoá.
   // Người lái phải đang thấy mục tiêu, và tay giỏi chờ góc bắn tốt (sau đuôi hoặc cự ly gần) mới phóng.
   const tracking = P && !P.lost && P.age < 1.5;
-  const canShoot = e.skill.missiles && tracking && d < range && e.missileCd <= 0 && inAir < 2 && !g.over && !busyDefending(e);
-  if (canShoot && ang < 15 * DEG && d > 600) e.lockT = (e.lockT ?? 0) + dt;
+  const canShoot = e.skill.missiles && tracking && sightD < range && e.missileCd <= 0 && inAir < 2 && !g.over && !busyDefending(e);
+  if (canShoot && ang < 15 * DEG && sightD > 600) e.lockT = (e.lockT ?? 0) + dt;
   else e.lockT = Math.max(0, (e.lockT ?? 0) - dt * 2);
-  if (canShoot && ang < 15 * DEG && d > 600 && e.lockT >= lockNeed && goodShot(e, T, P, range)) {
+  if (canShoot && ang < 15 * DEG && sightD > 600 && e.lockT >= lockNeed && goodShot(e, T, P, range)) {
     e.lockT = 0;
     e.missileCd = e.ace ? rand(g, 6, 9) : rand(g, 10, 16);
     if (e.stealth) e.bayUntil = g.t + STEALTH.bay; // địch tàng hình mở khoang: lộ trên radar phe ta
