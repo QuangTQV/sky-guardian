@@ -471,7 +471,7 @@ export const AIRCRAFT = {
     stealth: 0.92,
     supermaneuver: true,
     facts: [
-      'Mẫu máy bay hoàn toàn hư cấu: thân cánh liền, cánh diều gãy khúc và hai đuôi đứng nghiêng ra ngoài.',
+      'Mẫu máy bay hoàn toàn hư cấu: thân cánh liền hai tầng, cánh mũi thấp và hai đuôi đứng nghiêng ra ngoài.',
       'Động cơ chu trình biến thiên và điều hướng phụt giúp vừa bay hành trình tiết kiệm, vừa tăng tốc và lượn gắt khi giao chiến.',
       'Vũ khí nằm trong khoang kín; cảm biến quang điện tử dưới mũi và hai bên thân giữ bề mặt ngoài gọn, ít gờ lồi.',
       'Thiết kế hướng tới phối hợp với máy bay không người lái hộ tống, nhưng trong game Hải Lưu vẫn do người chơi trực tiếp điều khiển.',

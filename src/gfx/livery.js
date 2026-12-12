@@ -29,8 +29,8 @@ export const LIVERY = {
   // F-22: hai tông xám sẫm kiểu "ghost", mép mềm; lớp phủ có ánh bạc kim loại dưới nắng, loang nhẹ, đường mép tấm
   // trét vật liệu hấp thụ radar sáng hơn (mảnh hơn F-35)
   f22: { pattern: 1, c: ['#6f767b', '#5d6469'], under: '#6a7075', scale: 3.6, metal: 0.4, rough: 0.48, soft: 1, ram: 0.4, tape: 0.5, weather: 0.3 },
-  // V-61 Hải Lưu (giả tưởng): xám titan pha lam, bụng sáng hơn và mép cánh phủ vật liệu hấp thụ sóng.
-  hailuu: { pattern: 1, c: ['#707b82', '#505b63'], under: '#899398', scale: 3.6, metal: 0.28, rough: 0.52, soft: 1, ram: 0.8, tape: 0.5, weather: 0.18, accent: '#a4b0b5' },
+  // V-61 Hải Lưu (giả tưởng): xanh than titan, bụng xám sáng và mép cánh phủ vật liệu hấp thụ sóng.
+  hailuu: { pattern: 1, c: ['#4e606d', '#354651'], under: '#7f8e96', scale: 3.8, metal: 0.32, rough: 0.48, soft: 1, ram: 0.9, tape: 0.65, weather: 0.2, accent: '#91c5cb' },
   // F-35: xám sẫm một màu (FS 36170), lớp phủ hấp thụ radar
   // lớp phủ có hạt kim loại: rất mờ nhưng hơi ánh kim dưới nắng (không bóng kiểu nhựa); băng che mép tấm răng cưa
   f35: { pattern: 0, c: ['#5a6064'], under: '#5f6468', rough: 0.6, metal: 0.3, ram: 1, tape: 1 },

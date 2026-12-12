@@ -802,15 +802,24 @@ const f22 = () => jet({
   nozzles: [{ x: 0.75, y: 0, z: 8.85, len: 0.8, flat: [0.56, 0.34] }],
 });
 
-/** V-61 Hải Lưu (giả tưởng): thân cánh liền, cánh diều gãy khúc, cửa hút khí vai và đuôi nghiêng kép. */
-const hailuu = () => jet({
-  body: chined([
+/** Thân cánh liền V-61; dùng chung để các cảm biến và cửa khoang áp đúng lên mặt vỏ. */
+const HAILUU_BODY = chined([
     [-10.4, 0.02, 0.02, 0.02, 0, 1.5], [-9.4, 0.32, 0.26, 0.22, 0, 1.5],
-    [-7.6, 0.6, 0.5, 0.36, 0, 1.55], [-5.5, 0.86, 0.64, 0.5, 0, 1.65],
-    [-3.1, 1.18, 0.72, 0.58, 0, 1.8], [-0.2, 1.58, 0.76, 0.64, -0.02, 2],
-    [3.4, 1.72, 0.72, 0.62, -0.04, 2.2], [6.8, 1.42, 0.58, 0.5, -0.05, 2.4],
+    [-7.6, 0.66, 0.54, 0.4, 0, 1.55], [-5.5, 0.98, 0.7, 0.55, 0, 1.65],
+    [-3.1, 1.38, 0.78, 0.64, 0, 1.8], [-0.2, 1.72, 0.82, 0.68, -0.02, 2],
+    [3.4, 1.86, 0.76, 0.65, -0.04, 2.2], [6.8, 1.52, 0.6, 0.52, -0.05, 2.4],
     [9.2, 1.02, 0.44, 0.38, -0.02, 2.6], [10.4, 0.56, 0.28, 0.26, 0, 2.8],
-  ], -6.0, 4.6, 1.15),
+  ], -6.0, 4.6, 1.15);
+const HAILUU_WINGS = [
+  // Cánh mũi liền vào vai thân, đầu cánh nâng nhẹ tạo dáng hai tầng đặc trưng.
+  [[0.72, -6.4, -4.7, 0.05, 0.036], [2.8, -5.55, -4.12, 0.12, 0.03], [3.45, -5.08, -4.0, 0.16, 0.027]],
+  // Cánh chính mũi tên ba lần đổi góc; khúc ngoài xuôi mạnh tạo dáng riêng khi nhìn từ trên.
+  [[0.82, -4.0, 6.35, -0.12, 0.047], [3.5, -2.25, 5.95, -0.16, 0.042], [5.5, -0.25, 5.35, -0.21, 0.036], [7.55, 2.95, 4.65, -0.25, 0.03]],
+];
+
+/** V-61 Hải Lưu (giả tưởng): tiêm kích tàng hình thân cánh liền, cánh mũi kép và đuôi nghiêng. */
+const hailuu = () => jet({
+  body: HAILUU_BODY,
   // Hai ống dẫn khí dẹt ôm hai vai thân, miệng hút nằm ngay sau buồng lái.
   pods: [{
     st: [[-3.0, 0.31, 0.34, 0.31, 0.14, 2.5], [-2.3, 0.39, 0.38, 0.34, 0.14, 2.5],
@@ -818,30 +827,59 @@ const hailuu = () => jet({
       [7.4, 0.34, 0.27, 0.24, 0.04, 2.5], [9.4, 0.26, 0.22, 0.2, 0.02, 2.5]],
     mirror: true, open: true, x: 1.48, seg: 40,
   }],
-  canopy: [[-7.8, 0.02, 0.02, 0.02, 0.48], [-7.1, 0.36, 0.36, 0.04, 0.49], [-6.0, 0.45, 0.52, 0.045, 0.5], [-4.8, 0.42, 0.5, 0.045, 0.52], [-3.6, 0.26, 0.3, 0.04, 0.56]],
-  frames: [-6.95],
+  canopy: [[-8.0, 0.02, 0.02, 0.02, 0.48], [-7.4, 0.38, 0.4, 0.04, 0.49], [-6.2, 0.5, 0.62, 0.045, 0.51], [-4.9, 0.48, 0.6, 0.045, 0.54], [-3.7, 0.3, 0.34, 0.04, 0.58]],
+  frames: [-7.3],
   seats: [-5.65],
-  wings: [
-    // Cánh liền thân có gốc rộng để tạo thể tích nhiên liệu và khoang vũ khí; đầu cánh thuôn, mép gãy rõ.
-    [[0.82, -4.1, 6.4, -0.12, 0.045], [4.15, -1.9, 5.8, -0.18, 0.038], [7.55, 2.5, 4.8, -0.25, 0.03]],
-  ],
+  wings: HAILUU_WINGS,
   // Hai đuôi nghiêng giảm phản xạ ngang, đồng thời cho hướng ổn định khi bay nhanh.
   fins: [{ sec: [[-0.38, 5.0, 9.4, 0.055], [2.2, 6.6, 9.25, 0.045]], x: 2.05, y: 0.28, cant: 0.42, mirror: true }],
   // Vòi phụt dẹt, tách vừa đủ để lộ bề mặt titan và luồng phụt khi nhìn từ sau.
   nozzles: [{ x: 1.28, y: -0.08, z: 9.25, len: 0.72, flat: [0.48, 0.25] }],
   sensors: [{ kind: 'chin', z: -7.75 }],
   extra(P) {
-    // Khe khoang vũ khí chìm dưới bụng, theo mép sắc để không tạo thành các gờ vuông nổi.
+    const bellyY = (x, z) => {
+      const sec = sectionAt(HAILUU_BODY, z);
+      const [, w, , hb, y = 0, n = 2] = sec;
+      const q = Math.sqrt(Math.max(0.02, 1 - (x / w) ** 2));
+      return y - hb * Math.pow(q, 2 / n) - 0.006;
+    };
+    // Hai khoang vũ khí trong bụng: viền gãy khúc bám theo độ cong thật của thân.
     for (const sx of [-1, 1]) {
-      P.dark.push(new THREE.BoxGeometry(0.025, 0.014, 4.8).translate(sx * 0.58, -0.635, 1.1));
-      P.frame.push(new THREE.BoxGeometry(0.02, 0.014, 3.5).translate(sx * 0.64, -0.648, 1.0));
-      // Các khe thoát khí mỏng, đặt trên vai động cơ và cùng chiều luồng khí.
-      for (let i = 0; i < 3; i++) P.dark.push(new THREE.BoxGeometry(0.34, 0.012, 0.025).translate(sx * 1.48, 0.455, 5.8 + i * 0.13));
+      const path = [[0.32, -1.25], [0.5, -0.75], [0.5, 2.65], [0.38, 3.5], [0.28, 2.65], [0.28, -0.75], [0.32, -1.25]];
+      const pts = path.map(([x, z]) => new THREE.Vector3(sx * x, bellyY(x, z), z));
+      P.dark.push(ribbon(pts, -1, 0.024));
+      // Khe tản nhiệt bốn rãnh trên vai ngoài của mỗi động cơ, cùng chiều dòng khí.
+      for (let i = 0; i < 4; i++) P.dark.push(new THREE.BoxGeometry(0.24, 0.012, 0.024).translate(sx * 1.75, 0.23, 5.55 + i * 0.14));
     }
-    // Hai cảm biến nhìn ngang được phân bố sát vai, không nhô khỏi bề mặt tàng hình.
+    // Cửa sổ cảm biến dải tần rộng trên sống mũi và hai má thân.
+    P.glass.push(loft([[-8.8, 0.02, 0.018, 0.018, 0.34], [-8.62, 0.13, 0.022, 0.022, 0.37], [-8.35, 0.14, 0.022, 0.022, 0.405], [-8.18, 0.025, 0.018, 0.018, 0.41]], { seg: 20, sub: 2 }));
+    // Dải cảm biến hợp nhất trên sống lưng, thấp và thuôn theo nóc thân.
+    P.glass.push(loft([[-2.8, 0.015, 0.018, 0.018, 0.8], [-2.4, 0.1, 0.02, 0.02, 0.81], [-0.2, 0.12, 0.022, 0.022, 0.815], [2.4, 0.105, 0.02, 0.02, 0.765], [3.4, 0.02, 0.018, 0.018, 0.72]], { seg: 20, sub: 2 }));
+    // Các ô cảm biến thụ động phẳng trên lưng cánh, đặt sát mặt để không phá dáng tàng hình.
+    const wingPoint = (w, s, u, side, lift = 0.014) => {
+      const x = w[0][0] + (w.at(-1)[0] - w[0][0]) * s;
+      let i = 0;
+      while (i < w.length - 2 && x > w[i + 1][0]) i++;
+      const a = w[i], b = w[i + 1], t = (x - a[0]) / (b[0] - a[0]);
+      const lerp = (k) => a[k] + (b[k] - a[k]) * t;
+      const chord = lerp(2) - lerp(1);
+      return new THREE.Vector3(side * x, lerp(3) + naca(u, lerp(4)) * chord + lift, lerp(1) + u * chord);
+    };
+    const wingGlass = (w, s0, s1, u0, u1, side) => {
+      const pts = [wingPoint(w, s0, u0, side), wingPoint(w, s0, u1, side), wingPoint(w, s1, u1, side), wingPoint(w, s1, u0, side)];
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap((p) => [p.x, p.y, p.z]), 3));
+      g.setIndex(side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 3, 2, 0, 2, 1]);
+      g.computeVertexNormals();
+      return g;
+    };
+    for (const side of [-1, 1]) {
+      P.glass.push(wingGlass(HAILUU_WINGS[1], 0.48, 0.62, 0.22, 0.31, side));
+      P.glass.push(wingGlass(HAILUU_WINGS[1], 0.79, 0.84, 0.36, 0.44, side));
+    }
     for (const sx of [-1, 1]) {
-      const pane = loft([[-7.25, 0.02, 0.025, 0.025, 0.28], [-7.05, 0.09, 0.03, 0.03, 0.31], [-6.78, 0.11, 0.03, 0.03, 0.33], [-6.58, 0.025, 0.02, 0.02, 0.34]], { seg: 16, sub: 2 });
-      P.glass.push(pane.translate(sx * 0.77, 0, 0));
+      const pane = loft([[-7.28, 0.02, 0.025, 0.025, 0.1], [-7.08, 0.09, 0.03, 0.03, 0.12], [-6.78, 0.1, 0.03, 0.03, 0.14], [-6.58, 0.025, 0.02, 0.02, 0.15]], { seg: 16, sub: 2 });
+      P.glass.push(pane.translate(sx * 0.86, 0, 0));
     }
   },
 });
