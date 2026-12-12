@@ -191,7 +191,9 @@ addEventListener('pointermove', (e) => {
   const s = spinPtrs.get(e.pointerId);
   if (!s) return;
   // hai ngón là đang chụm để thu phóng, không xoay
-  if (spinPtrs.size === 1 && !game) world.hangarView.drag(e.clientX - s.x, e.clientY - s.y, e.timeStamp);
+  // Cảm ứng: vuốt dọc dành cho cuộn trang nên chỉ xoay ngang; chuột thì kéo dọc để đổi góc nhìn trên / dưới.
+  const dy = e.pointerType === 'touch' ? 0 : e.clientY - s.y;
+  if (spinPtrs.size === 1 && !game) world.hangarView.drag(e.clientX - s.x, dy, e.timeStamp);
   s.x = e.clientX;
   s.y = e.clientY;
 });

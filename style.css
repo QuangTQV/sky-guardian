@@ -508,8 +508,8 @@ body:not(.touch) .touch-only, body:not(.gyro) .gyro-only { display: none !import
 }
 
 /* Màn chính: kéo trên khoảng trống để xoay máy bay 3D. */
-/* Màn chính cuộn được nên trình duyệt sẽ giành thao tác kéo để cuộn: chặn ở khoảng trống, bảng bên phải vẫn cuộn dọc. */
-#start { cursor: grab; touch-action: none; }
-#start .panel { touch-action: pan-y; }
+/* Màn chính là vùng cuộn: vuốt dọc để cuộn (điện thoại cầm ngang không đủ chỗ), vuốt ngang để xoay máy bay.
+   Không đặt `none` ở đây: touch-action tính chung cho cả vùng cuộn nên sẽ khoá cuộn của bảng bên trong. */
+#start { cursor: grab; touch-action: pan-y; }
 #start:active { cursor: grabbing; }
 #start .panel, #start .hangar-zoom { cursor: auto; }
