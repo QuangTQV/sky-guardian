@@ -824,10 +824,10 @@ const HAILUU_ENGINES = [
     [8.28, 0.7708, 0.368, 0.368, -0.4, 4]],
 ];
 const HAILUU_WINGS = [
-  // Gốc cánh kéo dài thành LERX; mép trước có hai góc gãy rõ như cánh tiêm kích Nga.
-  [[0.52, -7.4, 1.6, -0.12, 0.055], [1.8, -5.8, 2.45, -0.16, 0.052],
-    [2.4, -4.6, 3.1, -0.19, 0.049], [4.35, -1.9, 3.65, -0.23, 0.045],
-    [5.9, 0.55, 4.1, -0.29, 0.037], [6.35, 1.45, 4.3, -0.3, 0.031]],
+  // Cánh xuôi thanh, sải gọn và dây cung vừa phải theo dáng tiêm kích đánh chặn.
+  [[0.68, -4.9, -0.05, -0.12, 0.055], [1.55, -3.7, 0.15, -0.15, 0.052],
+    [2.45, -1.95, 1.35, -0.19, 0.049], [3.65, -0.15, 3.0, -0.23, 0.045],
+    [4.9, 1.45, 4.35, -0.27, 0.037], [5.2, 2.05, 4.75, -0.29, 0.031]],
 ];
 
 /** V-61 Hải Lưu: tiêm kích tàng hình hai động cơ, cánh xuôi và đuôi nghiêng kép. */
@@ -839,10 +839,10 @@ const hailuu = () => jet({
   seats: [-5.8],
   wings: [
     ...HAILUU_WINGS,
-    // Đuôi ngang đặt ngoài mép vòi, nối vào vai hai bầu động cơ thay vì chạy khuất sau cửa xả.
-    [[2.28, 5.7, 8.75, -0.18, 0.042], [3.9, 7.3, 9.05, -0.2, 0.033]],
+    // Đuôi ngang cắm vào mép ngoài chụp động cơ rồi vuốt ra sau, không để hở khe ở gốc.
+    [[1.84, 7.05, 8.7, -0.015, 0.05], [2.65, 7.55, 9.12, -0.055, 0.043], [3.38, 8.15, 9.5, -0.1, 0.034]],
   ],
-  fins: [{ sec: [[-0.55, 4.25, 8.75, 0.045], [2.8, 6.75, 9.0, 0.038]], x: 1.72, y: -0.02, cant: 0.42, mirror: true }],
+  fins: [{ sec: [[-0.82, 4.95, 8.85, 0.05], [2.8, 6.8, 9.62, 0.04]], x: 1.78, y: -0.02, cant: 0.38, mirror: true }],
   // Vòi phụt bát giác dẹt khổ lớn kiểu F-22, bè rộng gần hết bầu động cơ.
   nozzles: [{ x: 1.48, y: -0.4, z: 8.28, len: 1.55, poly: [0.82, 0.4], integrated: true }],
   sensors: [{ kind: 'chin', z: -8.0 }],
@@ -890,8 +890,8 @@ const hailuu = () => jet({
     }
     // Tấm giáp vai cánh xếp lớp, gợi khớp giáp cơ khí mà vẫn bám sát khí động học.
     const armorPanels = [
-      [[2.15, 0.12], [2.48, 0.72], [3.42, 0.62], [3.83, 0.2]],
-      [[3.92, 0.16], [4.18, 0.68], [5.38, 0.58], [5.78, 0.22]],
+      [[1.92, 0.12], [2.15, 0.72], [2.85, 0.62], [3.12, 0.2]],
+      [[3.25, 0.16], [3.52, 0.68], [4.52, 0.58], [4.83, 0.22]],
     ];
     for (const sx of [-1, 1]) {
       for (const coords of armorPanels) {
