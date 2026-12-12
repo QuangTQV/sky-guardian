@@ -1187,7 +1187,7 @@ export const EN = {
   "Quần đảo Lam Hải (hư cấu)": "Lam Hai Archipelago (fictional)",
   "Xưởng thiết kế Hải Lưu (hư cấu)": "Sea Current Design Bureau (fictional)",
   "Tiêm kích tàng hình thế hệ 6 (giả tưởng)": "Sixth-generation stealth fighter (fictional)",
-  "Tiêm kích cánh bay liền, buồng lái thấp, mép sau răng cưa và không có đuôi đứng.": "A tailless flying-wing fighter with a low cockpit and a sawtooth trailing edge.",
+  "Thân nâng rộng, hai động cơ tách xa, cánh xuôi gãy khúc và hai đuôi đứng nghiêng.": "A broad lifting body with spaced twin engines, cranked swept wings and canted twin tails.",
   "Động cơ chu trình biến thiên và điều hướng phụt giúp vừa bay hành trình tiết kiệm, vừa tăng tốc và lượn gắt khi giao chiến.": "Variable-cycle engines and thrust vectoring support efficient cruise, rapid acceleration, and tight combat turns.",
   "Vũ khí nằm trong khoang kín; cảm biến quang điện tử dưới mũi và hai bên thân giữ bề mặt ngoài gọn, ít gờ lồi.": "Weapons sit in enclosed bays; electro-optical sensors under the nose and along the fuselage keep the outer surface clean and low-profile.",
   "Thiết kế hướng tới phối hợp với máy bay không người lái hộ tống, nhưng trong game Hải Lưu vẫn do người chơi trực tiếp điều khiển.": "Designed to work with uncrewed wingmen, though Sea Current is directly piloted by the player in the game.",
