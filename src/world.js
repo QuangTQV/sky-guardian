@@ -108,14 +108,18 @@ function createTrail(scene, U, max = 90) {
 const flameVert = /* glsl */ `
 uniform float uTime;
 uniform float uPower;
+uniform float uWarm;
 varying float vAlong;
 varying vec3 vN;
 varying vec3 vV;
 void main() {
   vec3 p = position;
   float a = -p.y;
-  float wobble = sin(uTime * 23.0 + a * 17.0) * 0.024 + sin(uTime * 31.0 - a * 11.0) * 0.016;
-  p.xz *= 1.0 + wobble * smoothstep(0.05, 0.7, a) * (0.5 + 0.5 * uPower);
+  float spread = smoothstep(0.05, 0.7, a);
+  float wobble = sin(uTime * 23.0 + a * 17.0) * 0.04 + sin(uTime * 31.0 - a * 11.0) * 0.025;
+  p.xz *= 1.0 + wobble * spread * (0.5 + 0.5 * uPower) * mix(1.0, 1.7, uWarm);
+  p.x += sin(uTime * 17.0 + a * 12.0) * 0.045 * spread * uWarm;
+  p.z += cos(uTime * 19.0 - a * 10.0) * 0.03 * spread * uWarm;
   vAlong = a;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vN = normalize(normalMatrix * normal);
@@ -148,7 +152,8 @@ void main() {
   node = exp(-node * node * 60.0) * exp(-x * 0.42) * pow(facing, 2.5);
   float burner = smoothstep(0.75, 1.0, uPower);
   float diamonds = 1.0 + 1.6 * burner * node * (0.88 + 0.12 * sin(uTime * 41.0));
-  float flick = 0.88 + 0.12 * sin(uTime * 67.0 + a * 9.0);
+  float flick = mix(0.88 + 0.12 * sin(uTime * 67.0 + a * 9.0),
+    0.82 + 0.14 * sin(uTime * 67.0 + a * 9.0) + 0.04 * sin(uTime * 43.0 - a * 15.0), uWarm);
   float alpha = core * (1.0 - a) * (1.0 - a) * diamonds * flick * (0.35 + 0.65 * uPower) * mix(1.0, 1.45, uWarm);
   gl_FragColor = vec4(mix(col * alpha, col, uWarm), alpha);
 }`;
@@ -1256,7 +1261,8 @@ export function createWorld(canvas) {
     let len = 0;
     for (const { f, glow, r, glowK = 1, flameK = 1 } of list) {
       f.scale.y = (1.6 + power * 6) * flameK * (0.94 + rnd() * 0.12);
-      glow.scale.setScalar(r * (1.0 + power * 1.5) * glowK);
+      const shimmer = 1 + mat.uniforms.uWarm.value * 0.045 * Math.sin(U.uTime.value * 29 + r * 13);
+      glow.scale.setScalar(r * (1.0 + power * 1.5) * glowK * shimmer);
       len = f.scale.y;
       mat.uniforms.uSpace.value = r * 2 * 1.3;
     }
