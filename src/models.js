@@ -838,15 +838,14 @@ const HAILUU_WINGS = [[
   [5.25, 1.45, 5.75, -0.27, 0.037], [5.9, 2.4, 5.65, -0.29, 0.032],
 ]];
 const HAILUU_TAIL = [
-  [0.26, 7.0, 8.34, 0.06, 0.09], [0.88, 7.12, 8.52, 0.045, 0.08],
-  [1.7, 7.43, 8.88, 0.01, 0.068], [2.35, 7.91, 9.15, -0.025, 0.055],
-  [2.7, 8.42, 9.18, -0.045, 0.04], [2.82, 8.82, 9.02, -0.055, 0.025],
+  [0.26, 6.98, 8.52, 0.06, 0.082], [0.88, 7.12, 8.7, 0.045, 0.072],
+  [1.62, 7.45, 8.96, 0.01, 0.06], [2.18, 7.93, 9.14, -0.025, 0.048],
+  [2.52, 8.45, 9.15, -0.045, 0.035], [2.62, 8.72, 9.0, -0.055, 0.022],
 ];
 const HAILUU_FIN = [
-  [-0.68, 5.58, 8.12, 0.062], [0.0, 5.73, 8.38, 0.057],
-  [0.55, 6.0, 8.74, 0.051], [1.2, 6.43, 9.02, 0.044],
-  [1.9, 6.96, 9.22, 0.036], [2.44, 7.55, 9.25, 0.029],
-  [2.72, 8.12, 9.16, 0.022], [2.84, 8.56, 8.98, 0.014],
+  [-0.3, 5.85, 8.05, 0.056], [1.12, 6.4, 8.76, 0.044],
+  [1.55, 6.9, 8.94, 0.036], [1.82, 7.5, 9.02, 0.028],
+  [1.9, 8.4, 8.9, 0.016],
 ];
 
 const hailuu = () => jet({
@@ -855,7 +854,7 @@ const hailuu = () => jet({
   canopy: [[-8.55, 0.02, 0.02, 0.02, 0.48], [-7.8, 0.31, 0.32, 0.035, 0.49], [-6.7, 0.42, 0.48, 0.04, 0.52], [-5.35, 0.39, 0.45, 0.04, 0.55], [-4.35, 0.2, 0.23, 0.03, 0.57]],
   frames: [-7.8, -5.35], seats: [-6.3],
   wings: [...HAILUU_WINGS, HAILUU_TAIL],
-  fins: [{ sec: HAILUU_FIN, x: 1.5, y: 0.0, cant: 0.32, mirror: true }],
+  fins: [{ sec: HAILUU_FIN, x: 1.5, y: 0.46, cant: 0.32, mirror: true }],
   nozzles: [{ x: 1.4, y: -0.35, z: 8.55, len: 1.1, poly: [0.6, 0.41], integrated: true }],
   sensors: [{ kind: 'chin', z: -8.8 }],
   extra(P) {
@@ -960,18 +959,6 @@ const hailuu = () => jet({
       }
       P.energy.push(ribbon(flow, 1, 0.035));
       if (sx > 0) {
-      // Vạch sáng mảnh trên mép cánh đuôi, chạy về đúng tâm chụp xả.
-      const tail = [];
-      const tailEnd = HAILUU_TAIL.at(-1)[0] - 0.16;
-      for (let i = 0; i <= 8; i++) {
-        const x = 0.36 + (tailEnd - 0.36) * i / 8;
-        let j = 0; while (j < HAILUU_TAIL.length - 2 && x > HAILUU_TAIL[j + 1][0]) j++;
-        const a = HAILUU_TAIL[j], b = HAILUU_TAIL[j + 1], t = (x - a[0]) / (b[0] - a[0]);
-        const L = (k) => a[k] + (b[k] - a[k]) * t, chord = L(2) - L(1);
-        tail.push(new THREE.Vector3(x, L(3) + naca(0.08, L(4)) * chord + 0.07, L(1) + 0.08 * chord));
-      }
-      const tailSeam = ribbon(tail, 1, 0.032);
-      P.energy.push(tailSeam, mirrored(tailSeam));
       // Nắp giáp trên vai thân, hai lớp lớn thay cho các mảng nhỏ rời rạc.
       for (const [x0, z0, x1, z1] of [[0.35, -3.8, 0.86, -1.0], [0.38, -0.45, 0.82, 2.35]]) {
         const pts = [[x0, z0], [x1, z0 + 0.65], [x1 - 0.08, z1 - 0.7], [x0 + 0.04, z1]].map(([x, z]) => top(HAILUU_BODY, x, z, 0.045));
