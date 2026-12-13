@@ -870,6 +870,15 @@ const hailuu = () => jet({
       const q = Math.sqrt(Math.max(0.02, 1 - (x / w) ** 2));
       return new THREE.Vector3(x, y + ht * Math.pow(q, 2 / n) + lift, z);
     };
+    const facet = (pts) => {
+      const center = pts.reduce((v, p) => v.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+      const pos = [];
+      for (let i = 0; i < pts.length; i++) pos.push(center.x, center.y, center.z, pts[i].x, pts[i].y, pts[i].z, pts[(i + 1) % pts.length].x, pts[(i + 1) % pts.length].y, pts[(i + 1) % pts.length].z);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      return g;
+    };
     const wingTop = (x, u, lift = 0.055) => {
       const w = HAILUU_WINGS[0];
       let i = 0;
@@ -973,6 +982,44 @@ const hailuu = () => jet({
       }
       }
     }
+    // Sống lưng sau: hai đường ghép tấm chạy thẳng về chóp đuôi, cùng cụm khe thoát nhiệt nhỏ.
+    for (const sx of [-1, 1]) {
+      const rail = [];
+      for (let i = 0; i <= 12; i++) {
+        const z = 5.85 + i * 0.29;
+        rail.push(top(HAILUU_BODY, sx * 0.19, z, 0.018));
+      }
+      P.seam.push(ribbon(rail, 1, 0.016));
+    }
+    for (const z of [5.85, 6.08, 6.31, 6.54]) {
+      const p = top(HAILUU_BODY, 0, z, 0.02);
+      P.dark.push(new THREE.BoxGeometry(0.27, 0.018, 0.035).translate(0, p.y, z));
+    }
+
+    // Ốp giáp đa diện trên hai đuôi đứng, có mép vát và đường gân chạy theo góc nghiêng.
+    const finCant = 0.32;
+    const finPoint = (h, u, lift = 0.018) => {
+      const [, le, te, thick] = sectionAt(HAILUU_FIN, h);
+      const chord = te - le;
+      const offset = naca(u, thick) * chord + lift;
+      return new THREE.Vector3(
+        HAILUU_ENGINE_X + 0.08 + h * Math.sin(finCant) + offset * Math.cos(finCant),
+        0.46 + h * Math.cos(finCant) - offset * Math.sin(finCant),
+        le + u * chord,
+      );
+    };
+    for (const panel of [
+      [[0.35, 0.18], [1.3, 0.13], [1.62, 0.31], [0.82, 0.42]],
+      [[0.38, 0.57], [0.92, 0.48], [1.28, 0.61], [0.68, 0.76]],
+    ]) {
+      const g = facet(panel.map(([h, u]) => finPoint(h, u)));
+      P.armor.push(g, mirrored(g));
+    }
+    const finRidge = [];
+    for (let i = 0; i <= 8; i++) finRidge.push(finPoint(0.38 + i * 0.15, 0.47, 0.027));
+    const ridge = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(finRidge), 18, 0.012, 5, false);
+    P.frame.push(ridge, mirrored(ridge));
+
     // Cảm biến hồng ngoại trên sống lưng và hai cửa quang học ở má mũi.
     P.glass.push(loft([[-1.2, 0.014, 0.018, 0.018, 0.68], [-0.8, 0.08, 0.025, 0.025, 0.71], [0.55, 0.09, 0.025, 0.025, 0.69], [1.15, 0.012, 0.014, 0.014, 0.65]], { seg: 18, sub: 2 }));
     for (const sx of [-1, 1]) {
