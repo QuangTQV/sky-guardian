@@ -106,12 +106,18 @@ function createTrail(scene, U, max = 90) {
 
 // Lửa đốt sau: nón trong suốt, lõi trắng vàng → cam, vệt sốc (shock diamonds) chạy dọc, rung nhẹ.
 const flameVert = /* glsl */ `
+uniform float uTime;
+uniform float uPower;
 varying float vAlong;
 varying vec3 vN;
 varying vec3 vV;
 void main() {
-  vAlong = -position.y;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec3 p = position;
+  float a = -p.y;
+  float wobble = sin(uTime * 23.0 + a * 17.0) * 0.024 + sin(uTime * 31.0 - a * 11.0) * 0.016;
+  p.xz *= 1.0 + wobble * smoothstep(0.05, 0.7, a) * (0.5 + 0.5 * uPower);
+  vAlong = a;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vN = normalize(normalMatrix * normal);
   vV = -mv.xyz;
   gl_Position = projectionMatrix * mv;
@@ -122,6 +128,7 @@ uniform float uPower;
 uniform float uLen;
 uniform float uSpace;
 uniform float uFacingFloor;
+uniform float uWarm;
 varying float vAlong;
 varying vec3 vN;
 varying vec3 vV;
@@ -129,9 +136,9 @@ void main() {
   float facing = abs(dot(normalize(vN), normalize(vV)));
   float core = pow(max(facing, uFacingFloor), 1.6);
   float a = vAlong;
-  vec3 hot = vec3(4.0, 3.4, 2.6);
-  vec3 mid = vec3(3.2, 1.3, 0.35);
-  vec3 dry = vec3(0.9, 0.55, 0.35);
+  vec3 hot = mix(vec3(4.0, 3.4, 2.6), vec3(3.2, 1.15, 0.04), uWarm);
+  vec3 mid = mix(vec3(3.2, 1.3, 0.35), vec3(2.1, 0.42, 0.008), uWarm);
+  vec3 dry = mix(vec3(0.9, 0.55, 0.35), vec3(1.25, 0.16, 0.004), uWarm);
   vec3 col = mix(hot, mid, smoothstep(0.0, 0.55, a));
   col = mix(dry, col, min(uPower, 1.0));
   // Kim cương Mach: dòng phụt quá giãn nở dội sóng nén qua lại thành các đĩa sáng ĐỨNG YÊN so với miệng phụt,
@@ -142,8 +149,8 @@ void main() {
   float burner = smoothstep(0.75, 1.0, uPower);
   float diamonds = 1.0 + 1.6 * burner * node * (0.88 + 0.12 * sin(uTime * 41.0));
   float flick = 0.88 + 0.12 * sin(uTime * 67.0 + a * 9.0);
-  float alpha = core * (1.0 - a) * (1.0 - a) * diamonds * flick * (0.35 + 0.65 * uPower);
-  gl_FragColor = vec4(col * alpha, alpha);
+  float alpha = core * (1.0 - a) * (1.0 - a) * diamonds * flick * (0.35 + 0.65 * uPower) * mix(1.0, 1.45, uWarm);
+  gl_FragColor = vec4(mix(col * alpha, col, uWarm), alpha);
 }`;
 
 // Nón hơi nước (hiệu ứng Prandtl-Glauert): bay sát vận tốc âm trong không khí ẩm, áp suất tụt sau sóng xung kích trên
@@ -400,7 +407,7 @@ export function createWorld(canvas) {
   // ---------- máy bay, tên lửa ----------
   const makeFlameMat = () =>
     new THREE.ShaderMaterial({
-      uniforms: { uTime: U.uTime, uPower: { value: 0.3 }, uLen: { value: 8 }, uSpace: { value: 1.3 }, uFacingFloor: { value: 0 } },
+      uniforms: { uTime: U.uTime, uPower: { value: 0.3 }, uLen: { value: 8 }, uSpace: { value: 1.3 }, uFacingFloor: { value: 0 }, uWarm: { value: 0 } },
       vertexShader: flameVert,
       fragmentShader: flameFrag,
       transparent: true,
@@ -470,22 +477,28 @@ export function createWorld(canvas) {
     const hailuu = model.userData.type === 'hailuu';
     for (const n of model.userData.nozzles ?? []) {
       // V-61 có vòi chữ nhật: chừa tâm miệng xả thoáng, luồng lửa thu ở gốc rồi loe ra phía sau.
-      const geo = new THREE.CylinderGeometry(n.r * (hailuu ? 0.42 : 0.85), n.r * (hailuu ? 1.35 : 0.3), 1, 16, 1, true);
-      geo.translate(0, -0.5, 0);
+      const geo = hailuu
+        ? new THREE.LatheGeometry([
+            new THREE.Vector2(n.r * 0.62, 0),
+            new THREE.Vector2(n.r * 1.02, -0.16),
+            new THREE.Vector2(n.r * 1.28, -0.34),
+            new THREE.Vector2(n.r * 0.9, -0.72),
+            new THREE.Vector2(n.r * 0.025, -1),
+          ], 20)
+        : new THREE.CylinderGeometry(n.r * 0.85, n.r * 0.3, 1, 16, 1, true).translate(0, -0.5, 0);
       const f = new THREE.Mesh(geo, material);
-      // V-61 bẻ luồng phụt nhẹ xuống dưới để thấy chiều dài tia lửa ở góc camera bám đuôi.
-      f.rotation.x = -Math.PI / 2 + (hailuu ? 0.18 : 0);
+      f.rotation.x = -Math.PI / 2;
       f.position.set(n.x, n.y, n.z);
       f.renderOrder = 4;
       const host = n.parent ?? model; // F-35B: lửa gắn vào khớp cuối của miệng phụt xoay
       host.add(f);
       const glowColor = hailuu ? new THREE.Color(1.25, 0.36, 0.08) : new THREE.Color(1.5, 0.65, 0.25);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: glowColor, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-      glow.position.set(n.x, n.y, n.z + (hailuu ? 1.1 : 0.3));
+      glow.position.set(n.x, n.y, n.z + (hailuu ? 0.25 : 0.3));
       glow.scale.setScalar(n.r * 3.6);
       glow.renderOrder = 4;
       host.add(glow);
-      list.push({ f, glow, r: n.r, flameK: hailuu ? 1.8 : 1, trailK: hailuu ? 3.4 : 1 });
+      list.push({ f, glow, r: n.r, flameK: hailuu ? 1.25 : 1 });
     }
     return list;
   }
@@ -524,7 +537,8 @@ export function createWorld(canvas) {
     if (playerType === type) return;
     if (playerModel) scene.remove(playerModel);
     playerType = type;
-    playerFlame.uniforms.uFacingFloor.value = type === 'hailuu' ? 0.45 : 0;
+    playerFlame.uniforms.uFacingFloor.value = type === 'hailuu' ? 0.8 : 0;
+    playerFlame.uniforms.uWarm.value = type === 'hailuu' ? 1 : 0;
     playerModel = Mo.aircraftModel(type, AIRCRAFT[type].color);
     flames = addFlames(playerModel, playerFlame);
     playerModel.userData.cone = vaporCone(playerModel);
@@ -1240,14 +1254,9 @@ export function createWorld(canvas) {
   function setFlames(list, power, mat) {
     mat.uniforms.uPower.value = power;
     let len = 0;
-    for (const { f, glow, r, glowK = 1, flameK = 1, trailK = 1 } of list) {
+    for (const { f, glow, r, glowK = 1, flameK = 1 } of list) {
       f.scale.y = (1.6 + power * 6) * flameK * (0.94 + rnd() * 0.12);
-      const glowSize = r * (1.0 + power * 1.5) * glowK;
-      if (trailK > 1) {
-        // Giữ hai vệt trên cùng trục màn hình để phối cảnh không làm chúng xoè thành hình chữ X.
-        glow.material.rotation = Math.PI;
-        glow.scale.set(glowSize * 0.9, glowSize * trailK, 1);
-      } else glow.scale.setScalar(glowSize);
+      glow.scale.setScalar(r * (1.0 + power * 1.5) * glowK);
       len = f.scale.y;
       mat.uniforms.uSpace.value = r * 2 * 1.3;
     }
