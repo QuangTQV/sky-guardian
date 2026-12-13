@@ -827,6 +827,7 @@ const HAILUU_BODY = chined([
   [9.7, 0.58, 0.24, 0.18, -0.06, 3.0], [10.25, 0.3, 0.14, 0.11, -0.04, 2.8],
   [10.65, 0.015, 0.015, 0.015, -0.02, 2.5],
 ], -6.3, 6.6);
+const HAILUU_ENGINE_X = 1.22;
 const HAILUU_ENGINES = [[
   [-4.8, 0.4, 0.38, 0.38, -0.35, 3.3], [-3.8, 0.54, 0.48, 0.48, -0.36, 3.5],
   [-1.5, 0.61, 0.54, 0.56, -0.38, 3.7], [3.8, 0.62, 0.55, 0.56, -0.38, 3.7],
@@ -839,25 +840,25 @@ const HAILUU_WINGS = [[
   [5.25, 1.45, 5.75, -0.27, 0.037], [5.9, 2.4, 5.65, -0.29, 0.032],
 ]];
 const HAILUU_TAIL = [
-  [0.26, 6.98, 8.52, 0.06, 0.082], [0.88, 7.12, 8.7, 0.045, 0.072],
-  [1.62, 7.45, 8.96, 0.01, 0.06], [2.18, 7.93, 9.14, -0.025, 0.048],
-  [2.52, 8.45, 9.15, -0.045, 0.035], [2.62, 8.82, 9.0, -0.055, 0.022],
-  [2.72, 9.04, 9.06, -0.06, 0.008],
+  [0.24, 6.98, 8.52, 0.06, 0.082], [0.75, 7.12, 8.7, 0.045, 0.072],
+  [1.38, 7.45, 8.96, 0.01, 0.06], [1.85, 7.93, 9.14, -0.025, 0.048],
+  [2.14, 8.45, 9.15, -0.045, 0.035], [2.23, 8.82, 9.0, -0.055, 0.022],
+  [2.31, 9.04, 9.06, -0.06, 0.008],
 ];
 const HAILUU_FIN = [
   [-0.3, 5.85, 8.05, 0.056], [1.12, 6.4, 8.76, 0.044],
-  [2.0, 6.9, 9.05, 0.032], [2.72, 7.78, 9.08, 0.022],
-  [3.18, 8.62, 8.98, 0.012], [3.26, 9.02, 9.03, 0.004],
+  [1.55, 6.9, 9.05, 0.032], [2.1, 7.78, 9.08, 0.022],
+  [2.44, 8.62, 8.98, 0.012], [2.5, 9.02, 9.03, 0.004],
 ];
 
 const hailuu = () => jet({
   body: HAILUU_BODY,
-  pods: [{ st: HAILUU_ENGINES[0], mirror: true, open: true, capEnd: false, x: 1.4, seg: 16, mat: 'paint' }],
+  pods: [{ st: HAILUU_ENGINES[0], mirror: true, open: true, capEnd: false, x: HAILUU_ENGINE_X, seg: 16, mat: 'paint' }],
   canopy: [[-8.55, 0.02, 0.02, 0.02, 0.48], [-7.8, 0.31, 0.32, 0.035, 0.49], [-6.7, 0.42, 0.48, 0.04, 0.52], [-5.35, 0.39, 0.45, 0.04, 0.55], [-4.35, 0.2, 0.23, 0.03, 0.57]],
   frames: [-7.8, -5.35], seats: [-6.3],
   wings: [...HAILUU_WINGS, HAILUU_TAIL],
-  fins: [{ sec: HAILUU_FIN, x: 1.5, y: 0.46, cant: 0.32, mirror: true }],
-  nozzles: [{ x: 1.4, y: -0.35, z: 8.55, len: 1.1, poly: [0.6, 0.41], integrated: true }],
+  fins: [{ sec: HAILUU_FIN, x: HAILUU_ENGINE_X + 0.08, y: 0.46, cant: 0.32, mirror: true }],
+  nozzles: [{ x: HAILUU_ENGINE_X, y: -0.35, z: 8.55, len: 1.1, poly: [0.6, 0.41], integrated: true }],
   sensors: [{ kind: 'chin', z: -8.8 }],
   extra(P) {
     const mirrored = (geo) => {
@@ -895,18 +896,18 @@ const hailuu = () => jet({
         [iz - 0.065, iw * 1.005, iht * 1.005, ihb * 1.005, iy, inx],
         [iz - 0.018, iw * 1.075, iht * 1.075, ihb * 1.075, iy, inx],
         [iz + 0.045, iw * 1.015, iht * 1.015, ihb * 1.015, iy, inx],
-      ], { seg: 40, sub: 1, capStart: false, capEnd: false }).translate(1.4, 0, 0);
+      ], { seg: 40, sub: 1, capStart: false, capEnd: false }).translate(HAILUU_ENGINE_X, 0, 0);
       P.armor.push(lip, mirrorX(lip));
       const gasket = loft([
         [iz + 0.048, iw * 0.99, iht * 0.99, ihb * 0.99, iy, inx],
         [iz + 0.075, iw * 0.99, iht * 0.99, ihb * 0.99, iy, inx],
-      ], { seg: 40, sub: 1, capStart: false, capEnd: false }).translate(1.4, 0, 0);
+      ], { seg: 40, sub: 1, capStart: false, capEnd: false }).translate(HAILUU_ENGINE_X, 0, 0);
       P.dark.push(gasket, mirrorX(gasket));
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
         const bx = Math.sign(c) * Math.pow(Math.abs(c), 2 / inx) * iw * 1.045;
         const by = iy + Math.sign(s) * Math.pow(Math.abs(s), 2 / inx) * iht * 1.045;
-        const bolt = new THREE.CylinderGeometry(0.018, 0.018, 0.016, 6).rotateX(Math.PI / 2).translate(1.4 + bx, by, iz - 0.02);
+        const bolt = new THREE.CylinderGeometry(0.018, 0.018, 0.016, 6).rotateX(Math.PI / 2).translate(HAILUU_ENGINE_X + bx, by, iz - 0.02);
         P.armor.push(bolt, mirrorX(bolt));
       }
 
@@ -951,13 +952,13 @@ const hailuu = () => jet({
       const engine = HAILUU_ENGINES[0];
       for (const z of [4.45, 4.7, 4.95, 5.2]) {
         const [, , h, , y = -0.35] = sectionAt(engine, z);
-        P.dark.push(new THREE.BoxGeometry(0.34, 0.016, 0.045).translate(sx * 1.4, y + h + 0.012, z));
+        P.dark.push(new THREE.BoxGeometry(0.34, 0.016, 0.045).translate(sx * HAILUU_ENGINE_X, y + h + 0.012, z));
       }
       const flow = [];
       for (let i = 0; i <= 10; i++) {
         const z = 5.65 + i * 0.27;
         const [, , h, , y = -0.35] = sectionAt(engine, z);
-        flow.push(new THREE.Vector3(sx * 1.4, y + h + 0.022, z));
+        flow.push(new THREE.Vector3(sx * HAILUU_ENGINE_X, y + h + 0.022, z));
       }
       P.energy.push(ribbon(flow, 1, 0.035));
       if (sx > 0) {
