@@ -274,9 +274,11 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
     { capStart: false, capEnd: false, sub: 2, seg: 64 });
   shell.translate(x, y, 0);
   heatTint(shell, z, z + len, integrated ? '#aeb7ba' : '#3d4b55');
-  // Bịt đáy sâu bên trong: nhìn từ sau vẫn thấy lòng kim loại tối, không xuyên qua vòi xả.
-  const inner = loft([station(0.08, 0.93), station(0.98, 0.93)], { capStart: true, capEnd: true, sub: 1, seg: 48 });
+  // Lòng vòi kéo gần tới miệng; đáy tối đặt sâu bên trong để không nhìn xuyên qua.
+  const inner = loft([station(0.08, 0.93), station(0.98, 0.93)], { capStart: true, capEnd: false, sub: 1, seg: 48 });
   inner.translate(x, y, 0);
+  const backplate = loft([station(0.76, 0.76), station(0.79, 0.76)], { capStart: false, capEnd: true, sub: 1, seg: 48 });
+  backplate.translate(x, y, 0);
 
   // Mười sáu cánh mảnh, chia đều quanh tiết diện; các đường ghép nằm sát mặt cánh.
   const surfacePoint = (angle, t, scale = 1) => {
@@ -317,6 +319,19 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   petals.setAttribute('color', new THREE.Float32BufferAttribute(petalColor, 3));
   petals.computeVertexNormals();
 
+  // Bộ cánh turbine nhỏ nằm trước đáy tối, tạo điểm tựa chiều sâu khi nhìn thẳng vào vòi.
+  const turbineParts = [];
+  const bladeN = 8;
+  for (let i = 0; i < bladeN; i++) {
+    const a = (i / bladeN) * Math.PI * 2;
+    const blade = new THREE.BoxGeometry(w * 0.28, 0.018, 0.014);
+    blade.rotateZ(a + 0.52).translate(x + Math.cos(a) * w * 0.3, y + Math.sin(a) * h * 0.3, z + len * 0.87);
+    turbineParts.push(blade);
+  }
+  turbineParts.push(new THREE.ConeGeometry(Math.min(w, h) * 0.15, Math.min(w, h) * 0.18, 12)
+    .rotateX(Math.PI / 2).translate(x, y, z + len * 0.88));
+  const turbine = mergeGeos(turbineParts);
+
   // Rãnh tối mảnh làm lộ đường ghép mà không tạo thêm các lớp kim loại chồng lên nhau.
   const seamPos = [];
   const seamRows = [0.18, 0.34, 0.52, 0.7, 0.86, 0.96];
@@ -333,7 +348,7 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const seams = new THREE.BufferGeometry();
   seams.setAttribute('position', new THREE.Float32BufferAttribute(seamPos, 3));
   seams.computeVertexNormals();
-  return { shell, inner, petals, seams };
+  return { shell, inner, backplate, petals, seams, turbine };
 }
 
 /** Tô màu theo đỉnh cho kim loại nóng: titan xám → nâu đồng → xanh tím ở miệng. */

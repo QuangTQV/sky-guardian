@@ -254,6 +254,8 @@ function jet(spec) {
       if (parts.throat) P.nozzle.push(parts.throat);
       if (parts.seams) P.dark.push(parts.seams);
       P.inner.push(parts.inner);
+      if (parts.backplate) P.inner.push(parts.backplate);
+      if (parts.turbine) P.fan.push(parts.turbine);
       if (!n.flat && !n.poly) {
         // vòng giữ lửa buồng đốt tăng lực và nón đuôi tua-bin ở đáy lòng ống phụt
         P.inner.push(new THREE.TorusGeometry(n.r * 0.52, n.r * 0.035, 6, 28).translate(x, n.y, n.z + n.len * 0.38));

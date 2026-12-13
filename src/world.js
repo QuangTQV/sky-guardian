@@ -466,6 +466,7 @@ export function createWorld(canvas) {
   const glowTex = glowTexture();
   function addFlames(model, material) {
     const list = [];
+    const hailuu = model.userData.type === 'hailuu';
     for (const n of model.userData.nozzles ?? []) {
       const geo = new THREE.CylinderGeometry(n.r * 0.85, n.r * 0.3, 1, 16, 1, true);
       geo.translate(0, -0.5, 0);
@@ -475,12 +476,13 @@ export function createWorld(canvas) {
       f.renderOrder = 4;
       const host = n.parent ?? model; // F-35B: lửa gắn vào khớp cuối của miệng phụt xoay
       host.add(f);
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1.5, 0.65, 0.25), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      const glowColor = hailuu ? new THREE.Color(1.1, 0.46, 0.16) : new THREE.Color(1.5, 0.65, 0.25);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: glowColor, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       glow.position.set(n.x, n.y, n.z + 0.3);
       glow.scale.setScalar(n.r * 3.6);
       glow.renderOrder = 4;
       host.add(glow);
-      list.push({ f, glow, r: n.r });
+      list.push({ f, glow, r: n.r, glowK: hailuu ? 0.72 : 1 });
     }
     return list;
   }
@@ -1234,9 +1236,9 @@ export function createWorld(canvas) {
   function setFlames(list, power, mat) {
     mat.uniforms.uPower.value = power;
     let len = 0;
-    for (const { f, glow, r } of list) {
+    for (const { f, glow, r, glowK = 1 } of list) {
       f.scale.y = (1.6 + power * 6) * (0.94 + rnd() * 0.12);
-      glow.scale.setScalar(r * (1.0 + power * 1.5));
+      glow.scale.setScalar(r * (1.0 + power * 1.5) * glowK);
       len = f.scale.y;
       mat.uniforms.uSpace.value = r * 2 * 1.3;
     }
