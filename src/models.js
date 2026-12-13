@@ -29,7 +29,7 @@ const MATS = {
   energy: () => mat('#5beaff', { roughness: 0.22, metalness: 0.1, emissive: '#18cfff', emissiveIntensity: 2.2, side: THREE.DoubleSide }),
   dark: () => mat('#0d0f11', { roughness: 0.95, metalness: 0 }),
   nozzle: () => mat('#ffffff', { roughness: 0.42, metalness: 0.72, vertexColors: true, side: THREE.DoubleSide }),
-  inner: () => mat('#34383a', { roughness: 0.72, metalness: 0.72 }),
+  inner: () => mat('#34383a', { roughness: 0.72, metalness: 0.72, side: THREE.DoubleSide }),
   missile: MISSILE,
   pilot: () => mat('#3c4031', { roughness: 0.85, metalness: 0 }),
   visor: () => mat('#141414', { roughness: 0.1, metalness: 0.8 }),

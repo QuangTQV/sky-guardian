@@ -277,7 +277,8 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   // Lòng vòi kéo gần tới miệng; đáy tối đặt sâu bên trong để không nhìn xuyên qua.
   const inner = loft([station(0.08, 0.93), station(0.98, 0.93)], { capStart: true, capEnd: false, sub: 1, seg: 48 });
   inner.translate(x, y, 0);
-  const backplate = loft([station(0.76, 0.76), station(0.79, 0.76)], { capStart: false, capEnd: true, sub: 1, seg: 48 });
+  // Đáy phủ kín lòng vòi, đặt sát mép sau để không còn khe nhìn xuyên quanh đĩa.
+  const backplate = loft([station(0.92, 0.945), station(0.94, 0.945)], { capStart: false, capEnd: true, sub: 1, seg: 48 });
   backplate.translate(x, y, 0);
 
   // Mười sáu cánh mảnh, chia đều quanh tiết diện; các đường ghép nằm sát mặt cánh.
@@ -325,11 +326,11 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   for (let i = 0; i < bladeN; i++) {
     const a = (i / bladeN) * Math.PI * 2;
     const blade = new THREE.BoxGeometry(w * 0.28, 0.018, 0.014);
-    blade.rotateZ(a + 0.52).translate(x + Math.cos(a) * w * 0.3, y + Math.sin(a) * h * 0.3, z + len * 0.87);
+    blade.rotateZ(a + 0.52).translate(x + Math.cos(a) * w * 0.3, y + Math.sin(a) * h * 0.3, z + len * 0.96);
     turbineParts.push(blade);
   }
-  turbineParts.push(new THREE.ConeGeometry(Math.min(w, h) * 0.15, Math.min(w, h) * 0.18, 12)
-    .rotateX(Math.PI / 2).translate(x, y, z + len * 0.88));
+  turbineParts.push(new THREE.ConeGeometry(Math.min(w, h) * 0.15, Math.min(w, h) * 0.1, 12)
+    .rotateX(Math.PI / 2).translate(x, y, z + len * 0.965));
   const turbine = mergeGeos(turbineParts);
 
   // Rãnh tối mảnh làm lộ đường ghép mà không tạo thêm các lớp kim loại chồng lên nhau.
