@@ -482,19 +482,14 @@ export function createWorld(canvas) {
     const hailuu = model.userData.type === 'hailuu';
     for (const n of model.userData.nozzles ?? []) {
       // V-61 có vòi chữ nhật: chừa tâm miệng xả thoáng, luồng lửa thu ở gốc rồi loe ra phía sau.
-      const plumeProfile = hailuu
-        ? new THREE.SplineCurve([
-            new THREE.Vector2(n.r * 0.62, 0),
-            new THREE.Vector2(n.r * 0.94, -0.1),
-            new THREE.Vector2(n.r * 1.2, -0.27),
-            new THREE.Vector2(n.r * 1.16, -0.42),
-            new THREE.Vector2(n.r * 0.92, -0.62),
-            new THREE.Vector2(n.r * 0.56, -0.83),
-            new THREE.Vector2(n.r * 0.025, -1),
-          ]).getPoints(32)
-        : null;
       const geo = hailuu
-        ? new THREE.LatheGeometry(plumeProfile, 40)
+        ? new THREE.LatheGeometry([
+            new THREE.Vector2(n.r * 0.62, 0),
+            new THREE.Vector2(n.r * 1.02, -0.16),
+            new THREE.Vector2(n.r * 1.28, -0.34),
+            new THREE.Vector2(n.r * 0.9, -0.72),
+            new THREE.Vector2(n.r * 0.025, -1),
+          ], 20)
         : new THREE.CylinderGeometry(n.r * 0.85, n.r * 0.3, 1, 16, 1, true).translate(0, -0.5, 0);
       const f = new THREE.Mesh(geo, material);
       f.rotation.x = -Math.PI / 2;
