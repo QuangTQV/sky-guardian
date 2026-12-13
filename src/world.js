@@ -468,7 +468,8 @@ export function createWorld(canvas) {
     const list = [];
     const hailuu = model.userData.type === 'hailuu';
     for (const n of model.userData.nozzles ?? []) {
-      const geo = new THREE.CylinderGeometry(n.r * 0.85, n.r * 0.3, 1, 16, 1, true);
+      // V-61 có vòi chữ nhật: chừa tâm miệng xả thoáng, luồng lửa thu ở gốc rồi loe ra phía sau.
+      const geo = new THREE.CylinderGeometry(n.r * (hailuu ? 0.3 : 0.85), n.r * (hailuu ? 0.58 : 0.3), 1, 16, 1, true);
       geo.translate(0, -0.5, 0);
       const f = new THREE.Mesh(geo, material);
       f.rotation.x = -Math.PI / 2;
@@ -476,13 +477,13 @@ export function createWorld(canvas) {
       f.renderOrder = 4;
       const host = n.parent ?? model; // F-35B: lửa gắn vào khớp cuối của miệng phụt xoay
       host.add(f);
-      const glowColor = hailuu ? new THREE.Color(1.1, 0.46, 0.16) : new THREE.Color(1.5, 0.65, 0.25);
+      const glowColor = hailuu ? new THREE.Color(0.82, 0.32, 0.1) : new THREE.Color(1.5, 0.65, 0.25);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: glowColor, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-      glow.position.set(n.x, n.y, n.z + 0.3);
+      glow.position.set(n.x, n.y, n.z + (hailuu ? 0.85 : 0.3));
       glow.scale.setScalar(n.r * 3.6);
       glow.renderOrder = 4;
       host.add(glow);
-      list.push({ f, glow, r: n.r, glowK: hailuu ? 0.72 : 1 });
+      list.push({ f, glow, r: n.r, glowK: hailuu ? 0.42 : 1 });
     }
     return list;
   }
