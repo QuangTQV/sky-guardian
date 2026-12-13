@@ -274,7 +274,8 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
     { capStart: false, capEnd: false, sub: 2, seg: 64 });
   shell.translate(x, y, 0);
   heatTint(shell, z, z + len, integrated ? '#aeb7ba' : '#3d4b55');
-  const inner = loft([station(0.08, 0.93), station(0.98, 0.93)], { capStart: true, capEnd: false, sub: 1, seg: 48 });
+  // Bịt đáy sâu bên trong: nhìn từ sau vẫn thấy lòng kim loại tối, không xuyên qua vòi xả.
+  const inner = loft([station(0.08, 0.93), station(0.98, 0.93)], { capStart: true, capEnd: true, sub: 1, seg: 48 });
   inner.translate(x, y, 0);
 
   // Mười sáu cánh mảnh, chia đều quanh tiết diện; các đường ghép nằm sát mặt cánh.
