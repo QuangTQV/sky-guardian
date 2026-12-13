@@ -273,7 +273,10 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const shell = loft([station(0), station(0.3), station(0.65), station(1)],
     { capStart: false, capEnd: false, sub: 2, seg: 64 });
   shell.translate(x, y, 0);
-  heatTint(shell, z, z + len, integrated ? '#aeb7ba' : '#3d4b55');
+  heatTint(shell, z, z + len,
+    integrated ? '#c58a55' : '#3d4b55',
+    integrated ? '#b87845' : '#7a5a3c',
+    integrated ? '#8b5838' : '#3e4660');
   // Lòng vòi kéo gần tới miệng; đáy tối đặt sâu bên trong để không nhìn xuyên qua.
   const inner = loft([station(0.08, 0.93), station(0.98, 0.93)], { capStart: true, capEnd: false, sub: 1, seg: 48 });
   inner.translate(x, y, 0);
@@ -301,8 +304,12 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
       petalColor.push(color.r, color.g, color.b);
     }
   };
-  const metals = [new THREE.Color('#c0c7ca'), new THREE.Color('#7f8a8f')];
-  const heatColors = [new THREE.Color('#74604f'), new THREE.Color('#56636e')];
+  const metals = integrated
+    ? [new THREE.Color('#d09a64'), new THREE.Color('#aa7045')]
+    : [new THREE.Color('#c0c7ca'), new THREE.Color('#7f8a8f')];
+  const heatColors = integrated
+    ? [new THREE.Color('#a36a40'), new THREE.Color('#875638')]
+    : [new THREE.Color('#74604f'), new THREE.Color('#56636e')];
   for (let i = 0; i < petalsN; i++) {
     const a0 = (i / petalsN) * Math.PI * 2 + 0.025;
     const a1 = ((i + 1) / petalsN) * Math.PI * 2 - 0.025;
@@ -353,12 +360,12 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
 }
 
 /** Tô màu theo đỉnh cho kim loại nóng: titan xám → nâu đồng → xanh tím ở miệng. */
-function heatTint(g, z0, z1, start = '#6f6c68') {
+function heatTint(g, z0, z1, start = '#6f6c68', middle = '#7a5a3c', end = '#3e4660') {
   const p = g.attributes.position;
   const col = [];
   const a = new THREE.Color(start);
-  const b = new THREE.Color('#7a5a3c');
-  const c = new THREE.Color('#3e4660');
+  const b = new THREE.Color(middle);
+  const c = new THREE.Color(end);
   const t = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const k = (p.getZ(i) - z0) / (z1 - z0);
