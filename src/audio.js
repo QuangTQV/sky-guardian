@@ -45,7 +45,7 @@ export function createAudio() {
   let calloutG = null;
   let speechVoice = null;
   // người nghe (máy bay người chơi), cập nhật mỗi khung hình
-  const L = { x: 0, y: 0, z: 0, rx: 1, rz: 0, vx: 0, vy: 0, vz: 0 };
+  const L = { x: 0, y: 0, z: 0, rx: 1, rz: 0, yaw: 0, pitch: 0, bank: 0, vx: 0, vy: 0, vz: 0 };
 
   // ---------- bộ đệm ----------
 
@@ -172,6 +172,8 @@ export function createAudio() {
     // để động cơ phản lực có khối lượng thay vì chỉ nghe như tiếng nhiễu.
     const growl = layer(loop(B.pink, 0.82), filt('bandpass', 260, 0.9));
     const roar = layer(loop(B.pink), filt('bandpass', 700, 0.6));
+    // Tiếng khí bị nén qua cửa hút: dải nhiễu hẹp đổi theo vòng tua, thêm chất gió rít vào tiếng hú sin.
+    const intake = layer(loop(B.pink, 0.93), filt('bandpass', 1500, 1.15));
     const burnCrack = layer(loop(B.crack), filt('bandpass', 1400, 0.5));
     const burnLow = layer(loop(B.brown, 0.7), filt('lowpass', 90));
     // tiếng hú tua-bin: hai sin lệch nhau tạo phách + một hoạ âm dưới
@@ -207,7 +209,7 @@ export function createAudio() {
     loop(B.pink, 1.3).connect(filt('highpass', 900)).connect(filt('lowpass', 6500)).connect(rain.g).connect(bus);
     const patter = { g: gainN(0) };
     loop(B.crack, 2.2).connect(filt('bandpass', 2600, 0.7)).connect(patter.g).connect(bus);
-    V = { cabin, rumble, growl, roar, burnCrack, burnLow, whineG, whineF, wind, buffet, gun, fly, inbound, rain, patter };
+    V = { cabin, rumble, growl, roar, intake, burnCrack, burnLow, whineG, whineF, wind, buffet, gun, fly, inbound, rain, patter };
     return true;
   }
 
@@ -215,7 +217,7 @@ export function createAudio() {
 
   /** Vị trí nguồn → độ to, độ trễ, độ tối, trái phải, lượng vang. Không có vị trí = ngay bên người nghe. */
   function spot(pos, delay = 0) {
-    if (!pos) return { at: delay, vol: 1, lp: 20000, pan: 0, send: 0.12, d: 0 };
+    if (!pos) return { at: delay, vol: 1, lp: 20000, pan: 0, send: 0.12, d: 0, x: L.x, y: L.y, z: L.z };
     const dx = pos.x - L.x;
     const dy = pos.y - L.y;
     const dz = pos.z - L.z;
@@ -228,15 +230,28 @@ export function createAudio() {
       pan: Math.max(-0.9, Math.min(0.9, ((dx * L.rx + dz * L.rz) / h) * Math.min(1, d / 30))),
       send: 0.15 + Math.min(0.75, d / 2500),
       d,
+      x: pos.x,
+      y: pos.y,
+      z: pos.z,
     };
   }
 
-  /** Điểm vào cho tiếng một lần đặt tại s: lọc tối → độ to → trái phải → loa, kèm nhánh vang. */
+  /** Điểm vào cho tiếng một lần: lọc theo khoảng cách → định vị HRTF 3D → loa, kèm nhánh vang. */
   function out(s) {
     const lp = filt('lowpass', s.lp, 0.5);
     const g = gainN(s.vol);
-    const p = panN();
-    if (p.pan) p.pan.value = s.pan;
+    const p = ctx.createPanner();
+    p.panningModel = 'HRTF';
+    p.distanceModel = 'inverse';
+    p.refDistance = 1;
+    p.maxDistance = 100000;
+    p.rolloffFactor = 0; // âm lượng đã suy giảm theo khoảng cách trong spot(); giữ riêng định vị 3D.
+    const tAt = ctx.currentTime + s.at;
+    if (p.positionX) {
+      p.positionX.setValueAtTime(s.x, tAt);
+      p.positionY.setValueAtTime(s.y, tAt);
+      p.positionZ.setValueAtTime(s.z, tAt);
+    } else p.setPosition(s.x, s.y, s.z);
     lp.connect(g).connect(p).connect(bus);
     const send = gainN(s.send);
     g.connect(send).connect(verb);
@@ -567,7 +582,7 @@ export function createAudio() {
   }
 
   function silence() {
-    for (const k of ['rumble', 'growl', 'roar', 'burnCrack', 'burnLow', 'wind', 'buffet', 'inbound', 'rain', 'patter']) set(V[k].g.gain, 0, 0.2);
+    for (const k of ['rumble', 'growl', 'roar', 'intake', 'burnCrack', 'burnLow', 'wind', 'buffet', 'inbound', 'rain', 'patter']) set(V[k].g.gain, 0, 0.2);
     set(V.whineG.gain, 0, 0.2);
     for (const f of V.fly) set(f.g.gain, 0, 0.2);
   }
@@ -634,7 +649,19 @@ export function createAudio() {
       const p = g.player;
       inside = opts.view === 'cockpit';
       const f = forwardOf(p.yaw, p.pitch);
-      Object.assign(L, { x: p.pos.x, y: p.pos.y, z: p.pos.z, rx: Math.cos(p.yaw), rz: Math.sin(p.yaw), vx: f.x * p.speed, vy: f.y * p.speed, vz: f.z * p.speed });
+      Object.assign(L, { x: p.pos.x, y: p.pos.y, z: p.pos.z, rx: Math.cos(p.yaw), rz: Math.sin(p.yaw), yaw: p.yaw, pitch: p.pitch, bank: p.bank, vx: f.x * p.speed, vy: f.y * p.speed, vz: f.z * p.speed });
+      const ear = ctx.listener;
+      const right = { x: Math.cos(p.yaw), y: 0, z: Math.sin(p.yaw) };
+      const upBase = { x: -Math.sin(p.yaw) * Math.sin(p.pitch), y: Math.cos(p.pitch), z: Math.cos(p.yaw) * Math.sin(p.pitch) };
+      const up = { x: upBase.x * Math.cos(p.bank) - right.x * Math.sin(p.bank), y: upBase.y * Math.cos(p.bank) - right.y * Math.sin(p.bank), z: upBase.z * Math.cos(p.bank) - right.z * Math.sin(p.bank) };
+      if (ear.positionX) {
+        set(ear.positionX, p.pos.x, 0.035); set(ear.positionY, p.pos.y, 0.035); set(ear.positionZ, p.pos.z, 0.035);
+        set(ear.forwardX, f.x, 0.035); set(ear.forwardY, f.y, 0.035); set(ear.forwardZ, f.z, 0.035);
+        set(ear.upX, up.x, 0.035); set(ear.upY, up.y, 0.035); set(ear.upZ, up.z, 0.035);
+      } else {
+        ear.setPosition(p.pos.x, p.pos.y, p.pos.z);
+        ear.setOrientation(f.x, f.y, f.z, up.x, up.y, up.z);
+      }
 
       // cần ga → vòng tua (tăng chậm hơn giảm một chút, như tua-bin có quán tính); buồng đốt tăng lực bắt lửa trễ
       const st = g.spec.stats;
@@ -669,6 +696,9 @@ export function createAudio() {
       set(V.growl.f.frequency, 180 + thr * 150 + ab * 120);
       set(V.roar.g.gain, (0.08 + thr * 0.22 + ab * 0.28) * jet);
       set(V.roar.f.frequency, (350 + thr * 850 + ab * 450) * (1 - rear * 0.18));
+      const spoolFlutter = 0.94 + Math.sin(ctx.currentTime * (8 + thr * 10)) * 0.025 + Math.sin(ctx.currentTime * 17.3) * 0.015;
+      set(V.intake.g.gain, (inside ? 0.025 : 0.018 + front * 0.105) * (0.35 + thr * 0.65) * spoolFlutter);
+      set(V.intake.f.frequency, 1050 + thr * 1050 + ab * 420 + front * 420);
       set(V.burnCrack.g.gain, ab * (inside ? 0.6 : 1.1 * (0.35 + rear * 0.75)));
       set(V.burnLow.g.gain, ab * 0.8);
       for (const w of V.whineF) set(w.o.frequency, (1300 + thr * 2900) * w.m, 0.12);
