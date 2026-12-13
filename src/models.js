@@ -827,8 +827,8 @@ const HAILUU_BODY = chined([
 const HAILUU_ENGINES = [[
   [-4.8, 0.4, 0.38, 0.38, -0.35, 3.3], [-3.8, 0.54, 0.48, 0.48, -0.36, 3.5],
   [-1.5, 0.61, 0.54, 0.56, -0.38, 3.7], [3.8, 0.62, 0.55, 0.56, -0.38, 3.7],
-  [6.6, 0.65, 0.53, 0.52, -0.36, 3.8], [7.8, 0.73, 0.46, 0.45, -0.35, 3.6],
-  [8.55, 0.7, 0.48, 0.48, -0.35, 2.8],
+  [6.6, 0.65, 0.53, 0.52, -0.36, 3.8], [7.8, 0.7, 0.46, 0.45, -0.35, 3.0],
+  [8.55, 0.66, 0.45, 0.45, -0.35, 2.35],
 ]];
 const HAILUU_WINGS = [[
   [0.62, -5.15, 1.15, -0.1, 0.055], [1.7, -4.1, 2.05, -0.13, 0.052],
@@ -844,12 +844,12 @@ const HAILUU_FIN = [[-0.72, 5.3, 8.55, 0.075], [0.45, 5.78, 9.25, 0.065], [1.65,
 
 const hailuu = () => jet({
   body: HAILUU_BODY,
-  pods: [{ st: HAILUU_ENGINES[0], mirror: true, open: true, capEnd: false, x: 1.4, seg: 40, mat: 'paint' }],
+  pods: [{ st: HAILUU_ENGINES[0], mirror: true, open: true, capEnd: false, x: 1.4, seg: 64, mat: 'paint' }],
   canopy: [[-8.55, 0.02, 0.02, 0.02, 0.48], [-7.8, 0.31, 0.32, 0.035, 0.49], [-6.7, 0.42, 0.48, 0.04, 0.52], [-5.35, 0.39, 0.45, 0.04, 0.55], [-4.35, 0.2, 0.23, 0.03, 0.57]],
   frames: [-7.8, -5.35], seats: [-6.3],
   wings: [...HAILUU_WINGS, HAILUU_TAIL],
   fins: [{ sec: HAILUU_FIN, x: 1.68, y: 0.0, cant: 0.4, mirror: true }],
-  nozzles: [{ x: 1.4, y: -0.35, z: 8.55, len: 1.3, poly: [0.7, 0.48], integrated: true }],
+  nozzles: [{ x: 1.4, y: -0.35, z: 8.55, len: 1.2, poly: [0.66, 0.45], integrated: true }],
   sensors: [{ kind: 'chin', z: -8.8 }],
   extra(P) {
     const mirrored = (geo) => {

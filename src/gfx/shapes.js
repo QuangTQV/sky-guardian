@@ -257,26 +257,24 @@ export function flatNozzle(x, y, z, w, h, len) {
 
 /** Vòi phụt đa giác bo góc: cánh titan mảnh, vòng chuyển tiếp và ống lót đồng dạng bên trong. */
 export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
-  const petalsN = 12;
-  const roundness = 2.8;
+  const petalsN = 16;
+  const roundness = 2.35;
   const exponent = 2 / roundness;
   // Vòi phụt hội tụ: gốc bằng đúng miệng bầu động cơ (w, h), thu hẹp dần về miệng xả như cánh phụt thật
   // khi bay hành trình; không loe ra thành ống hộp.
   const profile = (t) => {
     const k = THREE.MathUtils.smoothstep(t, 0.2, 1);
-    return [w * (1 - 0.17 * k), h * (1 - 0.1 * k)];
+    return [w * (1 - 0.14 * k), h * (1 - 0.08 * k)];
   };
   const station = (t, scale = 1) => {
     const [rw, rh] = profile(t);
     return [z + len * t, rw * scale, rh * scale, rh * scale, 0, roundness];
   };
   const shell = loft([station(0), station(0.3), station(0.65), station(1)],
-    { capStart: false, capEnd: false, sub: 1, seg: 24, petals: petalsN, petalAmp: 0.025 });
-  const faceted = shell.toNonIndexed();
-  faceted.computeVertexNormals();
-  faceted.translate(x, y, 0);
-  heatTint(faceted, z, z + len, integrated ? '#ffffff' : '#3d4b55');
-  const inner = loft([station(0.08, 0.93), station(0.98, 0.93)], { capStart: true, capEnd: false, sub: 1, seg: 24 });
+    { capStart: false, capEnd: false, sub: 2, seg: 64, petals: petalsN, petalAmp: 0.018 });
+  shell.translate(x, y, 0);
+  heatTint(shell, z, z + len, integrated ? '#ffffff' : '#3d4b55');
+  const inner = loft([station(0.08, 0.93), station(0.98, 0.93)], { capStart: true, capEnd: false, sub: 1, seg: 48 });
   inner.translate(x, y, 0);
   // Vòng chuyển tiếp nối biên dạng tròn của bầu động cơ với họng bát giác của vòi xả.
   const rimPos = [];
@@ -284,10 +282,10 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const point = (i, count) => {
     const th = (i / count) * Math.PI * 2;
     const c = Math.cos(th), s = Math.sin(th);
-    return [x + Math.sign(c) * Math.pow(Math.abs(c), exponent) * w * 1.018,
-      y + Math.sign(s) * Math.pow(Math.abs(s), exponent) * h * 1.018, z];
+    return [x + Math.sign(c) * Math.pow(Math.abs(c), exponent) * w * 1.01,
+      y + Math.sign(s) * Math.pow(Math.abs(s), exponent) * h * 1.01, z];
   };
-  const rimSteps = 48;
+  const rimSteps = 64;
   const rimPerPetal = rimSteps / petalsN;
   for (let i = 0; i < rimSteps; i++) rimPos.push(...point(i, rimSteps));
   for (let i = 0; i < petalsN; i++) rimPos.push(...point(i, petalsN));
@@ -309,7 +307,7 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   for (let i = 0; i < rimColors.length; i += 3) rimColors.set([rimColor.r, rimColor.g, rimColor.b], i);
   rim.setAttribute('color', new THREE.BufferAttribute(rimColors, 3));
 
-  // Mười hai cánh phụt mảnh ôm theo tiết diện bo góc, khe nhỏ để thấy từng lá kim loại khi nhìn gần.
+  // Mười sáu cánh phụt mảnh ôm theo tiết diện bo góc, khe nhỏ và đều quanh miệng.
   const surfacePoint = (angle, t, scale = 1) => {
     const [rw, rh] = profile(t);
     const c = Math.cos(angle), s = Math.sin(angle);
@@ -337,7 +335,7 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
     const a1 = ((i + 1) / petalsN) * Math.PI * 2 - 0.025;
     const base = metals[i % 2], heat = heatColors[i % 2];
     for (let row = 0; row < angles.length - 1; row++) {
-      const t0 = angles[row], t1 = angles[row + 1] + (row === angles.length - 2 ? (i % 2 ? -0.02 : 0.02) : 0);
+      const t0 = angles[row], t1 = angles[row + 1];
       const p00 = surfacePoint(a0, t0, 1.008), p01 = surfacePoint(a1, t0, 1.008);
       const p10 = surfacePoint(a0, t1, 1.008), p11 = surfacePoint(a1, t1, 1.008);
       writePetalTri(p00, p10, p01, base, heat);
@@ -419,7 +417,7 @@ export function polygonNozzle(x, y, z, w, h, len, integrated = false) {
   const seams = new THREE.BufferGeometry();
   seams.setAttribute('position', new THREE.Float32BufferAttribute(seamPos, 3));
   seams.computeVertexNormals();
-  return { shell: faceted, inner, rim, petals, rails, bands, seams, throat };
+  return { shell, inner, rim, petals, rails, bands, seams, throat };
 }
 
 /** Tô màu theo đỉnh cho kim loại nóng: titan xám → nâu đồng → xanh tím ở miệng. */
