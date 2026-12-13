@@ -121,12 +121,13 @@ uniform float uTime;
 uniform float uPower;
 uniform float uLen;
 uniform float uSpace;
+uniform float uFacingFloor;
 varying float vAlong;
 varying vec3 vN;
 varying vec3 vV;
 void main() {
   float facing = abs(dot(normalize(vN), normalize(vV)));
-  float core = pow(facing, 1.6);
+  float core = pow(max(facing, uFacingFloor), 1.6);
   float a = vAlong;
   vec3 hot = vec3(4.0, 3.4, 2.6);
   vec3 mid = vec3(3.2, 1.3, 0.35);
@@ -399,7 +400,7 @@ export function createWorld(canvas) {
   // ---------- máy bay, tên lửa ----------
   const makeFlameMat = () =>
     new THREE.ShaderMaterial({
-      uniforms: { uTime: U.uTime, uPower: { value: 0.3 }, uLen: { value: 8 }, uSpace: { value: 1.3 } },
+      uniforms: { uTime: U.uTime, uPower: { value: 0.3 }, uLen: { value: 8 }, uSpace: { value: 1.3 }, uFacingFloor: { value: 0 } },
       vertexShader: flameVert,
       fragmentShader: flameFrag,
       transparent: true,
@@ -469,21 +470,22 @@ export function createWorld(canvas) {
     const hailuu = model.userData.type === 'hailuu';
     for (const n of model.userData.nozzles ?? []) {
       // V-61 có vòi chữ nhật: chừa tâm miệng xả thoáng, luồng lửa thu ở gốc rồi loe ra phía sau.
-      const geo = new THREE.CylinderGeometry(n.r * (hailuu ? 0.3 : 0.85), n.r * (hailuu ? 0.58 : 0.3), 1, 16, 1, true);
+      const geo = new THREE.CylinderGeometry(n.r * (hailuu ? 0.42 : 0.85), n.r * (hailuu ? 1.35 : 0.3), 1, 16, 1, true);
       geo.translate(0, -0.5, 0);
       const f = new THREE.Mesh(geo, material);
-      f.rotation.x = -Math.PI / 2;
+      // V-61 bẻ luồng phụt nhẹ xuống dưới để thấy chiều dài tia lửa ở góc camera bám đuôi.
+      f.rotation.x = -Math.PI / 2 + (hailuu ? 0.18 : 0);
       f.position.set(n.x, n.y, n.z);
       f.renderOrder = 4;
       const host = n.parent ?? model; // F-35B: lửa gắn vào khớp cuối của miệng phụt xoay
       host.add(f);
-      const glowColor = hailuu ? new THREE.Color(0.82, 0.32, 0.1) : new THREE.Color(1.5, 0.65, 0.25);
+      const glowColor = hailuu ? new THREE.Color(1.28, 0.54, 0.18) : new THREE.Color(1.5, 0.65, 0.25);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: glowColor, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-      glow.position.set(n.x, n.y, n.z + (hailuu ? 0.85 : 0.3));
+      glow.position.set(n.x, n.y, n.z + (hailuu ? 1.1 : 0.3));
       glow.scale.setScalar(n.r * 3.6);
       glow.renderOrder = 4;
       host.add(glow);
-      list.push({ f, glow, r: n.r, glowK: hailuu ? 0.42 : 1 });
+      list.push({ f, glow, host, r: n.r, glowK: hailuu ? 0.9 : 1, flameK: hailuu ? 1.8 : 1, trailK: hailuu ? 3.8 : 1 });
     }
     return list;
   }
@@ -522,6 +524,7 @@ export function createWorld(canvas) {
     if (playerType === type) return;
     if (playerModel) scene.remove(playerModel);
     playerType = type;
+    playerFlame.uniforms.uFacingFloor.value = type === 'hailuu' ? 0.45 : 0;
     playerModel = Mo.aircraftModel(type, AIRCRAFT[type].color);
     flames = addFlames(playerModel, playerFlame);
     playerModel.userData.cone = vaporCone(playerModel);
@@ -1234,12 +1237,25 @@ export function createWorld(canvas) {
     if (h < 14 && rnd() < k) fire.emit({ x: p.pos.x + (rnd() - 0.5) * 2, y: ground + 0.5, z: p.pos.z + 7.5 + (rnd() - 0.5) * 2, vx: (rnd() - 0.5) * 30, vz: (rnd() - 0.5) * 30, drag: 3, life: 0.25, size: 2.5, grow: 6, fire: true, alpha: 0.5 * k });
   }
 
+  const flameAxis = new THREE.Vector3();
+  const flameRight = new THREE.Vector3();
+  const flameUp = new THREE.Vector3();
   function setFlames(list, power, mat) {
     mat.uniforms.uPower.value = power;
     let len = 0;
-    for (const { f, glow, r, glowK = 1 } of list) {
-      f.scale.y = (1.6 + power * 6) * (0.94 + rnd() * 0.12);
-      glow.scale.setScalar(r * (1.0 + power * 1.5) * glowK);
+    camera.updateMatrixWorld();
+    flameRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    flameUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    for (const { f, glow, host, r, glowK = 1, flameK = 1, trailK = 1 } of list) {
+      f.scale.y = (1.6 + power * 6) * flameK * (0.94 + rnd() * 0.12);
+      const glowSize = r * (1.0 + power * 1.5) * glowK;
+      if (trailK > 1) {
+        host.getWorldDirection(flameAxis);
+        const dx = flameAxis.dot(flameRight);
+        const dy = flameAxis.dot(flameUp);
+        glow.material.rotation = Math.hypot(dx, dy) > 0.12 ? Math.atan2(-dx, dy) : Math.PI;
+        glow.scale.set(glowSize * 0.9, glowSize * trailK, 1);
+      } else glow.scale.setScalar(glowSize);
       len = f.scale.y;
       mat.uniforms.uSpace.value = r * 2 * 1.3;
     }
