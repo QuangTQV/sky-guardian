@@ -479,13 +479,13 @@ export function createWorld(canvas) {
       f.renderOrder = 4;
       const host = n.parent ?? model; // F-35B: lửa gắn vào khớp cuối của miệng phụt xoay
       host.add(f);
-      const glowColor = hailuu ? new THREE.Color(1.28, 0.54, 0.18) : new THREE.Color(1.5, 0.65, 0.25);
+      const glowColor = hailuu ? new THREE.Color(1.25, 0.36, 0.08) : new THREE.Color(1.5, 0.65, 0.25);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: glowColor, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       glow.position.set(n.x, n.y, n.z + (hailuu ? 1.1 : 0.3));
       glow.scale.setScalar(n.r * 3.6);
       glow.renderOrder = 4;
       host.add(glow);
-      list.push({ f, glow, host, r: n.r, glowK: hailuu ? 0.9 : 1, flameK: hailuu ? 1.8 : 1, trailK: hailuu ? 3.8 : 1 });
+      list.push({ f, glow, r: n.r, flameK: hailuu ? 1.8 : 1, trailK: hailuu ? 3.4 : 1 });
     }
     return list;
   }
@@ -1237,23 +1237,15 @@ export function createWorld(canvas) {
     if (h < 14 && rnd() < k) fire.emit({ x: p.pos.x + (rnd() - 0.5) * 2, y: ground + 0.5, z: p.pos.z + 7.5 + (rnd() - 0.5) * 2, vx: (rnd() - 0.5) * 30, vz: (rnd() - 0.5) * 30, drag: 3, life: 0.25, size: 2.5, grow: 6, fire: true, alpha: 0.5 * k });
   }
 
-  const flameAxis = new THREE.Vector3();
-  const flameRight = new THREE.Vector3();
-  const flameUp = new THREE.Vector3();
   function setFlames(list, power, mat) {
     mat.uniforms.uPower.value = power;
     let len = 0;
-    camera.updateMatrixWorld();
-    flameRight.setFromMatrixColumn(camera.matrixWorld, 0);
-    flameUp.setFromMatrixColumn(camera.matrixWorld, 1);
-    for (const { f, glow, host, r, glowK = 1, flameK = 1, trailK = 1 } of list) {
+    for (const { f, glow, r, glowK = 1, flameK = 1, trailK = 1 } of list) {
       f.scale.y = (1.6 + power * 6) * flameK * (0.94 + rnd() * 0.12);
       const glowSize = r * (1.0 + power * 1.5) * glowK;
       if (trailK > 1) {
-        host.getWorldDirection(flameAxis);
-        const dx = flameAxis.dot(flameRight);
-        const dy = flameAxis.dot(flameUp);
-        glow.material.rotation = Math.hypot(dx, dy) > 0.12 ? Math.atan2(-dx, dy) : Math.PI;
+        // Giữ hai vệt trên cùng trục màn hình để phối cảnh không làm chúng xoè thành hình chữ X.
+        glow.material.rotation = Math.PI;
         glow.scale.set(glowSize * 0.9, glowSize * trailK, 1);
       } else glow.scale.setScalar(glowSize);
       len = f.scale.y;
