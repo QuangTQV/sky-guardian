@@ -859,6 +859,7 @@ const hailuu = () => jet({
   wings: [...HAILUU_WINGS, HAILUU_TAIL],
   fins: [{ sec: HAILUU_FIN, x: HAILUU_ENGINE_X + 0.08, y: 0.46, cant: 0.32, mirror: true }],
   nozzles: [{ x: HAILUU_ENGINE_X, y: -0.35, z: 8.55, len: 1.1, poly: [0.52, 0.38], integrated: true }],
+  missiles: [{ x: 3.45, y: -0.52, z: 1.8, pylon: -0.16, len: 2.8, r: 0.075 }],
   sensors: [{ kind: 'chin', z: -8.8 }],
   extra(P) {
     const mirrored = (geo) => {
@@ -982,6 +983,13 @@ const hailuu = () => jet({
       }
       }
     }
+    // Giáp gò má mũi: hai mặt vát tách khỏi vòm kính, nhấn dáng đầu nhọn nhiều mặt.
+    const cheek = [[0.43, -8.32], [0.57, -7.72], [0.68, -6.55], [0.56, -6.86]];
+    const cheekPlate = facet(cheek.map(([x, z]) => top(HAILUU_BODY, x, z, 0.045)));
+    P.armor.push(cheekPlate, mirrored(cheekPlate));
+    const cheekEdge = cheek.slice(0, 3).map(([x, z]) => top(HAILUU_BODY, x, z, 0.058));
+    P.seam.push(ribbon(cheekEdge, 1, 0.012), mirrored(ribbon(cheekEdge, -1, 0.012)));
+
     // Sống lưng sau: hai đường ghép tấm chạy thẳng về chóp đuôi, cùng cụm khe thoát nhiệt nhỏ.
     for (const sx of [-1, 1]) {
       const rail = [];

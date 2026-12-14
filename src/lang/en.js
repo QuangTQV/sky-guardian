@@ -1193,6 +1193,6 @@ export const EN = {
   "Trong bối cảnh giả tưởng của game, V-61 do Việt Nam thiết kế và sản xuất; tên chương trình và cơ sở chế tạo đều hư cấu.": "In the game's fictional setting, the V-61 is designed and built in Vietnam; the program and manufacturer are fictional.",
   "Thân dài, mũi nhọn, cánh xuôi gãy góc, hai động cơ đặt sát thân và cặp vây đứng nghiêng.": "A long fuselage, sharp nose, cranked swept wings, close-set twin engines and canted twin fins.",
   "Động cơ chu trình biến thiên và điều hướng phụt giúp vừa bay hành trình tiết kiệm, vừa tăng tốc và lượn gắt khi giao chiến.": "Variable-cycle engines and thrust vectoring support efficient cruise, rapid acceleration, and tight combat turns.",
-  "Vũ khí nằm trong khoang kín; cảm biến quang điện tử dưới mũi và hai bên thân giữ bề mặt ngoài gọn, ít gờ lồi.": "Weapons sit in enclosed bays; electro-optical sensors under the nose and along the fuselage keep the outer surface clean and low-profile.",
+  "Vũ khí chính nằm trong khoang kín; có thể lắp thêm tên lửa lên cặp giá treo góc cạnh dưới cánh.": "Primary weapons sit in internal bays, with an optional pair of angular underwing pylons for extra missiles.",
   "Thiết kế hướng tới phối hợp với máy bay không người lái hộ tống, nhưng trong game Hải Lưu vẫn do người chơi trực tiếp điều khiển.": "Designed to work with uncrewed wingmen, though Sea Current is directly piloted by the player in the game.",
 };
