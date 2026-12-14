@@ -488,7 +488,7 @@ export const AIRCRAFT = {
       'Trong bối cảnh giả tưởng của game, V-61 do Việt Nam thiết kế và sản xuất; tên chương trình và cơ sở chế tạo đều hư cấu.',
       'Thân dài, mũi nhọn, cánh xuôi gãy góc, hai động cơ đặt sát thân và cặp vây đứng nghiêng.',
       'Động cơ chu trình biến thiên và điều hướng phụt giúp vừa bay hành trình tiết kiệm, vừa tăng tốc và lượn gắt khi giao chiến.',
-      'Vũ khí chính nằm trong khoang kín; có thể lắp thêm tên lửa lên cặp giá treo góc cạnh dưới cánh.',
+      'Vũ khí chính nằm trong khoang kín; có thể lắp thêm tên lửa lên hai cặp giá treo góc cạnh dưới cánh.',
       'Thiết kế hướng tới phối hợp với máy bay không người lái hộ tống, nhưng trong game Hải Lưu vẫn do người chơi trực tiếp điều khiển.',
     ],
     stats: { cruise: 192, max: 305, turn: 57, roll: 250, hp: 115, missiles: 10, gun: 11 },
